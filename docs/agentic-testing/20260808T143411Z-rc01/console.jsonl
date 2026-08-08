@@ -1,0 +1,1 @@
+{"level":"warning","source":"headless WebGL","message":"Repeated graphics-buffer performance warning; no console errors or visible failure observed.","classification":"test-environment limitation"}

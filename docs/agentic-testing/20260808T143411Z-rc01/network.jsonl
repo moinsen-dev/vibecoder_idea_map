@@ -1,0 +1,4 @@
+{"method":"GET","path":"/api/account/session","status":200}
+{"method":"GET","path":"/api/ideas","status":200}
+{"method":"GET","path":"/api/stats","status":200}
+{"method":"DELETE","path":"/api/account/me","status":204}

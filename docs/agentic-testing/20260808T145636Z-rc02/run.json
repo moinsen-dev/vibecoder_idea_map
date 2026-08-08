@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20260808T145636Z-rc02",
+  "mode": "FINDINGS",
+  "scope": "Independent retest of keyboard focus containment and restoration in the corrected account and idea dialogs on the isolated local schema-7 T2 candidate at desktop and mobile widths.",
+  "started_at": "2026-08-08T14:56:36Z",
+  "completed_at": "2026-08-08T15:00:12Z",
+  "base_url": "http://127.0.0.1:45274",
+  "environment": "local",
+  "expected_state_sources": [
+    "docs/03-acceptance.md",
+    "docs/05-design-system.md",
+    "docs/agentic-testing/20260808T143411Z-rc01/findings.json"
+  ],
+  "authentication": "Built-in fixture identity in an isolated run-owned local Docker container; no real user identity was used.",
+  "tools": {
+    "browser": "Playwright MCP",
+    "runtime": "Docker image idea-map-agentic:20260808-rc02",
+    "integrity_check": "project_guard.py"
+  },
+  "limitations": [
+    "This was a focused correction retest rather than a repeat of every product journey from the initial audit.",
+    "Cloudflare Access Email OTP and production Turnstile were not exercised in the local fixture environment.",
+    "The requested 390 by 844 mobile size rendered as 433 by 937 in the browser tool.",
+    "Headless WebGL emitted repeated performance warnings without console errors or observed functional impact."
+  ]
+}

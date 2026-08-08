@@ -4,6 +4,7 @@ import type { Idea } from '../types';
 import { colorForCategory } from '../data';
 import { messageFrom, readJson } from '../api';
 import { TurnstileWidget } from './TurnstileWidget';
+import { useModalFocusTrap } from './useModalFocusTrap';
 
 interface IdeaDetailProps {
   idea: Idea | null;
@@ -17,6 +18,7 @@ function countryName(code: string | null): string {
 }
 
 export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
+  const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const reportPanel = useRef<HTMLElement>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -29,21 +31,15 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
   const receiveReportToken = useCallback((token: string | null) => setReportToken(token), []);
 
+  useModalFocusTrap({ open: Boolean(idea), dialogRef: dialog, initialFocusRef: closeButton, onClose });
+
   useEffect(() => {
     if (!idea) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
     document.body.classList.add('detail-open');
-    closeButton.current?.focus();
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
       document.body.classList.remove('detail-open');
-      previous?.focus();
     };
-  }, [idea, onClose]);
+  }, [idea]);
 
   useEffect(() => {
     setReportOpen(false);
@@ -102,10 +98,12 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
       if (event.target === event.currentTarget) onClose();
     }}>
       <article
+        ref={dialog}
         className="idea-detail-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="idea-detail-title"
+        tabIndex={-1}
         style={{ '--idea-color': color } as React.CSSProperties}
       >
         <header className="idea-detail-header">

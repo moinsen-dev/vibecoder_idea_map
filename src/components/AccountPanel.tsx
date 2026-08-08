@@ -2,6 +2,7 @@ import { CheckCircle2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { extractAccountSession, messageFrom, readJson } from '../api';
 import type { AccountState, AccountSession } from '../types';
+import { useModalFocusTrap } from './useModalFocusTrap';
 
 interface AccountPanelProps {
   account: AccountState;
@@ -12,6 +13,7 @@ interface AccountPanelProps {
 }
 
 export function AccountPanel({ account, open, onClose, onSession, onDeleted }: AccountPanelProps) {
+  const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const session = account.kind === 'member' ? account.session : null;
   const [terms, setTerms] = useState(false);
@@ -29,19 +31,7 @@ export function AccountPanel({ account, open, onClose, onSession, onDeleted }: A
     setMessage('');
   }, [session?.actor.id, session?.policyVersions.adult, session?.policyVersions.privacy, session?.policyVersions.terms]);
 
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    closeButton.current?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      previous?.focus();
-    };
-  }, [onClose, open]);
+  useModalFocusTrap({ open, dialogRef: dialog, initialFocusRef: closeButton, onClose });
 
   if (!open) return null;
 
@@ -104,7 +94,7 @@ export function AccountPanel({ account, open, onClose, onSession, onDeleted }: A
     <div className="account-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section className="account-panel" role="dialog" aria-modal="true" aria-labelledby="account-heading">
+      <section ref={dialog} className="account-panel" role="dialog" aria-modal="true" aria-labelledby="account-heading" tabIndex={-1}>
         <header>
           <div>
             <span><ShieldCheck aria-hidden="true" />Verified account</span>

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "findings": [
+    {
+      "id": "AT-001",
+      "title": "Modal dialogs allow keyboard focus to escape into the background page",
+      "category": "accessibility problem",
+      "severity": "MAJOR",
+      "confidence": "CONFIRMED",
+      "affected_route": "/",
+      "affected_function": "Account and idea modal keyboard focus management",
+      "affected_personas": [],
+      "expected": "Keyboard focus remains within the open modal dialog until the user closes it, consistent with the A9 keyboard-access requirement.",
+      "observed": "In both account and idea dialogs, repeated Tab presses moved focus to the page footer behind the modal, including Impressum, Datenschutz, and Nutzungsbedingungen links.",
+      "reproduction_steps": [
+        "Open the account dialog on the public home route.",
+        "Press Tab repeatedly through the account controls without closing the dialog.",
+        "Observe focus move to the background footer links while the account dialog remains open.",
+        "Close the account dialog, open an idea interpretation dialog, and repeat the Tab sequence.",
+        "Observe focus again move from the open idea dialog to the background footer links."
+      ],
+      "evidence": [
+        "evidence/AT-001.txt"
+      ],
+      "expected_state_sources": [
+        "docs/03-acceptance.md#A9 — Browser usability and accessibility",
+        "docs/05-design-system.md#Approved V2 extension boundary"
+      ],
+      "user_impact": "Keyboard and screen-reader users can interact with hidden background navigation while a modal remains open, causing loss of context and an unreliable dialog experience.",
+      "coverage": "COV-008"
+    }
+  ]
+}

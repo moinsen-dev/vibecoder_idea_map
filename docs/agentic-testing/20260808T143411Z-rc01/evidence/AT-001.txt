@@ -1,0 +1,15 @@
+AT-001 keyboard focus evidence
+
+Environment: isolated local Docker candidate at a desktop viewport.
+
+Account dialog sequence:
+- The sequence started at the Close account panel button.
+- Repeated Tab presses moved through the terms acknowledgement, terms link, privacy acknowledgement, privacy link, adult acknowledgement, and Delete account data control.
+- The next presses moved to the background Impressum, Datenschutz, and Nutzungsbedingungen footer links while the account dialog remained open.
+
+Idea dialog sequence:
+- The sequence started at the Close idea interpretation button.
+- Repeated Tab presses moved through the dialog controls, including Report or correct and Open original source.
+- The next press moved to the background Impressum link while the idea dialog remained open, followed by Datenschutz.
+
+Each sequence was repeated once. No console errors were observed during reproduction.

@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "items": [
+    {
+      "id": "COV-001",
+      "journey": "Browse the public map, feed, Explore, and interpretation detail without an account",
+      "status": "covered",
+      "reason": "Core public surfaces and an idea interpretation were exercised successfully."
+    },
+    {
+      "id": "COV-002",
+      "journey": "Activate the fixture member account after accepting the required terms",
+      "status": "covered",
+      "reason": "All three separate acknowledgements and activation completed successfully."
+    },
+    {
+      "id": "COV-003",
+      "journey": "Publish a public source through the protected member flow",
+      "status": "covered",
+      "reason": "The run-owned source was processed and two ideas were published."
+    },
+    {
+      "id": "COV-004",
+      "journey": "Understand submission and claim trust labels before and after account deletion",
+      "status": "covered",
+      "reason": "Verified member submission and Not claimed labels were visible, and published content survived account deletion."
+    },
+    {
+      "id": "COV-005",
+      "journey": "Submit a public correction or removal report",
+      "status": "covered",
+      "reason": "A run-owned report was accepted and the success state was visible."
+    },
+    {
+      "id": "COV-006",
+      "journey": "Open the public imprint, privacy, and terms routes directly",
+      "status": "covered",
+      "reason": "All three legal routes rendered successfully."
+    },
+    {
+      "id": "COV-007",
+      "journey": "Use the public and account surfaces at a mobile viewport without horizontal overflow",
+      "status": "covered",
+      "reason": "The exercised mobile width showed no horizontal overflow and retained usable navigation and controls."
+    },
+    {
+      "id": "COV-008",
+      "journey": "Navigate account and idea modal dialogs entirely by keyboard",
+      "status": "partially_covered",
+      "reason": "Controls were keyboard reachable, but focus escaped both dialogs into the background page."
+    },
+    {
+      "id": "COV-009",
+      "journey": "Complete core journeys without console errors or failed application requests",
+      "status": "covered",
+      "reason": "No console errors or failed application requests were observed in the exercised journeys."
+    },
+    {
+      "id": "COV-010",
+      "journey": "Authenticate with real Cloudflare Access Email OTP and submit through production Turnstile",
+      "status": "blocked",
+      "reason": "The audit was intentionally isolated from production providers and real external identity flows."
+    }
+  ]
+}

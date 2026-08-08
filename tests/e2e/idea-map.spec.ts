@@ -19,6 +19,19 @@ async function setFormValue(locator: Locator, value: string) {
   }, value);
 }
 
+async function expectFocusInside(dialog: Locator, step: string) {
+  const state = await dialog.evaluate((element) => {
+    const active = document.activeElement;
+    return {
+      inside: element.contains(active),
+      active: active instanceof HTMLElement
+        ? active.getAttribute('aria-label') || active.textContent?.trim().slice(0, 80) || active.tagName
+        : String(active),
+    };
+  });
+  expect(state.inside, `${step}: focus moved to ${state.active}`).toBe(true);
+}
+
 test.beforeEach(async ({ page }, testInfo) => {
   const safeTitle = testInfo.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 38);
   const actor = `e2e-${testInfo.project.name}-${safeTitle}`.slice(0, 64);
@@ -152,7 +165,7 @@ test('renders the living map and publishes fixture ideas', async ({ page }, test
   await expect(globe).toHaveAttribute('data-rotation-paused', 'true');
   const centerBeforePublication = centerFrom(await globe.getAttribute('data-center'));
 
-  await page.getByPlaceholder(/paste a link/i).fill(
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?run=${testInfo.project.name}`
   );
   await page.getByRole('button', { name: 'Discover' }).click();
@@ -178,7 +191,7 @@ test('publishes an unlocated idea to the feed without creating a map point', asy
   await expect(globe).toHaveAttribute('data-ready', 'true');
   const pointCountBefore = await globe.getAttribute('data-point-count');
 
-  await page.getByPlaceholder(/paste a link/i).fill(
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/no-location?run=${testInfo.project.name}`
   );
   await page.getByRole('button', { name: 'Discover' }).click();
@@ -200,7 +213,7 @@ test('publishes an unlocated idea to the feed without creating a map point', asy
 test('shows a bounded rejection instead of publishing', async ({ page }, testInfo) => {
   await gotoApp(page);
 
-  await page.getByPlaceholder(/paste a link/i).fill(
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/no-idea?run=${testInfo.project.name}`
   );
   await page.getByRole('button', { name: 'Discover' }).click();
@@ -225,6 +238,41 @@ test('has no serious or critical automated accessibility violations', async ({
   );
 
   expect(material).toEqual([]);
+});
+
+test('keeps keyboard focus inside account and idea dialogs', async ({ page }) => {
+  await gotoApp(page);
+
+  const accountTrigger = page.getByRole('button', { name: 'Verified' });
+  await expect(accountTrigger).toBeVisible({ timeout: 15_000 });
+  await accountTrigger.focus();
+  await page.keyboard.press('Enter');
+  const accountDialog = page.getByRole('dialog', { name: 'Publish with accountability' });
+  await expect(accountDialog.getByRole('button', { name: 'Close account panel' })).toBeFocused();
+  for (let index = 0; index < 8; index += 1) {
+    await page.keyboard.press('Tab');
+    await expectFocusInside(accountDialog, `account Tab ${index + 1}`);
+  }
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusInside(accountDialog, 'account Shift+Tab');
+  await page.keyboard.press('Escape');
+  await expect(accountDialog).not.toBeVisible();
+  await expect(accountTrigger).toBeFocused();
+
+  const ideaTrigger = page.getByRole('button', { name: /View AI interpretation for/ }).first();
+  await ideaTrigger.focus();
+  await page.keyboard.press('Enter');
+  const ideaDialog = page.getByRole('dialog', { name: /.+/ });
+  await expect(ideaDialog.getByRole('button', { name: 'Close idea interpretation' })).toBeFocused();
+  for (let index = 0; index < 8; index += 1) {
+    await page.keyboard.press('Tab');
+    await expectFocusInside(ideaDialog, `idea Tab ${index + 1}`);
+  }
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusInside(ideaDialog, 'idea Shift+Tab');
+  await page.keyboard.press('Escape');
+  await expect(ideaDialog).not.toBeVisible();
+  await expect(ideaTrigger).toBeFocused();
 });
 
 test('mobile layout avoids horizontal overflow', async ({ page }, testInfo) => {
@@ -257,8 +305,9 @@ test('provides real Explore and Stats views and opens interpretation before the 
   await page.getByRole('button', { name: /View AI interpretation for/ }).first().click();
   dialog = page.getByRole('dialog', { name: /.+/ });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('AI interpretation')).toBeVisible();
-  await expect(dialog.getByText('Legacy submission').first()).toBeVisible();
+  await expect(dialog.locator('.idea-detail-header').getByText('AI interpretation', { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('Public trust signals')
+    .getByText(/^(Legacy submission|Verified member submission)$/)).toBeVisible();
   await expect(dialog.getByText('Connection layer')).toBeVisible();
   const source = dialog.getByRole('link', { name: 'Open original source' });
   await expect(source).toHaveAttribute('target', '_blank');
@@ -408,7 +457,7 @@ test('honors reduced motion for automatic globe movement', async ({ page }, test
   expect(longitudeDistance(centerBefore[0], centerAfter[0])).toBeLessThan(0.001);
   expect(Math.abs(centerBefore[1] - centerAfter[1])).toBeLessThan(0.001);
 
-  await page.getByPlaceholder(/paste a link/i).fill(
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?run=reduced-${testInfo.project.name}`
   );
   await page.getByRole('button', { name: 'Discover' }).click();

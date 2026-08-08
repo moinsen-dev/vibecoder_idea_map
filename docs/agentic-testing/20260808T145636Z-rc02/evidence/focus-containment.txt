@@ -1,0 +1,22 @@
+Focused correction retest evidence
+
+Desktop account dialog:
+- Initial focus was Close account panel.
+- Twelve Tab presses remained inside the dialog.
+- The sequence wrapped after Delete account data to Close account panel.
+- Shift and Tab remained inside the dialog.
+- Escape closed the dialog and restored focus to Set up.
+
+Desktop idea dialog:
+- Initial focus was Close idea interpretation.
+- Eight Tab presses cycled through Report or correct, Open original source, and Close idea interpretation.
+- No background page control received focus.
+
+Mobile retest:
+- The browser tool rendered 433 by 937 after requesting 390 by 844.
+- Document client width and scroll width were both 433.
+- Six idea-dialog focus steps and ten account-dialog focus steps all remained inside their respective dialog.
+
+Runtime observations:
+- No console errors were returned.
+- The observed account session, idea listing, and stats requests returned 200.

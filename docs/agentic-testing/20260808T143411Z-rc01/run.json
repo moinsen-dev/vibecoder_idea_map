@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "run_id": "20260808T143411Z-rc01",
+  "mode": "FINDINGS",
+  "scope": "Release-readiness audit of the local schema-7 T2 candidate covering public browsing, activation, publication, trust labels, reporting, legal routes, account deletion, responsive layout, keyboard focus, console behavior, and network behavior.",
+  "started_at": "2026-08-08T14:37:19Z",
+  "completed_at": "2026-08-08T14:41:00Z",
+  "base_url": "http://127.0.0.1:45273",
+  "environment": "local",
+  "expected_state_sources": [
+    "STATE.md",
+    "docs/03-acceptance.md",
+    "docs/05-design-system.md",
+    "docs/10-v2-product-contract.md",
+    "docs/11-v2-trust-gate-implementation-plan.md"
+  ],
+  "authentication": "Built-in fixture identity in an isolated run-owned local Docker container; no real user identity was used.",
+  "tools": {
+    "browser": "Playwright MCP",
+    "runtime": "Docker image idea-map-agentic:20260808-rc01",
+    "integrity_check": "project_guard.py"
+  },
+  "limitations": [
+    "Cloudflare Access Email OTP and production Turnstile were not exercised in the local fixture environment.",
+    "The requested 390 by 844 mobile size rendered as 433 by 937 in the browser tool; responsive behavior and overflow were inspected at the resulting mobile width.",
+    "Headless WebGL emitted repeated performance warnings without console errors or observed functional impact.",
+    "Qualified legal review and production backup and restore were outside this browser audit."
+  ]
+}

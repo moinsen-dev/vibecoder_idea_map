@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "items": [
+    {
+      "id": "COV-001",
+      "journey": "Traverse the pending-account dialog repeatedly with Tab at desktop width",
+      "status": "covered",
+      "reason": "Twelve consecutive forward steps remained inside the dialog and wrapped from the final control to Close account panel."
+    },
+    {
+      "id": "COV-002",
+      "journey": "Traverse the idea interpretation dialog repeatedly with Tab at desktop width",
+      "status": "covered",
+      "reason": "Eight consecutive forward steps cycled only among Close, Report or correct, and Open original source."
+    },
+    {
+      "id": "COV-003",
+      "journey": "Repeat account and idea focus containment at a mobile width without horizontal overflow",
+      "status": "covered",
+      "reason": "Both dialogs retained focus at the resulting 433-pixel mobile width and document width remained contained."
+    },
+    {
+      "id": "COV-004",
+      "journey": "Reverse focus with Shift and Tab, close with Escape, and restore the opener",
+      "status": "covered",
+      "reason": "Reverse traversal stayed within the dialog; Escape closed it and the desktop account opener regained focus."
+    },
+    {
+      "id": "COV-005",
+      "journey": "Complete the focused retest without console errors or failed application requests",
+      "status": "covered",
+      "reason": "No console errors were returned and the observed account session, idea, and stats requests returned 200."
+    },
+    {
+      "id": "COV-006",
+      "journey": "Authenticate with real Cloudflare Access Email OTP and exercise production Turnstile",
+      "status": "blocked",
+      "reason": "The correction retest was intentionally isolated from production providers and real external identity flows."
+    }
+  ]
+}
