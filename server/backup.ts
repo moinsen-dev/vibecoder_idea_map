@@ -41,21 +41,6 @@ const countTables = [
   ['idea_claims', 'claims'],
   ['connection_intents', 'connections'],
   ['idea_reports', 'reports'],
-  ['member_accounts', 'memberAccounts'],
-  ['account_policy_events', 'policyEvents'],
-  ['submission_actors', 'submissionActors'],
-  ['submission_accountability', 'submissionAccountability'],
-  ['member_limits', 'memberLimits'],
-  ['account_actions', 'accountActions'],
-  ['organization_memberships', 'organizationMemberships'],
-  ['organization_verifications', 'organizationVerifications'],
-  ['project_claims_v2', 'projectClaimsV2'],
-  ['claim_challenges', 'claimChallenges'],
-  ['claim_evidence', 'claimEvidence'],
-  ['claim_transfers', 'claimTransfers'],
-  ['claim_events', 'claimEvents'],
-  ['moderation_appeals', 'moderationAppeals'],
-  ['privacy_holds', 'privacyHolds'],
 ] as const;
 const tableExists = restored.prepare(`
   SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?

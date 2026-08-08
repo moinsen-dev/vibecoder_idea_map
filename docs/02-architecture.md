@@ -1,10 +1,8 @@
 # Idea Map — Architecture
 
-Status: implemented V1/schema-3 production runtime plus a local, non-live
-schema-7 V2.1 T1/T2 candidate. Verified-member session, activation,
-publication, private status, deletion, and public trust metadata exist locally.
-Their browser/legal/OTP/deployment gates and all proof-based ownership,
-matching, distribution, and house-promotion work remain open.
+Status: implemented V1/schema-3 release candidate. The last verified public
+database is schema 2. V2.1 schemas 4–7 and verified-member publication are
+deliberately absent from this release branch.
 
 ## Stack
 
@@ -57,15 +55,11 @@ Reporter email and details are optional and never returned by the public API.
 Reports are protected by Turnstile, a separate three-per-hour pseudonymous
 network limit, and a 24-hour duplicate check per idea.
 
-Schema versions 4–6 add the V2.1 private trust data foundation: member lifecycle and
-policy events, private submission attribution and member limits, organization
-control, project claims/challenges/evidence/transfers/events, moderation
-appeals, and scoped privacy holds. T2 uses the member/policy/attribution tables
-for `/api/account/session`, activation, protected submission/status, and
-account deletion. The old anonymous POST returns `AUTH_REQUIRED` before side
-effects; legacy claim writes remain mirrored into `project_claims_v2` until T3.
-Schema 7 adds a non-identifying, durable verified-member-gate marker so account
-deletion can detach the actor without relabelling the publication as legacy.
+Schema 2 adds stable actors, Access identities, immutable idea revisions,
+creator-claim records, and tester intents. Schema 3 adds public correction,
+personal-data, rights, and legality reports. New URL submissions remain public
+and Turnstile-protected; optional `/api/account/*` routes are the only Access
+surface in this release.
 
 ## Acquisition boundary
 
@@ -118,10 +112,8 @@ and resumes after an idle delay. Reduced-motion disables both behaviors.
 - Validate the Cloudflare Access issuer, audience, RS256 signature, subject,
   and bounded verified email again at the origin; fixture identity is
   test-only and impossible in production configuration.
-- Require JSON, exact configured Origin, `Sec-Fetch-Site: same-origin`, and a
-  short-lived HMAC CSRF token bound to Access issuer/subject for mutations.
-- Bind the submission and private actor attribution in one transaction after
-  both member and pseudonymous network limits pass.
+- Protect only optional `/api/account/*` routes with Cloudflare Access and
+  repeat JWT issuer, audience, signature, subject, and expiry checks at origin.
 - Derive the client key with HMAC-SHA-256 and a required server secret.
 - Normalize IPv6 to `/64`; expire client-limit records.
 - Apply body limits, JSON validation, security headers, and output escaping.
@@ -131,13 +123,9 @@ and resumes after an idle delay. Reduced-motion disables both behaviors.
   30 days, resolved reports after 90 days, and HMAC abuse records after their
   existing 32-day expiry. Published submissions lose their HMAC client key
   after 32 days without deleting the public idea or its immutable revisions.
-- Trust-foundation retention expires member counters and challenges, minimizes
-  resolved evidence, and removes terminal claims, appeals, and account actions
-  after their documented windows unless a scoped active hold applies.
-- Allow an authenticated actor operation to cancel unpublished work, remove
-  private identity/attribution, and revoke claim-management rights while
-  preserving published ideas and immutable revisions. T2 exposes this only on
-  authenticated `DELETE /api/account/me`.
+- Allow an authenticated actor operation to remove identities, claims, and
+  tester intents while preserving independently published ideas and immutable
+  revisions.
 
 ## Operations
 

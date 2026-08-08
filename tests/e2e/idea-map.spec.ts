@@ -1,53 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const ORIGIN = 'http://127.0.0.1:45173';
-
-async function gotoApp(page: Page, path = '/') {
-  await page.goto(path, { waitUntil: 'domcontentloaded' });
-}
-
-async function setFormValue(locator: Locator, value: string) {
-  await locator.evaluate((element, nextValue) => {
-    const prototype = element instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-    const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
-    if (!setter) throw new Error('Form control has no native value setter');
-    setter.call(element, nextValue);
-    element.dispatchEvent(new Event('input', { bubbles: true }));
-  }, value);
-}
-
-test.beforeEach(async ({ page }, testInfo) => {
-  const safeTitle = testInfo.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 38);
-  const actor = `e2e-${testInfo.project.name}-${safeTitle}`.slice(0, 64);
-  const identityHeader = { 'X-Idea-Map-Fixture-Actor': actor };
-  await page.setExtraHTTPHeaders(identityHeader);
-  const sessionResponse = await page.request.get('/api/account/session', { headers: identityHeader });
-  expect(sessionResponse.ok()).toBe(true);
-  const pending = await sessionResponse.json() as {
-    session: {
-      csrfToken: string;
-      policyVersions: { terms: string; privacy: string; adult: string };
-    };
-  };
-  const activation = await page.request.post('/api/account/activation', {
-    headers: {
-      ...identityHeader,
-      Origin: ORIGIN,
-      'Sec-Fetch-Site': 'same-origin',
-      'X-Idea-Map-CSRF': pending.session.csrfToken,
-    },
-    data: {
-      termsAccepted: true,
-      privacyAcknowledged: true,
-      adultDeclared: true,
-      versions: pending.session.policyVersions,
-    },
-  });
-  expect(activation.ok()).toBe(true);
-});
+import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 function centerFrom(value: string | null): [number, number] {
   if (!value) throw new Error('Globe center diagnostic is missing');
@@ -59,6 +12,19 @@ function centerFrom(value: string | null): [number, number] {
 function longitudeDistance(a: number, b: number): number {
   const direct = Math.abs(a - b);
   return Math.min(direct, 360 - direct);
+}
+
+async function expectFocusInside(dialog: Locator, step: string) {
+  const state = await dialog.evaluate((element) => {
+    const active = document.activeElement;
+    return {
+      inside: element.contains(active),
+      active: active instanceof HTMLElement
+        ? active.getAttribute('aria-label') || active.textContent?.trim().slice(0, 80) || active.tagName
+        : String(active),
+    };
+  });
+  expect(state.inside, `${step}: focus moved to ${state.active}`).toBe(true);
 }
 
 test('renders an honest empty state instead of decorative demo data', async ({ page }) => {
@@ -74,7 +40,7 @@ test('renders an honest empty state instead of decorative demo data', async ({ p
   }));
   await page.route('**/api/events', (route) => route.fulfill({ status: 204 }));
 
-  await gotoApp(page);
+  await page.goto('/');
 
   await expect(page.getByText('The map is ready.')).toBeVisible();
   await expect(page.getByText('The first accepted idea will appear here.')).toBeVisible();
@@ -83,66 +49,12 @@ test('renders an honest empty state instead of decorative demo data', async ({ p
     .toHaveCount(3);
 });
 
-test('keeps browsing public while anonymous publishing fails closed', async ({ page }) => {
-  await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': 'anonymous' });
-  await gotoApp(page);
-
-  await expect(page.getByText('Just discovered')).toBeVisible();
-  await expect(page.getByPlaceholder(/public project link/i)).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Verified account required · Browsing stays public')).toBeVisible();
-  await page.getByRole('button', { name: 'Sign in', exact: true }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Publish with accountability' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('link', { name: 'Continue to sign in' }))
-    .toHaveAttribute('href', '/api/account/session?returnTo=/');
-});
-
-test('activates a new verified account with current policies', async ({ page }, testInfo) => {
-  const actor = `pending-${testInfo.project.name}`;
-  await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': actor });
-  await gotoApp(page);
-
-  await expect(page.getByRole('button', { name: 'Complete setup' })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Complete setup' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Publish with accountability' });
-  await expect(dialog.getByText(`${actor}@example.test`)).toBeVisible();
-  for (const checkbox of await dialog.getByRole('checkbox').all()) {
-    await checkbox.dispatchEvent('click');
-    await expect(checkbox).toBeChecked();
-  }
-  await page.screenshot({
-    path: `output/t2-account-activation-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
-  await dialog.getByRole('button', { name: 'Activate account' }).dispatchEvent('click');
-  await expect(dialog.getByText('Account activated. You can now submit public project links.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close account panel' }).dispatchEvent('click');
-  await expect(page.getByRole('button', { name: 'Discover' })).toBeEnabled();
-});
-
-test('deletes private account data through a deliberate two-step action', async ({ page }) => {
-  await gotoApp(page);
-  await expect(page.getByRole('button', { name: 'Verified' })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Verified' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Publish with accountability' });
-  await dialog.getByRole('button', { name: 'Delete account data' }).dispatchEvent('click');
-  await expect(dialog.getByText(/removes private identity links/i)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Permanently delete' }).dispatchEvent('click');
-  await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
-  await expect(page.getByRole('status').filter({
-    hasText: 'Account data deleted. Browsing remains public.',
-  })).toBeVisible();
-});
-
 test('renders the living map and publishes fixture ideas', async ({ page }, testInfo) => {
-  await gotoApp(page);
+  await page.goto('/');
 
   await expect(page.getByText('IDEA MAP', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Discover' })).toBeVisible();
   await expect(page.getByText('Just discovered')).toBeVisible();
-  if (testInfo.project.name === 'desktop') await expect(page.getByText('Legacy submission').first()).toBeVisible();
 
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
@@ -172,7 +84,7 @@ test('renders the living map and publishes fixture ideas', async ({ page }, test
 
 test('publishes an unlocated idea to the feed without creating a map point', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop');
-  await gotoApp(page);
+  await page.goto('/');
 
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
@@ -198,7 +110,7 @@ test('publishes an unlocated idea to the feed without creating a map point', asy
 });
 
 test('shows a bounded rejection instead of publishing', async ({ page }, testInfo) => {
-  await gotoApp(page);
+  await page.goto('/');
 
   await page.getByPlaceholder(/paste a link/i).fill(
     `https://fixture.ideamap.local/no-idea?run=${testInfo.project.name}`
@@ -215,7 +127,7 @@ test('shows a bounded rejection instead of publishing', async ({ page }, testInf
 test('has no serious or critical automated accessibility violations', async ({
   page
 }) => {
-  await gotoApp(page);
+  await page.goto('/');
   await expect(page.getByText('Just discovered')).toBeVisible();
 
   const results = await new AxeBuilder({ page })
@@ -227,9 +139,28 @@ test('has no serious or critical automated accessibility violations', async ({
   expect(material).toEqual([]);
 });
 
+test('keeps keyboard focus inside the idea dialog and restores its trigger', async ({ page }) => {
+  await page.goto('/');
+
+  const ideaTrigger = page.getByRole('button', { name: /View AI interpretation for/ }).first();
+  await ideaTrigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /.+/ });
+  await expect(dialog.getByRole('button', { name: 'Close idea interpretation' })).toBeFocused();
+  for (let index = 0; index < 8; index += 1) {
+    await page.keyboard.press('Tab');
+    await expectFocusInside(dialog, `idea Tab ${index + 1}`);
+  }
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusInside(dialog, 'idea Shift+Tab');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(ideaTrigger).toBeFocused();
+});
+
 test('mobile layout avoids horizontal overflow', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile');
-  await gotoApp(page);
+  await page.goto('/');
 
   const dimensions = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -241,7 +172,7 @@ test('mobile layout avoids horizontal overflow', async ({ page }, testInfo) => {
 });
 
 test('provides real Explore and Stats views and opens interpretation before the source', async ({ page }) => {
-  await gotoApp(page);
+  await page.goto('/');
 
   const liveUrl = page.url();
   await page.getByRole('button', { name: /View AI interpretation for/ }).first().click();
@@ -258,7 +189,6 @@ test('provides real Explore and Stats views and opens interpretation before the 
   dialog = page.getByRole('dialog', { name: /.+/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('AI interpretation')).toBeVisible();
-  await expect(dialog.getByText('Legacy submission').first()).toBeVisible();
   await expect(dialog.getByText('Connection layer')).toBeVisible();
   const source = dialog.getByRole('link', { name: 'Open original source' });
   await expect(source).toHaveAttribute('target', '_blank');
@@ -273,7 +203,7 @@ test('provides real Explore and Stats views and opens interpretation before the 
 });
 
 test('provides directly addressable legal pages and persistent legal navigation', async ({ page }) => {
-  await gotoApp(page, '/impressum');
+  await page.goto('/impressum');
   await expect(page).toHaveTitle('Impressum · Idea Map');
   await expect(page.getByRole('heading', { name: 'Impressum', exact: true })).toBeVisible();
   await expect(page.getByText('Ulrich Diedrichsen').first()).toBeVisible();
@@ -293,29 +223,20 @@ test('provides directly addressable legal pages and persistent legal navigation'
 });
 
 test('lets a visitor submit a correction request from an idea', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': 'anonymous' });
-  await gotoApp(page);
-  await page.getByRole('button', { name: /View AI interpretation for/ }).first().dispatchEvent('click');
+  await page.goto('/');
+  await page.getByRole('button', { name: /View AI interpretation for/ }).first().click();
   const dialog = page.getByRole('dialog', { name: /.+/ });
-  await dialog.getByRole('button', { name: 'Report or correct' }).dispatchEvent('click');
+  await dialog.getByRole('button', { name: 'Report or correct' }).click();
   await expect(dialog.getByRole('heading', { name: 'Report, correct or remove' })).toBeVisible();
-  await dialog.getByLabel('Reason').evaluate((element) => {
-    const select = element as HTMLSelectElement;
-    select.value = 'personal_data';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await setFormValue(
-    dialog.getByLabel(/Details/),
-    'Please review the source link and remove personal details.',
-  );
-  await setFormValue(dialog.getByLabel(/Email for a reply/), 'rights-holder@example.org');
-  await dialog.getByRole('button', { name: 'Send report' }).dispatchEvent('click');
+  await dialog.getByLabel('Reason').selectOption('personal_data');
+  await dialog.getByLabel(/Details/).fill('Please review the source link and remove personal details.');
+  await dialog.getByLabel(/Email for a reply/).fill('rights-holder@example.org');
+  await dialog.getByRole('button', { name: 'Send report' }).click();
   await expect(dialog.getByText('Report received. We will review the idea and its source.')).toBeVisible();
 });
 
 test('pointer drag rotates the globe, pauses idle motion, and then resumes it', async ({ page }, testInfo) => {
-  await gotoApp(page);
+  await page.goto('/');
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
   const canvas = globe.locator('canvas');
@@ -381,7 +302,7 @@ test('renders 1,000 local markers and remains interactive', async ({ page }) => 
     contentType: 'application/json',
     body: JSON.stringify({ ideas })
   }));
-  await gotoApp(page);
+  await page.goto('/');
 
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
@@ -397,7 +318,7 @@ test('renders 1,000 local markers and remains interactive', async ({ page }) => 
 
 test('honors reduced motion for automatic globe movement', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await gotoApp(page);
+  await page.goto('/');
 
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');

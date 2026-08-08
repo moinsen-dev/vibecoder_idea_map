@@ -3,17 +3,13 @@
 Status: implementation baseline, 2026-08-07. This document records the actual
 system and operator process. It is not a substitute for final legal review.
 
-The user approved the V2 product direction in
-`docs/10-v2-product-contract.md` on 2026-08-08. The local schema-7 workspace now
-contains the V2.1 T1 persistence foundation and the T2 verified-member
-publication vertical slice. This local runtime provisions a pending member from
-a verified Access identity, records versioned activation events, privately
-attributes new submissions, and applies member plus pseudonymous network
-limits. Nothing in this workspace has been deployed. The currently deployed
-public legal pages remain the older V1 text, so a production cutover is blocked
-until the matching reviewed public privacy and terms text ships in the same
-release. The implementation sequence is
-`docs/11-v2-trust-gate-implementation-plan.md`.
+This branch contains the V1/schema-3 privacy release candidate. It adds public
+legal pages, correction/removal reporting, bounded retention, backup manifests,
+and privacy operations to the last verified live schema-2 shape. It does not
+contain V2.1 schemas 4–7 or verified-member publication. Nothing in this branch
+has been deployed; the public legal cutover and operator review remain release
+gates. The approved future V2 direction remains documented in
+`docs/10-v2-product-contract.md`.
 
 ## Controller and legal pages
 
@@ -37,13 +33,13 @@ published person data, or retention requires a same-release text review.
 | Activity | Data | Purpose and legal basis | Recipients | Retention |
 | --- | --- | --- | --- | --- |
 | Website delivery | IP and HTTP/TLS metadata | Stable and secure delivery; Art. 6(1)(f) | Hetzner, Cloudflare | Provider/security policy; app stores no raw IP |
-| Verified-member link submission (local T2, not deployed) | Canonical URL, domain, timestamps, status, private actor link, member counter, HMAC client key | Requested analysis Art. 6(1)(b); accountability, publication and abuse protection Art. 6(1)(f) | Hetzner, Cloudflare Access and Turnstile | failures 30 days; published HMAC/counters expire after 32 days; private attribution detaches on account deletion; public idea/revisions survive |
+| Public link submission | Canonical URL, domain, timestamps, status, HMAC client key | Requested analysis Art. 6(1)(b); publication and abuse protection Art. 6(1)(f) | Hetzner, Cloudflare Turnstile | failures 30 days; published HMAC expires after 32 days; public idea/revisions survive |
 | Local AI analysis | Bounded readable public source text | Identify a concrete idea; Art. 6(1)(b)/(f) | Local Ollama only | source text not persisted |
-| Public idea | Title, summary, category, type, tags, country, source URL, provenance, AI label, bounded submission/claim trust enums | Public idea index, accountability context and correction history; Art. 6(1)(f) | Public internet | until archival, removal, or purpose ends |
+| Public idea | Title, summary, category, type, tags, country, source URL, provenance and AI interpretation | Public idea index, source context and correction history; Art. 6(1)(f) | Public internet | until archival, removal, or purpose ends |
 | Abuse prevention | HMAC network key, counters, block score | Security and service availability; Art. 6(1)(f) | none beyond host | no more than 32 days after activity |
 | Turnstile | IP, TLS fingerprint, user agent, sitekey/origin, token | Bot protection; Art. 6(1)(f), § 25(2)(2) TDDDG | Cloudflare | Cloudflare service policy |
 | Reports and rights requests | Idea, reason, optional details/email, HMAC client key | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner, Cloudflare Turnstile | pending until handled; then 90 days |
-| Publication account (local T2, not deployed) | Access issuer/subject, verified email, timestamps, member state/tier, versioned terms/privacy/adult events, private submission links, counters and bounded account actions | Requested publication/account features Art. 6(1)(b); security and abuse prevention Art. 6(1)(f) | Cloudflare Access; otherwise private host storage | until account deletion/request, except scoped legal holds and durable public content/revisions |
+| Optional account actions | Access issuer/subject, verified email, timestamps, optional creator claims and tester intents | Requested account features Art. 6(1)(b); security Art. 6(1)(f) | Cloudflare Access; otherwise private host storage | until account deletion/request; independently published ideas/revisions survive |
 | Backups | All current SQLite tables | Availability and disaster recovery; Art. 6(1)(f) | Hetzner and selected encrypted off-host destination | rolling maximum 35 days |
 
 ## Processor and transfer checks
@@ -71,13 +67,11 @@ published person data, or retention requires a same-release text review.
 - Raw IP excluded from SQLite. IPv6 is normalized to `/64` before keyed HMAC.
 - Turnstile verified server-side with expected action and hostname.
 - Cloudflare Access JWT verified again at the origin for account routes.
-- Production account configuration fails closed without the exact public
-  origin, Access issuer/audience, current policy versions, and HMAC secret.
-- Every account mutation is JSON-only and requires exact-origin fetch metadata
-  plus a short-lived HMAC token bound to the Access issuer and subject.
-- Anonymous publication returns before Turnstile, rate-limit consumption,
-  queueing, source fetch, or AI inference. Public browsing and reporting do not
-  require an account.
+- Production account configuration fails closed without the Access
+  issuer/audience and HMAC secret. Cloudflare Access and the origin both verify
+  protected account requests.
+- Public submission and reporting do not require an account; both use
+  server-verified Turnstile plus pseudonymous network limits in production.
 - Local AI has no browser, network, database, or tool access and output is
   schema-validated before publication.
 - Database foreign keys, immutable idea revisions, checked migrations, daily
@@ -97,9 +91,9 @@ published person data, or retention requires a same-release text review.
    the archive. Mark the report `resolved` or `dismissed` with a reason in the
    monitored correspondence.
 5. Locate account data with `privacy-ops find-actor EMAIL` and delete by opaque
-   actor ID. Deletion cancels unpublished work and removes private identity,
-   submitter attribution, creator claims, and connection intents. Published
-   ideas and revisions survive unless separately archived or removed.
+   actor ID. Deletion removes the identity, creator claims, and connection
+   intents. Independently published ideas and revisions survive unless
+   separately archived or removed.
 6. Record the completion date in the privacy mailbox. Resolved report records
    expire after 90 days.
 7. After disaster recovery, reapply every request newer than the restored
@@ -124,12 +118,12 @@ the future creator/tester/investor graph becomes large-scale monitoring,
 introduces sensitive data, or otherwise crosses Article 35 GDPR or § 38 BDSG
 thresholds.
 
-## Approved V2 change control — local T1 and T2 only
+## Approved V2 change control — not implemented on this branch
 
-The local T2 implementation now covers verified-member publishing,
-versioned activation, request integrity, conjunctive member/network limits,
-private job authorization, deletion, and bounded public trust labels. It has
-not passed production policy, real OTP, legal-text, deployment, or public
+The local schema-3 release does not implement verified-member publishing,
+versioned activation, private submission attribution, claim proof, matching,
+distribution, or promotion. Those changes remain on the separate `develop`
+line and have not passed production policy, legal-text, deployment, or public
 acceptance gates.
 
 The V2 contract additionally authorizes a future release with

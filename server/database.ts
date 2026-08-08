@@ -5,17 +5,6 @@ import { randomUUID } from 'node:crypto';
 import type { AiIdea, AiOutput } from './ai-schema.js';
 import type { AccessIdentity } from './auth.js';
 import { runMigrations } from './migrations.js';
-import type {
-  AccountPolicyEventType,
-  ActorDeletionResult,
-  ClaimChallenge,
-  ClaimTransfer,
-  MemberAccount,
-  MemberLimitRow,
-  ModerationAppeal,
-  ProjectClaim,
-  ProjectClaimStatus,
-} from './trust-types.js';
 
 export type SubmissionStatus =
   | 'queued'
@@ -40,18 +29,12 @@ export type PublicIdea = {
   sourceUrl: string;
   sourceDomain: string;
   publishedAt: string;
-  trust: {
-    submission: 'legacy_unverified_submitter' | 'verified_member_submitter';
-    interpretation: 'ai_generated';
-    claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
-  };
 };
 
 export type PublicStats = { totalIdeas: number; countries: number; today: number };
 
 type IdeaRow = {
   id: string;
-  submission_id: string;
   title: string;
   summary: string;
   category: string;
@@ -65,7 +48,7 @@ type IdeaRow = {
   published_at: number;
 };
 
-export type SubmissionRow = {
+type SubmissionRow = {
   id: string;
   canonical_url: string;
   source_domain: string;
@@ -145,17 +128,9 @@ export type RetentionResult = {
   deletedInferenceDays: number;
   deletedReports: number;
   deletedClientLimits: number;
-  deletedMemberLimits: number;
-  deletedClaimChallenges: number;
-  redactedClaimEvidence: number;
-  redactedOrganizationEvidence: number;
-  deletedTerminalClaims: number;
-  deletedAppeals: number;
-  deletedAccountActions: number;
-  deletedPrivacyHolds: number;
 };
 
-function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
+function toIdea(row: IdeaRow): PublicIdea {
   return {
     id: row.id,
     title: row.title,
@@ -169,61 +144,6 @@ function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
     sourceUrl: row.source_url,
     sourceDomain: row.source_domain,
     publishedAt: new Date(row.published_at).toISOString(),
-    trust,
-  };
-}
-
-function iso(value: number | null): string | null {
-  return value === null ? null : new Date(value).toISOString();
-}
-
-function toMemberAccount(row: {
-  actor_id: string;
-  status: MemberAccount['status'];
-  limit_tier: MemberAccount['limitTier'];
-  suspension_reason_code: string | null;
-  suspended_at: number | null;
-  created_at: number;
-  updated_at: number;
-}): MemberAccount {
-  return {
-    actorId: row.actor_id,
-    status: row.status,
-    limitTier: row.limit_tier,
-    suspensionReasonCode: row.suspension_reason_code,
-    suspendedAt: iso(row.suspended_at),
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
-  };
-}
-
-function toProjectClaim(row: {
-  id: string;
-  idea_id: string;
-  claimant_actor_id: string | null;
-  claimant_kind: ProjectClaim['claimantKind'];
-  claim_kind: ProjectClaim['claimKind'];
-  status: ProjectClaimStatus;
-  method: string | null;
-  decision_code: string | null;
-  created_at: number;
-  updated_at: number;
-  verified_at: number | null;
-  revoked_at: number | null;
-}): ProjectClaim {
-  return {
-    id: row.id,
-    ideaId: row.idea_id,
-    claimantActorId: row.claimant_actor_id,
-    claimantKind: row.claimant_kind,
-    claimKind: row.claim_kind,
-    status: row.status,
-    method: row.method,
-    decisionCode: row.decision_code,
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
-    verifiedAt: iso(row.verified_at),
-    revokedAt: iso(row.revoked_at),
   };
 }
 
@@ -346,48 +266,6 @@ export class IdeaDatabase {
     return this.getSubmissionRow(id)!;
   }
 
-  createSubmissionForActor(
-    canonicalUrl: string,
-    sourceDomain: string,
-    clientKey: string,
-    actorId: string,
-    now = Date.now(),
-  ): SubmissionRow {
-    return this.raw.transaction(() => {
-      const member = this.raw.prepare(`
-        SELECT status FROM member_accounts WHERE actor_id = ?
-      `).get(actorId) as { status: MemberAccount['status'] } | undefined;
-      if (member?.status !== 'active') throw new Error('Active member account required');
-      const submission = this.createSubmission(canonicalUrl, sourceDomain, clientKey, now);
-      this.raw.prepare(`
-        INSERT INTO submission_actors (submission_id, actor_id, relationship, created_at)
-        VALUES (?, ?, 'submitter', ?)
-      `).run(submission.id, actorId, now);
-      this.raw.prepare(`
-        INSERT INTO submission_accountability (submission_id, trust_gate, recorded_at)
-        VALUES (?, 'verified_member', ?)
-      `).run(submission.id, now);
-      return submission;
-    })();
-  }
-
-  getSubmissionForActor(id: string, actorId: string): SubmissionRow | undefined {
-    return this.raw.prepare(`
-      SELECT s.id, s.canonical_url, s.source_domain, s.client_key, s.status,
-             s.decision, s.reason_code, s.error_code, s.created_at, s.updated_at
-      FROM submissions s
-      JOIN submission_actors sa ON sa.submission_id = s.id
-      WHERE s.id = ? AND sa.actor_id = ?
-    `).get(id, actorId) as SubmissionRow | undefined;
-  }
-
-  submissionActorId(id: string): string | null {
-    const row = this.raw.prepare(`
-      SELECT actor_id FROM submission_actors WHERE submission_id = ?
-    `).get(id) as { actor_id: string } | undefined;
-    return row?.actor_id ?? null;
-  }
-
   getSubmissionRow(id: string): SubmissionRow | undefined {
     return this.raw.prepare(`
       SELECT id, canonical_url, source_domain, client_key, status, decision, reason_code, error_code,
@@ -425,48 +303,11 @@ export class IdeaDatabase {
     const rows = (before
       ? this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} AND published_at < ? ORDER BY published_at DESC LIMIT ?`).all(before, safeLimit)
       : this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} ORDER BY published_at DESC LIMIT ?`).all(safeLimit)) as IdeaRow[];
-    return rows.map((row) => toIdea(row, this.publicTrust(row.id, row.submission_id)));
+    return rows.map(toIdea);
   }
 
   ideasForSubmission(submissionId: string): PublicIdea[] {
-    return (this.raw.prepare('SELECT * FROM ideas WHERE submission_id = ? ORDER BY rowid').all(submissionId) as IdeaRow[])
-      .map((row) => toIdea(row, this.publicTrust(row.id, row.submission_id)));
-  }
-
-  private publicTrust(ideaId: string, submissionId: string): PublicIdea['trust'] {
-    const verifiedMemberGate = Boolean(this.raw.prepare(`
-      SELECT 1 FROM submission_accountability
-      WHERE submission_id = ? AND trust_gate = 'verified_member' LIMIT 1
-    `).get(submissionId));
-    const claim = this.raw.prepare(`
-      SELECT status, claimant_kind FROM project_claims_v2
-      WHERE idea_id = ?
-      ORDER BY
-        CASE status
-          WHEN 'verified' THEN 0
-          WHEN 'pending' THEN 1
-          WHEN 'needs_reverification' THEN 1
-          WHEN 'revoked' THEN 2
-          ELSE 3
-        END,
-        updated_at DESC
-      LIMIT 1
-    `).get(ideaId) as {
-      status: ProjectClaimStatus;
-      claimant_kind: 'person' | 'organization';
-    } | undefined;
-    const claimState: PublicIdea['trust']['claim'] = claim?.status === 'verified'
-      ? claim.claimant_kind === 'organization' ? 'verified_organization' : 'verified_creator'
-      : claim?.status === 'pending' || claim?.status === 'needs_reverification'
-        ? 'pending'
-        : claim?.status === 'revoked'
-          ? 'revoked'
-          : 'unclaimed';
-    return {
-      submission: verifiedMemberGate ? 'verified_member_submitter' : 'legacy_unverified_submitter',
-      interpretation: 'ai_generated',
-      claim: claimState,
-    };
+    return (this.raw.prepare('SELECT * FROM ideas WHERE submission_id = ? ORDER BY rowid').all(submissionId) as IdeaRow[]).map(toIdea);
   }
 
   stats(now = Date.now()): PublicStats {
@@ -491,9 +332,6 @@ export class IdeaDatabase {
   ): PublicationEvent {
     const submission = this.getSubmissionRow(submissionId);
     if (!submission) throw new Error('Submission not found');
-    if (!['queued', 'processing'].includes(submission.status)) {
-      throw new Error(`Submission ${submissionId} is no longer publishable`);
-    }
     const insertIdea = this.raw.prepare(`
       INSERT INTO ideas
         (id, submission_id, title, summary, category, type, tags_json, country,
@@ -606,9 +444,6 @@ export class IdeaDatabase {
     const eventCutoff = now - policy.eventDays * day;
     const reportCutoff = now - policy.reportDays * day;
     const clientCutoff = now - 32 * day;
-    const claimChallengeCutoff = now - 30 * day;
-    const terminalClaimCutoff = now - 90 * day;
-    const moderationCutoff = now - 180 * day;
     const inferenceCutoff = new Date(clientCutoff).toISOString().slice(0, 10);
 
     return this.raw.transaction(() => {
@@ -629,62 +464,6 @@ export class IdeaDatabase {
         WHERE status IN ('resolved', 'dismissed') AND COALESCE(resolved_at, updated_at) < ?
       `).run(reportCutoff).changes;
       const deletedClientLimits = this.pruneClientLimits(now);
-      const deletedMemberLimits = this.raw.prepare(`
-        DELETE FROM member_limits
-        WHERE expires_at < ? AND (blocked_until IS NULL OR blocked_until < ?)
-      `).run(now, now).changes;
-      const deletedClaimChallenges = this.raw.prepare(`
-        DELETE FROM claim_challenges
-        WHERE COALESCE(consumed_at, expires_at) < ?
-      `).run(claimChallengeCutoff).changes;
-      const redactedClaimEvidence = this.raw.prepare(`
-        UPDATE claim_evidence
-        SET evidence_url = NULL, deleted_at = ?
-        WHERE delete_after < ? AND deleted_at IS NULL
-      `).run(now, now).changes;
-      const redactedOrganizationEvidence = this.raw.prepare(`
-        UPDATE organization_verifications
-        SET proof_digest = NULL
-        WHERE evidence_delete_after < ? AND proof_digest IS NOT NULL
-      `).run(now).changes;
-      const deletedTerminalClaims = this.raw.prepare(`
-        DELETE FROM project_claims_v2
-        WHERE status IN ('rejected', 'revoked', 'withdrawn') AND updated_at < ?
-          AND NOT EXISTS (
-            SELECT 1 FROM privacy_holds h
-            WHERE h.target_kind = 'claim' AND h.target_id = project_claims_v2.id
-              AND h.released_at IS NULL AND h.expires_at >= ?
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM moderation_appeals a
-            WHERE a.target_kind = 'claim' AND a.target_id = project_claims_v2.id
-              AND a.status = 'pending'
-          )
-      `).run(terminalClaimCutoff, now).changes;
-      const deletedAppeals = this.raw.prepare(`
-        DELETE FROM moderation_appeals
-        WHERE status IN ('resolved', 'rejected', 'withdrawn')
-          AND COALESCE(resolved_at, updated_at) < ?
-          AND NOT EXISTS (
-            SELECT 1 FROM privacy_holds h
-            WHERE h.target_kind = 'appeal' AND h.target_id = moderation_appeals.id
-              AND h.released_at IS NULL AND h.expires_at >= ?
-          )
-      `).run(moderationCutoff, now).changes;
-      const deletedAccountActions = this.raw.prepare(`
-        DELETE FROM account_actions
-        WHERE created_at < ?
-          AND NOT EXISTS (
-            SELECT 1 FROM privacy_holds h
-            WHERE h.target_kind = 'actor' AND h.target_id = account_actions.actor_id
-              AND h.released_at IS NULL AND h.expires_at >= ?
-          )
-      `).run(moderationCutoff, now).changes;
-      const deletedPrivacyHolds = this.raw.prepare(`
-        DELETE FROM privacy_holds
-        WHERE (released_at IS NOT NULL AND released_at < ?)
-           OR (released_at IS NULL AND expires_at < ?)
-      `).run(moderationCutoff, moderationCutoff).changes;
       return {
         deletedSubmissions,
         anonymizedPublishedSubmissions,
@@ -692,163 +471,8 @@ export class IdeaDatabase {
         deletedInferenceDays,
         deletedReports,
         deletedClientLimits,
-        deletedMemberLimits,
-        deletedClaimChallenges,
-        redactedClaimEvidence,
-        redactedOrganizationEvidence,
-        deletedTerminalClaims,
-        deletedAppeals,
-        deletedAccountActions,
-        deletedPrivacyHolds,
       };
     })();
-  }
-
-  private addAccountAction(
-    actorId: string,
-    action: 'activated' | 'suspended' | 'reinstated' | 'deletion_requested' | 'deleted' | 'limit_tier_changed',
-    source: 'member' | 'operator' | 'system',
-    reasonCode: string,
-    now: number,
-    reviewAt: number | null = null,
-  ): void {
-    this.raw.prepare(`
-      INSERT INTO account_actions
-        (id, actor_id, action, source, reason_code, review_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(randomUUID(), actorId, action, source, reasonCode, reviewAt, now);
-  }
-
-  getMemberAccount(actorId: string): MemberAccount | null {
-    const row = this.raw.prepare(`
-      SELECT actor_id, status, limit_tier, suspension_reason_code, suspended_at,
-             created_at, updated_at
-      FROM member_accounts WHERE actor_id = ?
-    `).get(actorId) as Parameters<typeof toMemberAccount>[0] | undefined;
-    return row ? toMemberAccount(row) : null;
-  }
-
-  activateMember(
-    actorId: string,
-    versions: { terms: string; privacy: string; adult: string },
-    now = Date.now(),
-  ): MemberAccount {
-    const normalized = {
-      terms: versions.terms.trim(),
-      privacy: versions.privacy.trim(),
-      adult: versions.adult.trim(),
-    };
-    if (!normalized.terms || !normalized.privacy || !normalized.adult) {
-      throw new Error('Current terms, privacy, and adult policy versions are required');
-    }
-    return this.raw.transaction(() => {
-      const member = this.getMemberAccount(actorId);
-      if (!member || member.status === 'deleted') throw new Error('Member account not found');
-      if (member.status === 'suspended') throw new Error('Suspended member cannot be activated');
-      const verifiedIdentity = this.raw.prepare(`
-        SELECT 1 FROM auth_identities
-        WHERE actor_id = ? AND verified_email IS NOT NULL AND trim(verified_email) <> ''
-        LIMIT 1
-      `).get(actorId);
-      if (!verifiedIdentity) throw new Error('Verified email required');
-      const events: Array<[AccountPolicyEventType, string]> = [
-        ['terms_accepted', normalized.terms],
-        ['privacy_acknowledged', normalized.privacy],
-        ['adult_declared', normalized.adult],
-      ];
-      const insert = this.raw.prepare(`
-        INSERT OR IGNORE INTO account_policy_events
-          (id, actor_id, event_type, policy_version, created_at)
-        VALUES (?, ?, ?, ?, ?)
-      `);
-      for (const [eventType, version] of events) {
-        insert.run(randomUUID(), actorId, eventType, version, now);
-      }
-      this.raw.prepare(`
-        UPDATE member_accounts
-        SET status = 'active', suspension_reason_code = NULL, suspended_at = NULL, updated_at = ?
-        WHERE actor_id = ?
-      `).run(now, actorId);
-      if (member.status !== 'active') {
-        this.addAccountAction(actorId, 'activated', 'member', 'policies_accepted', now);
-      }
-      return this.getMemberAccount(actorId)!;
-    })();
-  }
-
-  suspendMember(actorId: string, reasonCode: string, reviewAt: number, now = Date.now()): boolean {
-    if (!reasonCode.trim() || !Number.isFinite(reviewAt) || reviewAt <= now) {
-      throw new Error('Suspension reason and future review date are required');
-    }
-    return this.raw.transaction(() => {
-      const changed = this.raw.prepare(`
-        UPDATE member_accounts
-        SET status = 'suspended', suspension_reason_code = ?, suspended_at = ?, updated_at = ?
-        WHERE actor_id = ? AND status IN ('pending', 'active')
-      `).run(reasonCode, now, now, actorId).changes;
-      if (changed === 1) this.addAccountAction(actorId, 'suspended', 'operator', reasonCode, now, reviewAt);
-      return changed === 1;
-    })();
-  }
-
-  reinstateMember(actorId: string, reasonCode: string, now = Date.now()): boolean {
-    if (!reasonCode.trim()) throw new Error('Reinstatement reason is required');
-    return this.raw.transaction(() => {
-      const policyCount = (this.raw.prepare(`
-        SELECT COUNT(DISTINCT event_type) AS count FROM account_policy_events
-        WHERE actor_id = ? AND event_type IN ('terms_accepted', 'privacy_acknowledged', 'adult_declared')
-      `).get(actorId) as { count: number }).count;
-      const status = policyCount === 3 ? 'active' : 'pending';
-      const changed = this.raw.prepare(`
-        UPDATE member_accounts
-        SET status = ?, suspension_reason_code = NULL, suspended_at = NULL, updated_at = ?
-        WHERE actor_id = ? AND status = 'suspended'
-      `).run(status, now, actorId).changes;
-      if (changed === 1) this.addAccountAction(actorId, 'reinstated', 'operator', reasonCode, now);
-      return changed === 1;
-    })();
-  }
-
-  setMemberLimitTier(
-    actorId: string,
-    tier: MemberAccount['limitTier'],
-    reasonCode: string,
-    now = Date.now(),
-  ): boolean {
-    if (!reasonCode.trim()) throw new Error('Limit tier reason is required');
-    return this.raw.transaction(() => {
-      const changed = this.raw.prepare(`
-        UPDATE member_accounts SET limit_tier = ?, updated_at = ?
-        WHERE actor_id = ? AND status <> 'deleted' AND limit_tier <> ?
-      `).run(tier, now, actorId, tier).changes;
-      if (changed === 1) this.addAccountAction(actorId, 'limit_tier_changed', 'operator', reasonCode, now);
-      return changed === 1;
-    })();
-  }
-
-  getMemberLimit(actorId: string): MemberLimitRow | undefined {
-    return this.raw.prepare(`
-      SELECT * FROM member_limits WHERE actor_id = ?
-    `).get(actorId) as MemberLimitRow | undefined;
-  }
-
-  putMemberLimit(row: MemberLimitRow): void {
-    this.raw.prepare(`
-      INSERT INTO member_limits
-        (actor_id, hour_started_at, hour_count, day_started_at, day_count,
-         abuse_score, block_level, blocked_until, expires_at)
-      VALUES (@actor_id, @hour_started_at, @hour_count, @day_started_at, @day_count,
-              @abuse_score, @block_level, @blocked_until, @expires_at)
-      ON CONFLICT(actor_id) DO UPDATE SET
-        hour_started_at = excluded.hour_started_at,
-        hour_count = excluded.hour_count,
-        day_started_at = excluded.day_started_at,
-        day_count = excluded.day_count,
-        abuse_score = excluded.abuse_score,
-        block_level = excluded.block_level,
-        blocked_until = excluded.blocked_until,
-        expires_at = excluded.expires_at
-    `).run(row);
   }
 
   upsertActor(identity: AccessIdentity, now = Date.now()): PublicActor {
@@ -866,11 +490,6 @@ export class IdeaDatabase {
           WHERE provider = ? AND issuer = ? AND subject = ?
         `).run(identity.email, now, identity.provider, identity.issuer, identity.subject);
         this.raw.prepare('UPDATE actors SET updated_at = ? WHERE id = ?').run(now, existing.id);
-        this.raw.prepare(`
-          INSERT INTO member_accounts (actor_id, status, limit_tier, created_at, updated_at)
-          VALUES (?, 'pending', 'new', ?, ?)
-          ON CONFLICT(actor_id) DO NOTHING
-        `).run(existing.id, now, now);
         return { id: existing.id, displayName: existing.display_name, email: identity.email };
       }
       const actorId = randomUUID();
@@ -883,708 +502,31 @@ export class IdeaDatabase {
           (id, actor_id, provider, issuer, subject, verified_email, created_at, last_seen_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `).run(randomUUID(), actorId, identity.provider, identity.issuer, identity.subject, identity.email, now, now);
-      this.raw.prepare(`
-        INSERT INTO member_accounts (actor_id, status, limit_tier, created_at, updated_at)
-        VALUES (?, 'pending', 'new', ?, ?)
-      `).run(actorId, now, now);
       return { id: actorId, displayName: null, email: identity.email };
     })();
   }
 
-  createOrganization(ownerActorId: string, displayName: string, now = Date.now()): PublicActor {
-    const normalizedName = displayName.trim();
-    if (!normalizedName || normalizedName.length > 120) throw new Error('Organization display name is required');
-    return this.raw.transaction(() => {
-      if (this.getMemberAccount(ownerActorId)?.status !== 'active') {
-        throw new Error('Active member owner required');
-      }
-      const organizationId = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO actors (id, display_name, actor_type, created_at, updated_at)
-        VALUES (?, ?, 'organization', ?, ?)
-      `).run(organizationId, normalizedName, now, now);
-      this.raw.prepare(`
-        INSERT INTO organization_memberships
-          (organization_actor_id, member_actor_id, role, status, created_at, updated_at)
-        VALUES (?, ?, 'owner', 'active', ?, ?)
-      `).run(organizationId, ownerActorId, now, now);
-      return { id: organizationId, displayName: normalizedName, email: null };
-    })();
-  }
-
-  addOrganizationMember(
-    organizationActorId: string,
-    memberActorId: string,
-    role: 'owner' | 'admin',
-    authorizedByActorId: string,
-    now = Date.now(),
-  ): boolean {
-    return this.raw.transaction(() => {
-      const authorization = this.raw.prepare(`
-        SELECT role FROM organization_memberships
-        WHERE organization_actor_id = ? AND member_actor_id = ?
-          AND role IN ('owner', 'admin') AND status = 'active'
-      `).get(organizationActorId, authorizedByActorId) as { role: 'owner' | 'admin' } | undefined;
-      const existingMembership = this.raw.prepare(`
-        SELECT role FROM organization_memberships
-        WHERE organization_actor_id = ? AND member_actor_id = ?
-      `).get(organizationActorId, memberActorId) as { role: 'owner' | 'admin' } | undefined;
-      if (!authorization) throw new Error('Organization administrator required');
-      if (authorization.role !== 'owner' && (role === 'owner' || existingMembership?.role === 'owner')) {
-        throw new Error('Organization owner required for owner-role changes');
-      }
-      if (existingMembership?.role === 'owner' && role !== 'owner') {
-        const otherOwners = (this.raw.prepare(`
-          SELECT COUNT(*) AS count FROM organization_memberships
-          WHERE organization_actor_id = ? AND member_actor_id <> ?
-            AND role = 'owner' AND status = 'active'
-        `).get(organizationActorId, memberActorId) as { count: number }).count;
-        if (otherOwners === 0) throw new Error('Organization must retain an active owner');
-      }
-      if (this.getMemberAccount(memberActorId)?.status !== 'active') {
-        throw new Error('Active member required');
-      }
-      this.raw.prepare(`
-        INSERT INTO organization_memberships
-          (organization_actor_id, member_actor_id, role, status, created_at, updated_at)
-        VALUES (?, ?, ?, 'active', ?, ?)
-        ON CONFLICT(organization_actor_id, member_actor_id) DO UPDATE SET
-          role = excluded.role, status = 'active', revoked_at = NULL, updated_at = excluded.updated_at
-      `).run(organizationActorId, memberActorId, role, now, now);
-      return true;
-    })();
-  }
-
-  createOrganizationVerification(
-    organizationActorId: string,
-    requestedByActorId: string,
-    domain: string,
-    method: 'well_known_https' | 'manual_official_url',
-    proofDigest: string | null = null,
-    now = Date.now(),
-  ): string {
-    const normalizedDomain = domain.trim().toLowerCase().replace(/\.$/, '');
-    const domainLabels = normalizedDomain.split('.');
-    if (!/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(normalizedDomain)
-      || domainLabels.length < 2
-      || domainLabels.some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))) {
-      throw new Error('Valid organization domain required');
-    }
-    if (proofDigest !== null && !/^[a-f0-9]{64}$/.test(proofDigest)) {
-      throw new Error('SHA-256 organization proof digest required');
-    }
-    return this.raw.transaction(() => {
-      const actor = this.raw.prepare(`
-        SELECT actor_type FROM actors WHERE id = ?
-      `).get(organizationActorId) as { actor_type: 'person' | 'organization' } | undefined;
-      const membership = this.raw.prepare(`
-        SELECT 1 FROM organization_memberships
-        WHERE organization_actor_id = ? AND member_actor_id = ?
-          AND role IN ('owner', 'admin') AND status = 'active'
-      `).get(organizationActorId, requestedByActorId);
-      if (actor?.actor_type !== 'organization' || !membership) {
-        throw new Error('Organization administrator required');
-      }
-      const id = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO organization_verifications
-          (id, organization_actor_id, domain, method, status, proof_digest,
-           created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)
-      `).run(id, organizationActorId, normalizedDomain, method, proofDigest, now, now);
-      return id;
-    })();
-  }
-
-  setOrganizationVerificationStatus(
-    id: string,
-    status: 'verified' | 'rejected' | 'revoked',
-    decisionCode: string,
-    now = Date.now(),
-  ): boolean {
-    if (!decisionCode.trim()) throw new Error('Organization decision code is required');
-    return this.raw.transaction(() => {
-      const changed = this.raw.prepare(`
-        UPDATE organization_verifications
-        SET status = ?, decision_code = ?, updated_at = ?,
-            verified_at = CASE WHEN ? = 'verified' THEN ? ELSE verified_at END,
-            revoked_at = CASE WHEN ? = 'revoked' THEN ? ELSE revoked_at END,
-            evidence_delete_after = ?
-        WHERE id = ?
-          AND ((status = 'pending' AND ? IN ('verified', 'rejected'))
-            OR (status = 'verified' AND ? = 'revoked'))
-      `).run(
-        status, decisionCode, now, status, now, status, now,
-        now + 30 * 24 * 60 * 60 * 1000, id, status, status,
-      ).changes;
-      return changed === 1;
-    })();
-  }
-
-  getProjectClaim(id: string): ProjectClaim | null {
-    const row = this.raw.prepare(`
-      SELECT id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
-             method, decision_code, created_at, updated_at, verified_at, revoked_at
-      FROM project_claims_v2 WHERE id = ?
-    `).get(id) as Parameters<typeof toProjectClaim>[0] | undefined;
-    return row ? toProjectClaim(row) : null;
-  }
-
-  createProjectClaim(
-    ideaId: string,
-    claimantActorId: string,
-    requestedByActorId: string,
-    now = Date.now(),
-  ): ProjectClaim | null {
-    return this.raw.transaction(() => {
-      const visible = this.raw.prepare(`
-        SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
-      `).get(ideaId);
-      if (!visible) return null;
-      if (this.getMemberAccount(requestedByActorId)?.status !== 'active') {
-        throw new Error('Active requesting member required');
-      }
-      const claimant = this.raw.prepare(`
-        SELECT actor_type FROM actors WHERE id = ?
-      `).get(claimantActorId) as { actor_type: 'person' | 'organization' } | undefined;
-      if (!claimant) throw new Error('Claimant not found');
-      if (claimant.actor_type === 'person' && claimantActorId !== requestedByActorId) {
-        throw new Error('A member can only create its own person claim');
-      }
-      if (claimant.actor_type === 'organization') {
-        const authorized = this.raw.prepare(`
-          SELECT 1 FROM organization_memberships
-          WHERE organization_actor_id = ? AND member_actor_id = ?
-            AND role IN ('owner', 'admin') AND status = 'active'
-        `).get(claimantActorId, requestedByActorId);
-        const verified = this.raw.prepare(`
-          SELECT 1 FROM organization_verifications
-          WHERE organization_actor_id = ? AND status = 'verified' LIMIT 1
-        `).get(claimantActorId);
-        if (!authorized || !verified) throw new Error('Verified organization administrator required');
-      }
-      const claimKind = claimant.actor_type === 'organization' ? 'organization' : 'creator';
-      const existing = this.raw.prepare(`
-        SELECT id FROM project_claims_v2
-        WHERE idea_id = ? AND claimant_actor_id = ? AND claim_kind = ?
-          AND status IN ('pending', 'needs_reverification', 'verified')
-      `).get(ideaId, claimantActorId, claimKind) as { id: string } | undefined;
-      if (existing) return this.getProjectClaim(existing.id);
-      const id = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO project_claims_v2
-          (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
-           created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
-      `).run(id, ideaId, claimantActorId, claimant.actor_type, claimKind, now, now);
-      this.raw.prepare(`
-        INSERT INTO claim_events
-          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-        VALUES (?, ?, ?, 'member', NULL, 'pending', 'claim_created', ?)
-      `).run(randomUUID(), id, requestedByActorId, now);
-      return this.getProjectClaim(id);
-    })();
-  }
-
-  setProjectClaimStatus(
-    claimId: string,
-    status: 'verified' | 'rejected' | 'revoked' | 'withdrawn',
-    decisionCode: string,
-    source: 'member' | 'operator' | 'system',
-    actorId: string | null,
-    method: string | null = null,
-    now = Date.now(),
-  ): ProjectClaim | null {
-    if (!decisionCode.trim()) throw new Error('Claim decision code is required');
-    return this.raw.transaction(() => {
-      const current = this.getProjectClaim(claimId);
-      if (!current) return null;
-      const allowed = (status === 'verified' || status === 'rejected')
-        ? new Set<ProjectClaimStatus>(['pending', 'needs_reverification'])
-        : status === 'revoked'
-          ? new Set<ProjectClaimStatus>(['verified'])
-          : new Set<ProjectClaimStatus>(['pending', 'needs_reverification']);
-      if (!allowed.has(current.status)) throw new Error(`Invalid claim transition ${current.status} -> ${status}`);
-      if (source === 'member') {
-        if (!actorId || !['revoked', 'withdrawn'].includes(status)) {
-          throw new Error('Members may only withdraw or revoke their own claim');
-        }
-        const personAuthorized = current.claimantKind === 'person'
-          && current.claimantActorId === actorId;
-        const organizationAuthorized = current.claimantKind === 'organization'
-          && Boolean(this.raw.prepare(`
-            SELECT 1 FROM organization_memberships
-            WHERE organization_actor_id = ? AND member_actor_id = ?
-              AND role IN ('owner', 'admin') AND status = 'active'
-          `).get(current.claimantActorId, actorId));
-        if (!personAuthorized && !organizationAuthorized) throw new Error('Claim controller required');
-      }
-      this.raw.prepare(`
-        UPDATE project_claims_v2
-        SET status = ?, method = COALESCE(?, method), decision_code = ?, updated_at = ?,
-            verified_at = CASE WHEN ? = 'verified' THEN ? ELSE verified_at END,
-            revoked_at = CASE WHEN ? IN ('revoked', 'withdrawn') THEN ? ELSE revoked_at END
-        WHERE id = ?
-      `).run(status, method, decisionCode, now, status, now, status, now, claimId);
-      this.raw.prepare(`
-        INSERT INTO claim_events
-          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(randomUUID(), claimId, actorId, source, current.status, status, decisionCode, now);
-      return this.getProjectClaim(claimId);
-    })();
-  }
-
-  createClaimChallenge(
-    claimId: string,
-    requestedByActorId: string,
-    input: {
-      method: ClaimChallenge['method'];
-      tokenDigest: string;
-      proofUrl: string;
-      expiresAt: number;
-    },
-    now = Date.now(),
-  ): ClaimChallenge {
-    if (!/^[a-f0-9]{64}$/.test(input.tokenDigest)) throw new Error('SHA-256 challenge digest required');
-    const proofUrl = new URL(input.proofUrl);
-    if (proofUrl.protocol !== 'https:') throw new Error('HTTPS proof URL required');
-    if (input.expiresAt <= now || input.expiresAt > now + 24 * 60 * 60 * 1000) {
-      throw new Error('Challenge expiry must be within 24 hours');
-    }
-    return this.raw.transaction(() => {
-      const claim = this.getProjectClaim(claimId);
-      if (!claim || !['pending', 'needs_reverification'].includes(claim.status)) {
-        throw new Error('Pending claim required');
-      }
-      const personAuthorized = claim.claimantKind === 'person'
-        && claim.claimantActorId === requestedByActorId;
-      const organizationAuthorized = claim.claimantKind === 'organization'
-        && Boolean(this.raw.prepare(`
-          SELECT 1 FROM organization_memberships
-          WHERE organization_actor_id = ? AND member_actor_id = ?
-            AND role IN ('owner', 'admin') AND status = 'active'
-        `).get(claim.claimantActorId, requestedByActorId));
-      if (!personAuthorized && !organizationAuthorized) throw new Error('Claim controller required');
-      this.raw.prepare(`
-        UPDATE claim_challenges SET status = 'expired'
-        WHERE claim_id = ? AND status = 'pending'
-      `).run(claimId);
-      const id = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO claim_challenges
-          (id, claim_id, method, token_digest, proof_url, status, expires_at,
-           attempts, created_at)
-        VALUES (?, ?, ?, ?, ?, 'pending', ?, 0, ?)
-      `).run(id, claimId, input.method, input.tokenDigest, proofUrl.toString(), input.expiresAt, now);
-      return {
-        id,
-        claimId,
-        method: input.method,
-        proofUrl: proofUrl.toString(),
-        status: 'pending' as const,
-        expiresAt: new Date(input.expiresAt).toISOString(),
-        attempts: 0,
-        consumedAt: null,
-        createdAt: new Date(now).toISOString(),
-      };
-    })();
-  }
-
-  finishClaimChallenge(id: string, success: boolean, now = Date.now()): boolean {
-    return this.raw.transaction(() => {
-      const challenge = this.raw.prepare(`
-        SELECT status, expires_at FROM claim_challenges WHERE id = ?
-      `).get(id) as { status: ClaimChallenge['status']; expires_at: number } | undefined;
-      if (!challenge || challenge.status !== 'pending') return false;
-      if (challenge.expires_at < now) {
-        this.raw.prepare(`
-          UPDATE claim_challenges SET status = 'expired' WHERE id = ? AND status = 'pending'
-        `).run(id);
-        return false;
-      }
-      const status = success ? 'consumed' : 'failed';
-      return this.raw.prepare(`
-        UPDATE claim_challenges
-        SET status = ?, attempts = attempts + 1,
-            consumed_at = CASE WHEN ? = 'consumed' THEN ? ELSE consumed_at END
-        WHERE id = ? AND status = 'pending'
-      `).run(status, status, now, id).changes === 1;
-    })();
-  }
-
-  recordClaimEvidence(
-    claimId: string,
-    input: { method: string; evidenceUrl: string | null; evidenceDigest: string; decisionCode: string },
-    now = Date.now(),
-  ): string {
-    if (!/^[a-f0-9]{64}$/.test(input.evidenceDigest)) throw new Error('SHA-256 evidence digest required');
-    if (!input.method.trim() || !input.decisionCode.trim()) {
-      throw new Error('Evidence method and decision code are required');
-    }
-    const normalizedEvidenceUrl = input.evidenceUrl === null ? null : new URL(input.evidenceUrl);
-    if (normalizedEvidenceUrl && normalizedEvidenceUrl.protocol !== 'https:') {
-      throw new Error('HTTPS evidence URL required');
-    }
-    const id = randomUUID();
-    this.raw.prepare(`
-      INSERT INTO claim_evidence
-        (id, claim_id, method, evidence_url, evidence_digest, decision_code,
-         resolved_at, delete_after, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      id, claimId, input.method, normalizedEvidenceUrl?.toString() ?? null, input.evidenceDigest,
-      input.decisionCode, now, now + 30 * 24 * 60 * 60 * 1000, now,
-    );
-    return id;
-  }
-
-  createClaimTransfer(
-    sourceClaimId: string,
-    targetActorId: string,
-    initiatedByActorId: string,
-    expiresAt: number,
-    now = Date.now(),
-  ): ClaimTransfer {
-    if (expiresAt <= now || expiresAt > now + 7 * 24 * 60 * 60 * 1000) {
-      throw new Error('Transfer expiry must be within seven days');
-    }
-    return this.raw.transaction(() => {
-      const claim = this.getProjectClaim(sourceClaimId);
-      if (!claim || claim.status !== 'verified' || !claim.claimantActorId) {
-        throw new Error('Verified source claim required');
-      }
-      const personAuthorized = claim.claimantKind === 'person'
-        && claim.claimantActorId === initiatedByActorId;
-      const organizationAuthorized = claim.claimantKind === 'organization'
-        && Boolean(this.raw.prepare(`
-          SELECT 1 FROM organization_memberships
-          WHERE organization_actor_id = ? AND member_actor_id = ?
-            AND role IN ('owner', 'admin') AND status = 'active'
-        `).get(claim.claimantActorId, initiatedByActorId));
-      if (!personAuthorized && !organizationAuthorized) throw new Error('Claim controller required');
-      if (claim.claimantActorId === targetActorId) throw new Error('Claim already belongs to target');
-      const target = this.raw.prepare(`SELECT actor_type FROM actors WHERE id = ?`).get(targetActorId);
-      if (!target) throw new Error('Transfer target not found');
-      this.raw.prepare(`
-        UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
-        WHERE source_claim_id = ? AND status = 'pending'
-      `).run(now, sourceClaimId);
-      const id = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO claim_transfers
-          (id, source_claim_id, target_actor_id, status, expires_at, created_at, updated_at)
-        VALUES (?, ?, ?, 'pending', ?, ?, ?)
-      `).run(id, sourceClaimId, targetActorId, expiresAt, now, now);
-      return {
-        id,
-        sourceClaimId,
-        targetActorId,
-        status: 'pending' as const,
-        expiresAt: new Date(expiresAt).toISOString(),
-        acceptedAt: null,
-        createdAt: new Date(now).toISOString(),
-        updatedAt: new Date(now).toISOString(),
-      };
-    })();
-  }
-
-  acceptClaimTransfer(
-    transferId: string,
-    targetActorId: string,
-    acceptedByActorId: string,
-    now = Date.now(),
-  ): ProjectClaim {
-    let expired = false;
-    const result = this.raw.transaction((): ProjectClaim | null => {
-      const transfer = this.raw.prepare(`
-        SELECT id, source_claim_id, target_actor_id, status, expires_at
-        FROM claim_transfers WHERE id = ?
-      `).get(transferId) as {
-        id: string;
-        source_claim_id: string;
-        target_actor_id: string | null;
-        status: ClaimTransfer['status'];
-        expires_at: number;
-      } | undefined;
-      if (!transfer || transfer.status !== 'pending' || transfer.target_actor_id !== targetActorId) {
-        throw new Error('Pending transfer for target required');
-      }
-      if (transfer.expires_at < now) {
-        this.raw.prepare(`
-          UPDATE claim_transfers SET status = 'expired', updated_at = ? WHERE id = ?
-        `).run(now, transferId);
-        expired = true;
-        return null;
-      }
-      const target = this.raw.prepare(`
-        SELECT actor_type FROM actors WHERE id = ?
-      `).get(targetActorId) as { actor_type: 'person' | 'organization' } | undefined;
-      if (!target) throw new Error('Transfer target not found');
-      if (target.actor_type === 'person') {
-        if (targetActorId !== acceptedByActorId || this.getMemberAccount(acceptedByActorId)?.status !== 'active') {
-          throw new Error('Active target member required');
-        }
-      } else {
-        const authorized = this.raw.prepare(`
-          SELECT 1 FROM organization_memberships
-          WHERE organization_actor_id = ? AND member_actor_id = ?
-            AND role IN ('owner', 'admin') AND status = 'active'
-        `).get(targetActorId, acceptedByActorId);
-        const verified = this.raw.prepare(`
-          SELECT 1 FROM organization_verifications
-          WHERE organization_actor_id = ? AND status = 'verified' LIMIT 1
-        `).get(targetActorId);
-        if (!authorized || !verified) throw new Error('Verified organization administrator required');
-      }
-      const source = this.getProjectClaim(transfer.source_claim_id);
-      if (!source || source.status !== 'verified') throw new Error('Verified source claim required');
-      this.raw.prepare(`
-        UPDATE project_claims_v2
-        SET status = 'revoked', decision_code = 'transferred', revoked_at = ?, updated_at = ?
-        WHERE id = ?
-      `).run(now, now, source.id);
-      this.raw.prepare(`
-        INSERT INTO claim_events
-          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-        VALUES (?, ?, ?, 'member', 'verified', 'revoked', 'transferred', ?)
-      `).run(randomUUID(), source.id, acceptedByActorId, now);
-      const claimId = randomUUID();
-      const claimKind = target.actor_type === 'organization' ? 'organization' : 'creator';
-      this.raw.prepare(`
-        INSERT INTO project_claims_v2
-          (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
-           method, decision_code, created_at, updated_at, verified_at)
-        VALUES (?, ?, ?, ?, ?, 'verified', 'transfer', 'transfer_accepted', ?, ?, ?)
-      `).run(claimId, source.ideaId, targetActorId, target.actor_type, claimKind, now, now, now);
-      this.raw.prepare(`
-        INSERT INTO claim_events
-          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-        VALUES (?, ?, ?, 'member', NULL, 'verified', 'transfer_accepted', ?)
-      `).run(randomUUID(), claimId, acceptedByActorId, now);
-      this.raw.prepare(`
-        UPDATE claim_transfers
-        SET status = 'accepted', accepted_at = ?, updated_at = ? WHERE id = ?
-      `).run(now, now, transferId);
-      return this.getProjectClaim(claimId)!;
-    })();
-    if (expired) throw new Error('Claim transfer expired');
-    return result!;
-  }
-
-  createModerationAppeal(
-    targetKind: ModerationAppeal['targetKind'],
-    targetId: string,
-    appellantActorId: string,
-    reasonCode: string,
-    now = Date.now(),
-  ): ModerationAppeal {
-    if (!targetId.trim() || !reasonCode.trim()) throw new Error('Appeal target and reason are required');
-    return this.raw.transaction(() => {
-      const actor = this.raw.prepare(`SELECT 1 FROM actors WHERE id = ?`).get(appellantActorId);
-      if (!actor) throw new Error('Appellant not found');
-      if (targetKind === 'account' && targetId !== appellantActorId) {
-        throw new Error('A member can only appeal its own account restriction');
-      }
-      if (targetKind === 'claim') {
-        const claim = this.getProjectClaim(targetId);
-        const personAuthorized = claim?.claimantKind === 'person'
-          && claim.claimantActorId === appellantActorId;
-        const organizationAuthorized = claim?.claimantKind === 'organization'
-          && Boolean(this.raw.prepare(`
-            SELECT 1 FROM organization_memberships
-            WHERE organization_actor_id = ? AND member_actor_id = ?
-              AND role IN ('owner', 'admin') AND status = 'active'
-          `).get(claim.claimantActorId, appellantActorId));
-        if (!claim || (!personAuthorized && !organizationAuthorized)) {
-          throw new Error('Claim controller required for appeal');
-        }
-      }
-      if (targetKind === 'content') {
-        const authorized = this.raw.prepare(`
-          SELECT 1
-          FROM ideas i
-          LEFT JOIN submission_actors sa ON sa.submission_id = i.submission_id
-          LEFT JOIN project_claims_v2 c ON c.idea_id = i.id
-            AND c.status IN ('pending', 'needs_reverification', 'verified', 'rejected', 'revoked')
-          LEFT JOIN organization_memberships om ON om.organization_actor_id = c.claimant_actor_id
-            AND om.status = 'active'
-          WHERE i.id = ?
-            AND (sa.actor_id = ? OR c.claimant_actor_id = ? OR om.member_actor_id = ?)
-          LIMIT 1
-        `).get(targetId, appellantActorId, appellantActorId, appellantActorId);
-        if (!authorized) throw new Error('Content submitter or claim controller required for appeal');
-      }
-      const existing = this.raw.prepare(`
-        SELECT id FROM moderation_appeals
-        WHERE target_kind = ? AND target_id = ? AND appellant_actor_id = ? AND status = 'pending'
-      `).get(targetKind, targetId, appellantActorId) as { id: string } | undefined;
-      if (existing) return this.getModerationAppeal(existing.id)!;
-      const id = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO moderation_appeals
-          (id, target_kind, target_id, appellant_actor_id, reason_code, status,
-           created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
-      `).run(id, targetKind, targetId, appellantActorId, reasonCode, now, now);
-      return this.getModerationAppeal(id)!;
-    })();
-  }
-
-  getModerationAppeal(id: string): ModerationAppeal | null {
-    const row = this.raw.prepare(`
-      SELECT id, target_kind, target_id, appellant_actor_id, reason_code, status,
-             decision_code, created_at, updated_at, resolved_at
-      FROM moderation_appeals WHERE id = ?
-    `).get(id) as {
-      id: string;
-      target_kind: ModerationAppeal['targetKind'];
-      target_id: string;
-      appellant_actor_id: string | null;
-      reason_code: string;
-      status: ModerationAppeal['status'];
-      decision_code: string | null;
-      created_at: number;
-      updated_at: number;
-      resolved_at: number | null;
-    } | undefined;
-    return row ? {
-      id: row.id,
-      targetKind: row.target_kind,
-      targetId: row.target_id,
-      appellantActorId: row.appellant_actor_id,
-      reasonCode: row.reason_code,
-      status: row.status,
-      decisionCode: row.decision_code,
-      createdAt: new Date(row.created_at).toISOString(),
-      updatedAt: new Date(row.updated_at).toISOString(),
-      resolvedAt: iso(row.resolved_at),
-    } : null;
-  }
-
-  resolveModerationAppeal(
-    id: string,
-    status: 'resolved' | 'rejected',
-    decisionCode: string,
-    now = Date.now(),
-  ): boolean {
-    if (!decisionCode.trim()) throw new Error('Appeal decision code is required');
-    return this.raw.prepare(`
-      UPDATE moderation_appeals
-      SET status = ?, decision_code = ?, resolved_at = ?, updated_at = ?
-      WHERE id = ? AND status = 'pending'
-    `).run(status, decisionCode, now, now, id).changes === 1;
-  }
-
-  createPrivacyHold(
-    targetKind: 'actor' | 'claim' | 'appeal',
-    targetId: string,
-    reasonCode: string,
-    reviewAt: number,
-    expiresAt: number,
-    now = Date.now(),
-  ): string {
-    if (!targetId.trim() || !reasonCode.trim() || reviewAt <= now || expiresAt < reviewAt
-      || reviewAt > now + 365 * 24 * 60 * 60 * 1000
-      || expiresAt > now + 2 * 365 * 24 * 60 * 60 * 1000) {
-      throw new Error('Hold target, reason, future review, and expiry are required');
-    }
-    const targetExists = targetKind === 'actor'
-      ? this.raw.prepare('SELECT 1 FROM actors WHERE id = ?').get(targetId)
-      : targetKind === 'claim'
-        ? this.raw.prepare('SELECT 1 FROM project_claims_v2 WHERE id = ?').get(targetId)
-        : this.raw.prepare('SELECT 1 FROM moderation_appeals WHERE id = ?').get(targetId);
-    if (!targetExists) throw new Error('Privacy hold target not found');
-    const id = randomUUID();
-    this.raw.prepare(`
-      INSERT INTO privacy_holds
-        (id, target_kind, target_id, reason_code, review_at, expires_at, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(id, targetKind, targetId, reasonCode, reviewAt, expiresAt, now);
-    return id;
-  }
-
-  releasePrivacyHold(id: string, now = Date.now()): boolean {
-    return this.raw.prepare(`
-      UPDATE privacy_holds SET released_at = ? WHERE id = ? AND released_at IS NULL
-    `).run(now, id).changes === 1;
-  }
-
-  hasActivePrivacyHold(targetKind: 'actor' | 'claim' | 'appeal', targetId: string, now = Date.now()): boolean {
-    return Boolean(this.raw.prepare(`
-      SELECT 1 FROM privacy_holds
-      WHERE target_kind = ? AND target_id = ? AND released_at IS NULL AND expires_at >= ?
-      LIMIT 1
-    `).get(targetKind, targetId, now));
-  }
-
   createIdeaClaim(ideaId: string, actorId: string, now = Date.now()): IdeaClaim | null {
-    return this.raw.transaction(() => {
-      const visible = this.raw.prepare(`
-        SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
-      `).get(ideaId);
-      if (!visible) return null;
-      const id = randomUUID();
-      this.raw.prepare(`
-        INSERT INTO idea_claims (id, idea_id, actor_id, role, status, created_at, updated_at)
-        VALUES (?, ?, ?, 'creator', 'pending', ?, ?)
-        ON CONFLICT(idea_id, actor_id, role) DO UPDATE SET
-          status = CASE WHEN status = 'revoked' THEN 'pending' ELSE status END,
-          updated_at = excluded.updated_at
-      `).run(id, ideaId, actorId, now, now);
-      const row = this.raw.prepare(`
-        SELECT id, idea_id, actor_id, role, status, created_at FROM idea_claims
-        WHERE idea_id = ? AND actor_id = ? AND role = 'creator'
-      `).get(ideaId, actorId) as {
-        id: string; idea_id: string; actor_id: string; role: 'creator';
-        status: IdeaClaim['status']; created_at: number;
-      };
-      const actor = this.raw.prepare(`
-        SELECT actor_type FROM actors WHERE id = ?
-      `).get(actorId) as { actor_type: 'person' | 'organization' };
-      const activeV2 = this.raw.prepare(`
-        SELECT id, status FROM project_claims_v2
-        WHERE idea_id = ? AND claimant_actor_id = ?
-          AND status IN ('pending', 'needs_reverification', 'verified')
-        LIMIT 1
-      `).get(ideaId, actorId) as { id: string; status: ProjectClaimStatus } | undefined;
-      const sameV2 = this.getProjectClaim(row.id);
-      if (!activeV2 && !sameV2) {
-        const claimKind = actor.actor_type === 'organization' ? 'organization' : 'creator';
-        this.raw.prepare(`
-          INSERT INTO project_claims_v2
-            (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
-             method, decision_code, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, 'pending', 'legacy_bridge', 'legacy_route_pending', ?, ?)
-        `).run(row.id, ideaId, actorId, actor.actor_type, claimKind, now, now);
-        this.raw.prepare(`
-          INSERT INTO claim_events
-            (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-          VALUES (?, ?, ?, 'system', NULL, 'pending', 'legacy_route_bridge', ?)
-        `).run(randomUUID(), row.id, actorId, now);
-      } else if (sameV2 && row.status === 'pending'
-        && ['revoked', 'withdrawn'].includes(sameV2.status)) {
-        this.raw.prepare(`
-          UPDATE project_claims_v2
-          SET status = 'pending', method = 'legacy_bridge', decision_code = 'legacy_route_reopened',
-              verified_at = NULL, revoked_at = NULL, updated_at = ?
-          WHERE id = ?
-        `).run(now, row.id);
-        this.raw.prepare(`
-          INSERT INTO claim_events
-            (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-          VALUES (?, ?, ?, 'system', ?, 'pending', 'legacy_route_reopened', ?)
-        `).run(randomUUID(), row.id, actorId, sameV2.status, now);
-      }
-      return {
-        id: row.id,
-        ideaId: row.idea_id,
-        actorId: row.actor_id,
-        role: row.role,
-        status: row.status,
-        createdAt: new Date(row.created_at).toISOString(),
-      };
-    })();
+    const visible = this.raw.prepare(`
+      SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+    `).get(ideaId);
+    if (!visible) return null;
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO idea_claims (id, idea_id, actor_id, role, status, created_at, updated_at)
+      VALUES (?, ?, ?, 'creator', 'pending', ?, ?)
+      ON CONFLICT(idea_id, actor_id, role) DO UPDATE SET
+        status = CASE WHEN status = 'revoked' THEN 'pending' ELSE status END,
+        updated_at = excluded.updated_at
+    `).run(id, ideaId, actorId, now, now);
+    const row = this.raw.prepare(`
+      SELECT id, idea_id, actor_id, role, status, created_at FROM idea_claims
+      WHERE idea_id = ? AND actor_id = ? AND role = 'creator'
+    `).get(ideaId, actorId) as {
+      id: string; idea_id: string; actor_id: string; role: 'creator';
+      status: IdeaClaim['status']; created_at: number;
+    };
+    return { id: row.id, ideaId: row.idea_id, actorId: row.actor_id, role: row.role, status: row.status, createdAt: new Date(row.created_at).toISOString() };
   }
 
   createConnectionIntent(ideaId: string, actorId: string, now = Date.now()): ConnectionIntent | null {
@@ -1634,10 +576,9 @@ export class IdeaDatabase {
     input: { kind: IdeaReportKind; details?: string; email?: string },
     now = Date.now(),
   ): IdeaReport | null {
-    const visibility = this.includeDemoData
-      ? "visibility_status = 'published'"
-      : "record_kind = 'live' AND visibility_status = 'published'";
-    const visible = this.raw.prepare(`SELECT id FROM ideas WHERE id = ? AND ${visibility}`).get(ideaId);
+    const visible = this.raw.prepare(`
+      SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+    `).get(ideaId);
     if (!visible) return null;
     const id = randomUUID();
     this.raw.prepare(`
@@ -1697,91 +638,7 @@ export class IdeaDatabase {
     }));
   }
 
-  deleteActorData(actorId: string, now = Date.now()): ActorDeletionResult {
-    return this.raw.transaction(() => {
-      const actor = this.raw.prepare(`
-        SELECT actor_type FROM actors WHERE id = ?
-      `).get(actorId) as { actor_type: 'person' | 'organization' } | undefined;
-      if (!actor || actor.actor_type !== 'person') {
-        return { deleted: false, retainedUnderHold: false, cancelledSubmissions: 0, revokedClaims: 0 };
-      }
-      const member = this.getMemberAccount(actorId);
-      if (member && member.status !== 'deleted') {
-        this.addAccountAction(actorId, 'deletion_requested', 'member', 'account_deletion', now);
-      }
-      const activeClaims = this.raw.prepare(`
-        SELECT id, status FROM project_claims_v2
-        WHERE claimant_actor_id = ?
-          AND status IN ('pending', 'needs_reverification', 'verified')
-      `).all(actorId) as Array<{ id: string; status: ProjectClaimStatus }>;
-      const insertClaimEvent = this.raw.prepare(`
-        INSERT INTO claim_events
-          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-        VALUES (?, ?, ?, 'system', ?, ?, 'account_deleted', ?)
-      `);
-      for (const claim of activeClaims) {
-        const nextStatus = claim.status === 'verified' ? 'revoked' : 'withdrawn';
-        this.raw.prepare(`
-          UPDATE project_claims_v2
-          SET status = ?, decision_code = 'account_deleted', updated_at = ?, revoked_at = ?
-          WHERE id = ?
-        `).run(nextStatus, now, now, claim.id);
-        insertClaimEvent.run(randomUUID(), claim.id, actorId, claim.status, nextStatus, now);
-      }
-      this.raw.prepare(`
-        UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
-        WHERE status = 'pending'
-          AND (target_actor_id = ? OR source_claim_id IN (
-            SELECT id FROM project_claims_v2 WHERE claimant_actor_id = ?
-          ))
-      `).run(now, actorId, actorId);
-      const cancelledSubmissions = this.raw.prepare(`
-        UPDATE submissions
-        SET status = 'failed', decision = NULL, reason_code = 'account_deleted',
-            error_code = 'ACCOUNT_DELETED', updated_at = ?
-        WHERE id IN (
-          SELECT submission_id FROM submission_actors WHERE actor_id = ?
-        ) AND status IN ('queued', 'processing')
-      `).run(now, actorId).changes;
-      const retainedUnderHold = this.hasActivePrivacyHold('actor', actorId, now);
-      if (retainedUnderHold) {
-        this.raw.prepare('DELETE FROM auth_identities WHERE actor_id = ?').run(actorId);
-        this.raw.prepare('DELETE FROM account_policy_events WHERE actor_id = ?').run(actorId);
-        this.raw.prepare('DELETE FROM member_limits WHERE actor_id = ?').run(actorId);
-        this.raw.prepare('DELETE FROM connection_intents WHERE actor_id = ?').run(actorId);
-        this.raw.prepare('DELETE FROM idea_claims WHERE actor_id = ?').run(actorId);
-        this.raw.prepare('DELETE FROM organization_memberships WHERE member_actor_id = ?').run(actorId);
-        this.raw.prepare(`
-          UPDATE actors SET display_name = NULL, updated_at = ? WHERE id = ?
-        `).run(now, actorId);
-        this.raw.prepare(`
-          UPDATE member_accounts
-          SET status = 'deleted', suspension_reason_code = 'privacy_hold',
-              suspended_at = NULL, updated_at = ?
-          WHERE actor_id = ?
-        `).run(now, actorId);
-        this.addAccountAction(actorId, 'deleted', 'system', 'pseudonymous_hold_tombstone', now);
-        return {
-          deleted: true,
-          retainedUnderHold: true,
-          cancelledSubmissions,
-          revokedClaims: activeClaims.length,
-        };
-      }
-      this.raw.prepare(`
-        DELETE FROM moderation_appeals WHERE appellant_actor_id = ?
-      `).run(actorId);
-      const deleted = this.raw.prepare('DELETE FROM actors WHERE id = ?').run(actorId).changes === 1;
-      return {
-        deleted,
-        retainedUnderHold: false,
-        cancelledSubmissions,
-        revokedClaims: activeClaims.length,
-      };
-    })();
-  }
-
   deleteActor(actorId: string): boolean {
-    return this.deleteActorData(actorId).deleted;
+    return this.raw.prepare('DELETE FROM actors WHERE id = ?').run(actorId).changes === 1;
   }
 }

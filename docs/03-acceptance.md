@@ -90,10 +90,6 @@ Automated policy tests reject:
 - Playwright exercises submission, success, rejection, navigation, globe
   interaction, and a newly appended feed row.
 - Keyboard focus is visible and the submission flow is keyboard-operable.
-- T2 acceptance additionally proves anonymous browse/report with publication
-  disabled, explicit pending activation, active actor-bound publication and
-  private polling, different-actor denial, suspended/policy-stale denial,
-  account deletion, and legacy/new trust labels on desktop and mobile.
 - Labels, live status, errors, and the feed are exposed semantically.
 - Automated accessibility checks have no serious or critical violations.
 

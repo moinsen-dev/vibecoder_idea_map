@@ -14,9 +14,7 @@ import { BoundedPublicFetcher, FixtureAwareAcquirer, type SourceAcquirer } from 
 import { deriveClientKey } from './ip.js';
 import { SubmissionProcessor } from './processor.js';
 import { normalizePublicUrl } from './url-policy.js';
-import { createIdentityAuthenticator, type AccessIdentity, type IdentityAuthenticator } from './auth.js';
-import { CsrfService } from './csrf.js';
-import { MemberService } from './member-service.js';
+import { CloudflareAccessAuthenticator, type IdentityAuthenticator } from './auth.js';
 import { TurnstileVerifier, type HumanVerifier } from './turnstile.js';
 
 export type AppDependencies = {
@@ -32,16 +30,6 @@ export type AppDependencies = {
 const submissionBodySchema = z.object({
   url: z.string().trim().min(1).max(2048),
   turnstileToken: z.string().max(2048).optional(),
-}).strict();
-const activationBodySchema = z.object({
-  termsAccepted: z.literal(true),
-  privacyAcknowledged: z.literal(true),
-  adultDeclared: z.literal(true),
-  versions: z.object({
-    terms: z.string().trim().min(1).max(120),
-    privacy: z.string().trim().min(1).max(120),
-    adult: z.string().trim().min(1).max(120),
-  }).strict(),
 }).strict();
 const creatorClaimSchema = z.object({ role: z.literal('creator').default('creator') }).strict();
 const testerIntentSchema = z.object({ intent: z.literal('test').default('test') }).strict();
@@ -61,16 +49,6 @@ function clientAddress(request: Request, trustProxy: boolean): string {
   return request.socket.remoteAddress ?? '127.0.0.1';
 }
 
-function relativeReturnTo(value: unknown): string {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/';
-  try {
-    const parsed = new URL(value, 'https://return.ideamap.invalid');
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-  } catch {
-    return '/';
-  }
-}
-
 export function createIdeaMap(dependencies: AppDependencies = {}) {
   const config = dependencies.config ?? loadConfig();
   const database = dependencies.database ?? new IdeaDatabase(config.dbPath, config.seedData);
@@ -80,12 +58,10 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     : fallbackAcquirer);
   const ai = dependencies.ai ?? (config.fixtureMode ? new FixtureAiProvider() : new OllamaProvider(config));
   const abuse = new AbuseGuard(database, config);
-  const authenticator = dependencies.authenticator ?? createIdentityAuthenticator(config);
+  const authenticator = dependencies.authenticator ?? new CloudflareAccessAuthenticator(config);
   const humanVerifier = dependencies.humanVerifier ?? new TurnstileVerifier(config);
-  const csrf = new CsrfService(config);
   const events = new EventStream(database);
   const processor = new SubmissionProcessor(database, acquirer, ai, events, abuse, config);
-  const members = new MemberService(database, abuse, config);
   const app = express();
 
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -143,7 +119,24 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   app.post('/api/submissions', async (request, response, next) => {
     try {
-      throw new AppError('AUTH_REQUIRED', 'Sign in with a verified account to submit a source.', 401);
+      const body = submissionBodySchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
+      const url = normalizePublicUrl(body.data.url);
+      const address = clientAddress(request, config.trustProxy);
+      await humanVerifier.verify(body.data.turnstileToken, address);
+      const key = deriveClientKey(address, config.secret);
+      abuse.checkAndConsume(key);
+      const existing = database.findSubmissionByUrl(url.toString());
+      if (existing) {
+        abuse.addAbuse(key, 1);
+        throw new AppError('DUPLICATE_SUBMISSION', 'This source has already been submitted.', 409);
+      }
+      if (database.countActiveQueue() >= config.queueLimit) {
+        throw new AppError('QUEUE_FULL', 'The local processing queue is full. Try again later.', 503, 60);
+      }
+      const submission = database.createSubmission(url.toString(), url.hostname, key);
+      processor.wake();
+      response.status(202).json({ submission: { id: submission.id, status: submission.status } });
     } catch (error) {
       next(error);
     }
@@ -175,42 +168,15 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  const accountContext = async (request: Request) => {
+  const authenticatedActor = async (request: Request) => {
     const identity = await authenticator.authenticate(request);
-    const actor = database.upsertActor(identity);
-    return { identity, actor };
+    return database.upsertActor(identity);
   };
 
-  const accountPayload = (identity: AccessIdentity, actor: ReturnType<IdeaDatabase['upsertActor']>) => ({
-    session: {
-      ...members.session(actor, identity),
-      csrfToken: csrf.issue(identity),
-    },
-  });
-
-  const getAccountSession: express.RequestHandler = async (request, response, next) => {
+  app.get('/api/account/me', async (request, response, next) => {
     try {
-      const { identity, actor } = await accountContext(request);
-      if (request.query.returnTo !== undefined && request.accepts('html')) {
-        response.redirect(303, relativeReturnTo(request.query.returnTo));
-        return;
-      }
-      response.json(accountPayload(identity, actor));
-    } catch (error) {
-      next(error);
-    }
-  };
-  app.get('/api/account/session', getAccountSession);
-  app.get('/api/account/me', getAccountSession);
-
-  app.post('/api/account/activation', async (request, response, next) => {
-    try {
-      const body = activationBodySchema.safeParse(request.body);
-      if (!body.success) throw new AppError('INVALID_INPUT', 'Accept all current account policies.', 400);
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
-      members.activate(actor, identity, body.data.versions);
-      response.json(accountPayload(identity, actor));
+      const actor = await authenticatedActor(request);
+      response.json({ actor });
     } catch (error) {
       next(error);
     }
@@ -218,9 +184,8 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   app.delete('/api/account/me', async (request, response, next) => {
     try {
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
-      database.deleteActorData(actor.id);
+      const actor = await authenticatedActor(request);
+      database.deleteActor(actor.id);
       response.status(204).end();
     } catch (error) {
       next(error);
@@ -231,9 +196,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     try {
       const body = creatorClaimSchema.safeParse(request.body ?? {});
       if (!body.success) throw new AppError('INVALID_INPUT', 'Invalid creator claim.', 400);
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
-      members.requirePublishable(actor, identity);
+      const actor = await authenticatedActor(request);
       const claim = database.createIdeaClaim(request.params.id, actor.id);
       if (!claim) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
       response.status(202).json({ claim });
@@ -246,59 +209,10 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     try {
       const body = testerIntentSchema.safeParse(request.body ?? {});
       if (!body.success) throw new AppError('INVALID_INPUT', 'Invalid connection intent.', 400);
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
-      members.requirePublishable(actor, identity);
+      const actor = await authenticatedActor(request);
       const connection = database.createConnectionIntent(request.params.id, actor.id);
       if (!connection) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
       response.status(202).json({ connection });
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  app.post('/api/account/submissions', async (request, response, next) => {
-    try {
-      const body = submissionBodySchema.safeParse(request.body);
-      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
-      members.requirePublishable(actor, identity);
-      const url = normalizePublicUrl(body.data.url);
-      const address = clientAddress(request, config.trustProxy);
-      await humanVerifier.verify(body.data.turnstileToken, address);
-      const key = deriveClientKey(address, config.secret);
-      const submission = members.queueSubmission({
-        actor,
-        identity,
-        canonicalUrl: url.toString(),
-        sourceDomain: url.hostname,
-        clientKey: key,
-      });
-      processor.wake();
-      response.status(202).json({ submission: { id: submission.id, status: submission.status } });
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  app.get('/api/account/submissions/:id', async (request, response, next) => {
-    try {
-      const { identity, actor } = await accountContext(request);
-      members.requirePublishable(actor, identity);
-      const row = database.getSubmissionForActor(request.params.id, actor.id);
-      if (!row) throw new AppError('NOT_FOUND', 'Submission not found.', 404);
-      const reason = row.reason_code ?? row.error_code ?? undefined;
-      const ideas = row.status === 'published' ? database.ideasForSubmission(row.id) : undefined;
-      response.json({
-        submission: {
-          id: row.id,
-          status: row.status,
-          ...(row.decision ? { decision: row.decision } : {}),
-          ...(reason ? { reason } : {}),
-          ...(ideas ? { ideas } : {}),
-        },
-      });
     } catch (error) {
       next(error);
     }
@@ -308,7 +222,6 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     try {
       const row = database.getSubmissionRow(request.params.id);
       if (!row) throw new AppError('NOT_FOUND', 'Submission not found.', 404);
-      if (database.submissionActorId(row.id)) throw new AppError('NOT_FOUND', 'Submission not found.', 404);
       const reason = row.reason_code ?? row.error_code ?? undefined;
       const ideas = row.status === 'published' ? database.ideasForSubmission(row.id) : undefined;
       response.json({

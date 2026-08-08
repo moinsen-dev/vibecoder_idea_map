@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, GripHorizontal, ShieldCheck } from 'lucide-react';
+import { ChevronRight, GripHorizontal } from 'lucide-react';
 import type { Idea } from '../types';
 import { colorForCategory } from '../data';
 
@@ -52,10 +52,6 @@ export function IdeaFeed({ ideas, latestId, onSelect }: IdeaFeedProps) {
                     <em>{idea.category}</em>
                     <i aria-hidden="true">•</i>
                     <span>{countryName(idea.countryCode)}</span>
-                  </span>
-                  <span className="idea-trust">
-                    <span><ShieldCheck aria-hidden="true" />{idea.trust.submission === 'verified_member_submitter' ? 'Verified member' : 'Legacy submission'}</span>
-                    <span><Bot aria-hidden="true" />AI interpretation</span>
                   </span>
                 </span>
                 <span className="mini-pulse" aria-hidden="true"><i /></span>

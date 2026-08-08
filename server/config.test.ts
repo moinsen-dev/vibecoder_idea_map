@@ -5,23 +5,19 @@ const production = {
   NODE_ENV: 'production',
   CLIENT_HASH_SECRET: 'a-production-secret-with-32-characters',
   CONTACT_EMAIL: 'ops@example.org',
-  AUTH_MODE: 'cloudflare',
-  CLOUDFLARE_ACCESS_TEAM_DOMAIN: 'https://moinsen.cloudflareaccess.com',
-  CLOUDFLARE_ACCESS_AUD: 'audience-value-at-least-16',
-  PUBLIC_ORIGIN: 'https://ideamap.moinsen.dev',
-  V2_TERMS_VERSION: 'terms-v2.1-2026-08',
-  V2_PRIVACY_VERSION: 'privacy-v2.1-2026-08',
-  V2_ADULT_VERSION: 'adult-v2.1-2026-08',
 };
 
 describe('production configuration', () => {
   it('requires a private client hash secret', () => {
-    expect(() => loadConfig({ ...production, CLIENT_HASH_SECRET: undefined }))
+    expect(() => loadConfig({ NODE_ENV: 'production', CONTACT_EMAIL: 'ops@example.org' }))
       .toThrow(/CLIENT_HASH_SECRET/);
   });
 
   it('requires a real fetcher contact address', () => {
-    expect(() => loadConfig({ ...production, CONTACT_EMAIL: undefined })).toThrow(/CONTACT_EMAIL/);
+    expect(() => loadConfig({
+      NODE_ENV: 'production',
+      CLIENT_HASH_SECRET: production.CLIENT_HASH_SECRET,
+    })).toThrow(/CONTACT_EMAIL/);
   });
 
   it('forbids deterministic fixtures and remote AI in production', () => {
@@ -37,12 +33,15 @@ describe('production configuration', () => {
   });
 
   it('requires complete Cloudflare Access and Turnstile configuration when enabled', () => {
-    expect(() => loadConfig({ ...production, CLOUDFLARE_ACCESS_TEAM_DOMAIN: undefined }))
+    expect(() => loadConfig({ ...production, AUTH_MODE: 'cloudflare' }))
       .toThrow(/CLOUDFLARE_ACCESS_TEAM_DOMAIN/);
     expect(() => loadConfig({ ...production, TURNSTILE_REQUIRED: '1' }))
       .toThrow(/Turnstile/);
     const config = loadConfig({
       ...production,
+      AUTH_MODE: 'cloudflare',
+      CLOUDFLARE_ACCESS_TEAM_DOMAIN: 'https://moinsen.cloudflareaccess.com',
+      CLOUDFLARE_ACCESS_AUD: 'audience-value-at-least-16',
       TURNSTILE_REQUIRED: '1',
       TURNSTILE_SITE_KEY: 'site-key',
       TURNSTILE_SECRET: 'secret',
@@ -50,18 +49,5 @@ describe('production configuration', () => {
     });
     expect(config.authMode).toBe('cloudflare');
     expect(config.turnstileHostnames).toEqual(['ideamap.moinsen.dev', 'localhost']);
-  });
-
-  it('fails closed for production auth/policy gaps and contains fixture auth', () => {
-    expect(() => loadConfig({ ...production, AUTH_MODE: 'disabled' })).toThrow(/AUTH_MODE=cloudflare/);
-    expect(() => loadConfig({ ...production, PUBLIC_ORIGIN: undefined })).toThrow(/PUBLIC_ORIGIN/);
-    expect(() => loadConfig({ ...production, PUBLIC_ORIGIN: 'http://ideamap.moinsen.dev' })).toThrow(/HTTPS/);
-    expect(() => loadConfig({
-      NODE_ENV: 'test', AUTH_MODE: 'fixture', IDEA_MAP_FIXTURES: '0',
-    })).toThrow(/Fixture authentication/);
-    expect(loadConfig({
-      NODE_ENV: 'test', AUTH_MODE: 'fixture', IDEA_MAP_FIXTURES: '1',
-      PUBLIC_ORIGIN: 'http://127.0.0.1:45173',
-    }).authMode).toBe('fixture');
   });
 });

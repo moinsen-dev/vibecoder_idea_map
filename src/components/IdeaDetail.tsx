@@ -1,9 +1,10 @@
-import { Bot, ExternalLink, Flag, Link2, Send, ShieldCheck, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
+import { ExternalLink, Flag, Link2, Send, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Idea } from '../types';
 import { colorForCategory } from '../data';
 import { messageFrom, readJson } from '../api';
 import { TurnstileWidget } from './TurnstileWidget';
+import { useModalFocusTrap } from './useModalFocusTrap';
 
 interface IdeaDetailProps {
   idea: Idea | null;
@@ -17,6 +18,7 @@ function countryName(code: string | null): string {
 }
 
 export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
+  const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const reportPanel = useRef<HTMLElement>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -29,21 +31,15 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
   const receiveReportToken = useCallback((token: string | null) => setReportToken(token), []);
 
+  useModalFocusTrap({ open: Boolean(idea), dialogRef: dialog, initialFocusRef: closeButton, onClose });
+
   useEffect(() => {
     if (!idea) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
     document.body.classList.add('detail-open');
-    closeButton.current?.focus();
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
       document.body.classList.remove('detail-open');
-      previous?.focus();
     };
-  }, [idea, onClose]);
+  }, [idea]);
 
   useEffect(() => {
     setReportOpen(false);
@@ -87,25 +83,18 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
   if (!idea) return null;
   const color = colorForCategory(idea.category);
   const confidence = idea.confidence === null ? 'Not scored' : `${Math.round(idea.confidence * 100)}%`;
-  const claimLabel = idea.trust.claim === 'verified_creator'
-    ? 'Verified creator'
-    : idea.trust.claim === 'verified_organization'
-      ? 'Verified organization'
-      : idea.trust.claim === 'pending'
-        ? 'Claim under review'
-        : idea.trust.claim === 'revoked'
-          ? 'Claim revoked'
-          : 'Not claimed';
 
   return (
     <div className="idea-detail-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
       <article
+        ref={dialog}
         className="idea-detail-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby="idea-detail-title"
+        tabIndex={-1}
         style={{ '--idea-color': color } as React.CSSProperties}
       >
         <header className="idea-detail-header">
@@ -122,12 +111,6 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
           <span className="detail-signal" aria-hidden="true"><i /></span>
           <h2 id="idea-detail-title">{idea.title}</h2>
           <p className="detail-summary">{idea.summary}</p>
-
-          <section className="detail-trust" aria-label="Public trust signals">
-            <span><ShieldCheck aria-hidden="true" /><b>{idea.trust.submission === 'verified_member_submitter' ? 'Verified member submission' : 'Legacy submission'}</b><em>Identity remains private</em></span>
-            <span><Bot aria-hidden="true" /><b>AI interpretation</b><em>Check the original source</em></span>
-            <span><UserRound aria-hidden="true" /><b>{claimLabel}</b><em>Creator claim status</em></span>
-          </section>
 
           <dl className="detail-facts">
             <div><dt>Category</dt><dd>{idea.category}</dd></div>
@@ -186,10 +169,10 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
           <section className="connection-preview" aria-labelledby="connection-heading">
             <div className="connection-copy">
               <h3 id="connection-heading">Connection layer</h3>
-              <p>Claims and connection requests require an active verified account. Public labels never expose account email addresses.</p>
+              <p>Creator identities stay unverified until a later opt-in connection flow exists.</p>
             </div>
             <div className="connection-roles">
-              <span><UserRound aria-hidden="true" /><b>Creator</b><em>{claimLabel}</em></span>
+              <span><UserRound aria-hidden="true" /><b>Creator</b><em>Not linked</em></span>
               <span><TestTube2 aria-hidden="true" /><b>Testers</b><em>Planned</em></span>
               <span><UsersRound aria-hidden="true" /><b>Investors</b><em>Planned</em></span>
             </div>

@@ -1,4 +1,4 @@
-import type { AccountSession, Idea, Metrics } from './types';
+import type { Idea, Metrics } from './types';
 
 const asObject = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
@@ -20,14 +20,6 @@ export function normalizeIdea(value: unknown): Idea | null {
       return '';
     }
   })();
-  const trust = asObject(item.trust);
-  const submissionTrust = text(trust?.submission) === 'verified_member_submitter'
-    ? 'verified_member_submitter'
-    : 'legacy_unverified_submitter';
-  const claimValue = text(trust?.claim);
-  const claimTrust: Idea['trust']['claim'] = [
-    'pending', 'verified_creator', 'verified_organization', 'revoked',
-  ].includes(claimValue) ? claimValue as Idea['trust']['claim'] : 'unclaimed';
 
   return {
     id: text(item.id, `${text(item.title)}-${text(item.publishedAt ?? item.published_at, Date.now().toString())}`),
@@ -46,47 +38,6 @@ export function normalizeIdea(value: unknown): Idea | null {
     latitude: number(item.latitude ?? item.lat ?? location?.latitude ?? location?.lat),
     longitude: number(item.longitude ?? item.lng ?? item.lon ?? location?.longitude ?? location?.lng),
     publishedAt: text(item.publishedAt ?? item.published_at ?? item.createdAt ?? item.created_at, new Date().toISOString()),
-    trust: {
-      submission: submissionTrust,
-      interpretation: 'ai_generated',
-      claim: claimTrust,
-    },
-  };
-}
-
-export function extractAccountSession(value: unknown): AccountSession | null {
-  const outer = asObject(value);
-  const session = asObject(outer?.session);
-  const actor = asObject(session?.actor);
-  const account = asObject(session?.account);
-  const policies = asObject(session?.policies);
-  const policyVersions = asObject(session?.policyVersions);
-  const status = text(account?.status);
-  const limitTier = text(account?.limitTier);
-  if (!session || !actor || !account || !policies || !policyVersions
-    || !text(actor.id) || !text(actor.email) || !text(account.actorId)
-    || !['pending', 'active', 'suspended'].includes(status)
-    || !['new', 'standard', 'restricted'].includes(limitTier)
-    || typeof session.canPublish !== 'boolean' || !text(session.csrfToken)) return null;
-  return {
-    actor: { id: text(actor.id), email: text(actor.email) },
-    account: {
-      actorId: text(account.actorId),
-      status: status as AccountSession['account']['status'],
-      limitTier: limitTier as AccountSession['account']['limitTier'],
-    },
-    policies: {
-      terms: policies.terms === true,
-      privacy: policies.privacy === true,
-      adult: policies.adult === true,
-    },
-    policyVersions: {
-      terms: text(policyVersions.terms),
-      privacy: text(policyVersions.privacy),
-      adult: text(policyVersions.adult),
-    },
-    canPublish: session.canPublish,
-    csrfToken: text(session.csrfToken),
   };
 }
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Header } from './components/Header';
-import { AccountPanel } from './components/AccountPanel';
 import { SubmissionForm } from './components/SubmissionForm';
 import { IdeaGlobe } from './components/IdeaGlobe';
 import { IdeaFeed } from './components/IdeaFeed';
@@ -11,8 +10,8 @@ import { ExploreView } from './components/ExploreView';
 import { StatsView } from './components/StatsView';
 import { LegalPage } from './components/LegalPage';
 import { SiteFooter, type LegalPageId } from './components/SiteFooter';
-import { extractAccountSession, extractIdeas, extractMetrics, idFrom, messageFrom, readJson, statusFrom } from './api';
-import type { AccountSession, AccountState, AppView, Idea, Metrics as MetricsType, SubmissionState } from './types';
+import { extractIdeas, extractMetrics, idFrom, messageFrom, readJson, statusFrom } from './api';
+import type { AppView, Idea, Metrics as MetricsType, SubmissionState } from './types';
 
 const finalStatuses = new Set(['published', 'publish', 'rejected', 'reject', 'unreadable', 'insufficient_content', 'failed', 'error']);
 
@@ -69,8 +68,6 @@ function App() {
   const [submission, setSubmission] = useState<SubmissionState>({ kind: 'idle', message: '' });
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-  const [account, setAccount] = useState<AccountState>({ kind: 'loading' });
-  const [accountOpen, setAccountOpen] = useState(false);
   const pollTimer = useRef<number | null>(null);
   const isProductPage = legalPage === null;
 
@@ -91,39 +88,6 @@ function App() {
     const next = extractMetrics(value);
     if (next) setMetrics(next);
   }, []);
-
-  const refreshAccount = useCallback(async () => {
-    try {
-      const response = await fetch('/api/account/session', {
-        credentials: 'same-origin',
-        headers: { accept: 'application/json' },
-      });
-      const contentType = response.headers.get('content-type') ?? '';
-      if (response.ok && !contentType.includes('application/json')) {
-        setAccount({ kind: 'signed-out' });
-        return;
-      }
-      const payload = await readJson(response);
-      const session = extractAccountSession(payload);
-      setAccount(session
-        ? { kind: 'member', session }
-        : { kind: 'unavailable', message: 'Account access returned an invalid session.' });
-    } catch (error) {
-      const details = error as Error & { status?: number; body?: unknown };
-      if (details.status === 401 || details.status === 403) {
-        setAccount({ kind: 'signed-out' });
-      } else {
-        setAccount({
-          kind: 'unavailable',
-          message: messageFrom(details.body, 'Account actions are temporarily unavailable.'),
-        });
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshAccount();
-  }, [refreshAccount]);
 
   useEffect(() => {
     if (!isProductPage) return;
@@ -191,9 +155,7 @@ function App() {
       return;
     }
     try {
-      const payload = await fetch(`/api/account/submissions/${encodeURIComponent(id)}`, {
-        credentials: 'same-origin',
-      }).then(readJson);
+      const payload = await fetch(`/api/submissions/${encodeURIComponent(id)}`).then(readJson);
       applyPayload(payload);
       const status = statusFrom(payload);
       if (finalStatuses.has(status)) {
@@ -216,10 +178,6 @@ function App() {
 
   const submit = async (event: FormEvent<HTMLFormElement>, turnstileToken?: string) => {
     event.preventDefault();
-    if (account.kind !== 'member' || !account.session.canPublish) {
-      setAccountOpen(true);
-      return;
-    }
     let parsed: URL;
     try {
       parsed = new URL(url);
@@ -230,13 +188,9 @@ function App() {
     }
     setSubmission({ kind: 'processing', message: 'Reading the source and looking for concrete ideas…' });
     try {
-      const payload = await fetch('/api/account/submissions', {
+      const payload = await fetch('/api/submissions', {
         method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'content-type': 'application/json',
-          'x-idea-map-csrf': account.session.csrfToken,
-        },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ url: parsed.toString(), ...(turnstileToken ? { turnstileToken } : {}) }),
       }).then(readJson);
       const incoming = applyPayload(payload);
@@ -252,11 +206,7 @@ function App() {
     } catch (error) {
       const details = error as Error & { status?: number; body?: unknown };
       const status = details.status ?? 0;
-      if (status === 401 || status === 403) {
-        setSubmission({ kind: 'error', message: messageFrom(details.body, 'Account verification is required.') });
-        void refreshAccount();
-        setAccountOpen(true);
-      } else if (status === 429) setSubmission({ kind: 'limited', message: messageFrom(details.body, details.message) });
+      if (status === 429) setSubmission({ kind: 'limited', message: messageFrom(details.body, details.message) });
       else if (status === 422) setSubmission(stateForResponse(details.body));
       else if (status === 503) setSubmission({ kind: 'unavailable', message: messageFrom(details.body, 'The local AI is unavailable. Nothing was published.') });
       else setSubmission({ kind: 'error', message: details.message || 'The link could not be submitted.' });
@@ -264,19 +214,6 @@ function App() {
       setTurnstileResetKey((value) => value + 1);
     }
   };
-
-  const receiveAccountSession = useCallback((session: AccountSession) => {
-    setAccount({ kind: 'member', session });
-  }, []);
-
-  const accountDeleted = useCallback(() => {
-    setAccount({ kind: 'signed-out' });
-    setAccountOpen(false);
-    setSubmission({ kind: 'idle', message: 'Account data deleted. Browsing remains public.' });
-  }, []);
-
-  const openAccount = useCallback(() => setAccountOpen(true), []);
-  const closeAccount = useCallback(() => setAccountOpen(false), []);
 
   const navigate = (target: AppView) => {
     if (legalPage) {
@@ -296,20 +233,12 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Header active={active} onNavigate={navigate} account={account} onAccount={openAccount} />
+      <Header active={active} onNavigate={navigate} />
       <main className={`app-view-${active}`}>
         {legalPage ? <LegalPage page={legalPage} onBack={() => navigate('live')} /> : null}
         {!legalPage && active === 'live' ? (
           <>
-            <SubmissionForm
-              state={submission}
-              url={url}
-              onUrlChange={setUrl}
-              onSubmit={submit}
-              turnstileResetKey={turnstileResetKey}
-              account={account}
-              onAccount={openAccount}
-            />
+            <SubmissionForm state={submission} url={url} onUrlChange={setUrl} onSubmit={submit} turnstileResetKey={turnstileResetKey} />
             <div className="live-grid">
               <IdeaGlobe ideas={ideas} latestId={latestId} />
               <div className="desktop-feed-status" aria-live="polite">
@@ -325,13 +254,6 @@ function App() {
         {!legalPage && active === 'stats' ? <StatsView ideas={ideas} metrics={metrics} /> : null}
       </main>
       <IdeaDetail idea={selectedIdea} onClose={() => setSelectedIdea(null)} />
-      <AccountPanel
-        account={account}
-        open={accountOpen}
-        onClose={closeAccount}
-        onSession={receiveAccountSession}
-        onDeleted={accountDeleted}
-      />
       <SiteFooter onLegalNavigate={navigateLegal} />
     </div>
   );

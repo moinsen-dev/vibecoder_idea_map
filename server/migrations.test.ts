@@ -1,144 +1,22 @@
-import { describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
+import { describe, expect, it } from 'vitest';
 import { IdeaDatabase } from './database.js';
 import { runMigrations } from './migrations.js';
-
-function insertPublishedFixture(database: Database.Database, now: number) {
-  database.prepare(`
-    INSERT INTO submissions
-      (id, canonical_url, source_domain, client_key, status, decision, reason_code, created_at, updated_at)
-    VALUES ('submission-1', 'https://example.org/project', 'example.org', 'client-key',
-      'published', 'publish', 'concrete_idea', ?, ?)
-  `).run(now, now);
-  database.prepare(`
-    INSERT INTO ideas
-      (id, submission_id, title, summary, category, type, tags_json, country,
-       location_confidence, confidence, source_url, source_domain, published_at)
-    VALUES ('idea-1', 'submission-1', 'Existing project', 'Survives every migration.',
-      'Tools', 'tool', '[]', 'DE', 0.9, 0.95,
-      'https://example.org/project', 'example.org', ?)
-  `).run(now);
-  database.prepare(`
-    INSERT INTO idea_revisions
-      (idea_id, revision, title, summary, category, type, tags_json, country,
-       location_confidence, confidence, created_at)
-    VALUES ('idea-1', 1, 'Existing project', 'Survives every migration.',
-      'Tools', 'tool', '[]', 'DE', 0.9, 0.95, ?)
-  `).run(now);
-}
 
 describe('versioned database migrations', () => {
   it('records checksummed migrations, versions the schema, and separates demo data', () => {
     const database = new IdeaDatabase(':memory:', true);
-    expect(database.raw.pragma('user_version', { simple: true })).toBe(7);
+    expect(database.raw.pragma('user_version', { simple: true })).toBe(3);
     expect(database.raw.prepare('SELECT version, name FROM schema_migrations ORDER BY version').all())
       .toEqual([
         { version: 1, name: 'baseline' },
         { version: 2, name: 'durable-identity-and-revisions' },
         { version: 3, name: 'privacy-reports-and-retention' },
-        { version: 4, name: 'verified-members-and-submission-attribution' },
-        { version: 5, name: 'verifiable-project-and-organization-control' },
-        { version: 6, name: 'trust-appeals-holds-and-retention' },
-        { version: 7, name: 'durable-submission-accountability' },
       ]);
     expect(database.raw.prepare("SELECT COUNT(*) count FROM ideas WHERE record_kind = 'demo'").get())
       .toEqual({ count: 6 });
     expect(database.raw.prepare('SELECT COUNT(*) count FROM idea_revisions').get())
       .toEqual({ count: 6 });
-    const visibleFixture = database.listIdeas(1)[0];
-    expect(database.createIdeaReport(visibleFixture.id, 'fixture-reporter', { kind: 'incorrect' }))
-      .toMatchObject({ ideaId: visibleFixture.id, status: 'pending' });
-    database.close();
-  });
-
-  it('upgrades schema 2 through 7 without inventing verification or changing stable records', () => {
-    const now = Date.UTC(2026, 7, 8, 8);
-    const database = new Database(':memory:');
-    database.pragma('foreign_keys = ON');
-    runMigrations(database, now, 2);
-    insertPublishedFixture(database, now);
-    database.prepare(`
-      INSERT INTO actors (id, display_name, actor_type, created_at, updated_at)
-      VALUES ('actor-1', 'Legacy claimant', 'person', ?, ?)
-    `).run(now, now);
-    database.prepare(`
-      INSERT INTO auth_identities
-        (id, actor_id, provider, issuer, subject, verified_email, created_at, last_seen_at)
-      VALUES ('identity-1', 'actor-1', 'cloudflare-access', 'https://access.example',
-        'subject-1', 'legacy@example.org', ?, ?)
-    `).run(now, now);
-    database.prepare(`
-      INSERT INTO idea_claims
-        (id, idea_id, actor_id, role, status, evidence_json, created_at, updated_at, verified_at)
-      VALUES ('claim-1', 'idea-1', 'actor-1', 'creator', 'verified', '{}', ?, ?, ?)
-    `).run(now, now, now);
-
-    runMigrations(database, now + 1);
-
-    expect(database.pragma('user_version', { simple: true })).toBe(7);
-    expect(database.prepare('SELECT id, current_revision FROM ideas').get())
-      .toEqual({ id: 'idea-1', current_revision: 1 });
-    expect(database.prepare('SELECT idea_id, revision FROM idea_revisions').get())
-      .toEqual({ idea_id: 'idea-1', revision: 1 });
-    expect(database.prepare(`
-      SELECT id, status, method, decision_code FROM project_claims_v2 WHERE id = 'claim-1'
-    `).get()).toEqual({
-      id: 'claim-1',
-      status: 'needs_reverification',
-      method: 'legacy_import',
-      decision_code: 'legacy_verified',
-    });
-    expect(database.prepare(`SELECT status FROM member_accounts WHERE actor_id = 'actor-1'`).get())
-      .toEqual({ status: 'pending' });
-    expect(database.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);
-    database.close();
-  });
-
-  it('upgrades schema 3 reports through 7 without losing report or project history', () => {
-    const now = Date.UTC(2026, 7, 8, 9);
-    const database = new Database(':memory:');
-    database.pragma('foreign_keys = ON');
-    runMigrations(database, now, 3);
-    insertPublishedFixture(database, now);
-    database.prepare(`
-      INSERT INTO idea_reports
-        (id, idea_id, reporter_client_key, kind, details, reporter_email, status,
-         created_at, updated_at)
-      VALUES ('report-1', 'idea-1', 'report-key', 'rights', 'Review this.',
-        'reporter@example.org', 'pending', ?, ?)
-    `).run(now, now);
-
-    runMigrations(database, now + 1);
-
-    expect(database.prepare('SELECT id, idea_id, status FROM idea_reports').get())
-      .toEqual({ id: 'report-1', idea_id: 'idea-1', status: 'pending' });
-    expect(database.prepare('SELECT COUNT(*) AS count FROM idea_revisions').get())
-      .toEqual({ count: 1 });
-    expect(database.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);
-    database.close();
-  });
-
-  it('backfills a non-identifying trust marker for attributed schema-6 submissions', () => {
-    const now = Date.UTC(2026, 7, 8, 10);
-    const database = new Database(':memory:');
-    database.pragma('foreign_keys = ON');
-    runMigrations(database, now, 6);
-    insertPublishedFixture(database, now);
-    database.prepare(`
-      INSERT INTO actors (id, display_name, actor_type, created_at, updated_at)
-      VALUES ('actor-1', NULL, 'person', ?, ?)
-    `).run(now, now);
-    database.prepare(`
-      INSERT INTO submission_actors (submission_id, actor_id, relationship, created_at)
-      VALUES ('submission-1', 'actor-1', 'submitter', ?)
-    `).run(now);
-
-    runMigrations(database, now + 1);
-
-    expect(database.pragma('user_version', { simple: true })).toBe(7);
-    expect(database.prepare('SELECT submission_id, trust_gate FROM submission_accountability').get())
-      .toEqual({ submission_id: 'submission-1', trust_gate: 'verified_member' });
-    expect(database.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);
     database.close();
   });
 
@@ -146,6 +24,47 @@ describe('versioned database migrations', () => {
     const database = new IdeaDatabase(':memory:', false);
     database.raw.prepare("UPDATE schema_migrations SET checksum = 'tampered' WHERE version = 1").run();
     expect(() => runMigrations(database.raw)).toThrow(/checksum/);
+    database.close();
+  });
+
+  it('migrates a published schema-2 record to schema 3 without changing its revision history', () => {
+    const now = Date.UTC(2026, 7, 8, 12);
+    const database = new Database(':memory:');
+    runMigrations(database, now, 2);
+    database.prepare(`
+      INSERT INTO submissions (
+        id, canonical_url, source_domain, client_key, status, decision,
+        reason_code, created_at, updated_at
+      ) VALUES ('submission-live', 'https://example.org/live', 'example.org',
+        'client-key', 'published', 'publish', 'concrete_idea', ?, ?)
+    `).run(now, now);
+    database.prepare(`
+      INSERT INTO ideas (
+        id, submission_id, title, summary, category, type, tags_json,
+        country, location_confidence, confidence, source_url, source_domain,
+        published_at, record_kind, visibility_status, current_revision
+      ) VALUES ('idea-live', 'submission-live', 'Durable idea',
+        'A published schema-2 idea.', 'Tools', 'tool', '["migration"]',
+        'DE', 0.9, 0.95, 'https://example.org/live', 'example.org', ?,
+        'live', 'published', 1)
+    `).run(now);
+    database.prepare(`
+      INSERT INTO idea_revisions (
+        idea_id, revision, title, summary, category, type, tags_json,
+        country, location_confidence, confidence, created_at
+      ) VALUES ('idea-live', 1, 'Durable idea', 'A published schema-2 idea.',
+        'Tools', 'tool', '["migration"]', 'DE', 0.9, 0.95, ?)
+    `).run(now);
+
+    runMigrations(database, now + 1);
+
+    expect(database.pragma('user_version', { simple: true })).toBe(3);
+    expect(database.prepare('SELECT id, visibility_status FROM ideas').get())
+      .toEqual({ id: 'idea-live', visibility_status: 'published' });
+    expect(database.prepare('SELECT idea_id, revision FROM idea_revisions').all())
+      .toEqual([{ idea_id: 'idea-live', revision: 1 }]);
+    expect(database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'idea_reports'").get())
+      .toEqual({ name: 'idea_reports' });
     database.close();
   });
 });

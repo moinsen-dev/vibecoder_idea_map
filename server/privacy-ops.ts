@@ -25,7 +25,7 @@ try {
     finish({ actors: database.actorsByEmail(first) });
   }
   if (command === 'delete-actor' && first) {
-    finish({ actorId: first, ...database.deleteActorData(first) });
+    finish({ deleted: database.deleteActor(first), actorId: first });
   }
   finish({
     error: 'Usage: list-reports | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id>',

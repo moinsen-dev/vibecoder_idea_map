@@ -28,11 +28,8 @@ secrets outside version control, then validate without starting:
 docker compose --env-file .env.production -f compose.production.yaml config
 ```
 
-`PUBLIC_ORIGIN` must be the exact deployed HTTPS origin. The three V2 policy
-version variables must identify the reviewed terms, privacy text, and adult
-declaration actually shipped in the same release; placeholder values are a
-release blocker. A local green config does not authorize deployment. Back up
-and verify the live schema before applying the additive migrations.
+A local green config does not authorize deployment. Back up and verify the
+live schema before applying the additive schema-3 migration.
 
 Pull the model once and start the stack:
 
@@ -85,10 +82,9 @@ docker compose --env-file .env.production -f compose.production.yaml exec app \
 ```
 
 For an account erasure request, first locate the actor and then delete it. The
-delete cancels queued/processing member submissions, removes private submitter
-attribution, and cascades through identities, claims, and connection intents.
-Published ideas and immutable revisions remain unless separately archived or
-removed through the rights process:
+delete cascades through identities, claims, and connection intents. Published
+ideas and immutable revisions remain unless separately archived or removed
+through the rights process:
 
 ```bash
 docker compose --env-file .env.production -f compose.production.yaml exec app \

@@ -3,9 +3,21 @@
 This file contains durable working rules. Read `STATE.md` before making status
 claims or changing the project.
 
+## Schema-3 release branch override
+
+On `release/schema3-v1`, the executable runtime is deliberately frozen at
+schema 3. The schema-4-through-7 V2.1 implementation described later in this
+contract exists only on `develop` and must not be merged into this release
+artifact. `docs/10-v2-product-contract.md` and
+`docs/11-v2-trust-gate-implementation-plan.md` remain future-direction
+references here, not implemented-release claims. The last verified live
+database is schema 2; use `STATE.md` and
+`docs/13-schema3-release-candidate.md` for this branch's actual gates.
+
 ## Required reading order
 
-1. `STATE.md` for the current local/live boundary and open gates.
+1. `STATE.md` and `docs/13-schema3-release-candidate.md` for the current
+   local/live boundary and open gates.
 2. `docs/01-product-spec.md`, `docs/10-v2-product-contract.md`,
    `docs/11-v2-trust-gate-implementation-plan.md`, `docs/02-architecture.md`,
    and `docs/09-privacy-compliance.md` for the implemented V1 baseline,
@@ -20,9 +32,8 @@ claims or changing the project.
 ## Product boundary
 
 Idea Map is a free, self-hosted map of concrete apps, tools, automations, and
-experiments extracted from public links. The implemented runtime remains the
-V1/schema-3 core; the local database target additionally contains the non-live
-V2.1 trust foundation in schema versions 4–7:
+experiments extracted from public links. This branch contains only the
+V1/schema-3 core:
 
 - public URL submission;
 - bounded source fetch and local AI classification;
@@ -38,11 +49,11 @@ connections, and permits only clearly labelled contextual Moinsen house
 promotion with minimal first-party aggregate attribution.
 
 `docs/11-v2-trust-gate-implementation-plan.md` translates the V2.1 trust gate
-into an additive migration and release sequence. T1 and the local T2
-account/publication slice are implemented; T2 browser acceptance, claim proof
-acquisition, legal release, and production migration are not.
-Matching, connections, distribution, marketing, and house promotion remain
-outside the V2.1 implementation boundary.
+into an additive migration and release sequence. T1/T2 and their browser
+acceptance exist only on `develop`; claim proof acquisition, legal release,
+and production migration remain open there. Matching, connections,
+distribution, marketing, and house promotion remain outside this release
+branch.
 
 Do not treat the V2 contract as implemented or live until its acceptance gates
 pass. Do not add a paid API, remote AI runtime, third-party advertising,
@@ -52,10 +63,10 @@ explicit product and privacy decision.
 
 ## Git and authorization boundary
 
-- This repository currently has no `HEAD`; all project files are untracked on
-  branch `develop`. Do not invent a baseline commit, initialize a remote, push,
-  deploy, publish, or change live Cloudflare resources unless the user
-  explicitly asks for that action.
+- This repository now has a user-authorized local baseline and isolated release
+  branch but no configured remote. Do not initialize a remote, push, deploy,
+  publish an image, or change live Cloudflare resources beyond the explicitly
+  authorized release sequence and the gates in `STATE.md`.
 - Preserve user work and reference assets. Never reset, discard, or overwrite
   unrelated changes to manufacture a clean tree.
 - Local implementation and verification do not prove that production changed.
@@ -90,8 +101,9 @@ explicit product and privacy decision.
 
 ## Data and privacy invariants
 
-- Current local schema target is version 7; the last verified live database is
-  version 2. See `STATE.md` before making any runtime or migration claim.
+- Current schema target on this branch is version 3; the last verified live
+  database is version 2. See `STATE.md` before making any runtime or migration
+  claim.
 - Published idea and revision history must survive retention. Retention may
   remove failed submissions, expired events/counters, resolved reports, and
   obsolete pseudonymous client keys according to the documented policy.

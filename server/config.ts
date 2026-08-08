@@ -28,14 +28,9 @@ const envSchema = z.object({
   REJECTED_SUBMISSION_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   REPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
-  AUTH_MODE: z.enum(['disabled', 'cloudflare', 'fixture']).default('disabled'),
+  AUTH_MODE: z.enum(['disabled', 'cloudflare']).default('disabled'),
   CLOUDFLARE_ACCESS_TEAM_DOMAIN: z.string().url().optional(),
   CLOUDFLARE_ACCESS_AUD: z.string().min(16).optional(),
-  PUBLIC_ORIGIN: z.string().url().optional(),
-  V2_TERMS_VERSION: z.string().trim().min(1).max(120).optional(),
-  V2_PRIVACY_VERSION: z.string().trim().min(1).max(120).optional(),
-  V2_ADULT_VERSION: z.string().trim().min(1).max(120).optional(),
-  CSRF_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   TURNSTILE_REQUIRED: z.enum(['0', '1']).default('0'),
   TURNSTILE_SITE_KEY: z.string().min(1).optional(),
   TURNSTILE_SECRET: z.string().min(1).optional(),
@@ -67,12 +62,9 @@ export type AppConfig = {
   rejectedSubmissionRetentionDays: number;
   eventRetentionDays: number;
   reportRetentionDays: number;
-  authMode: 'disabled' | 'cloudflare' | 'fixture';
+  authMode: 'disabled' | 'cloudflare';
   accessTeamDomain: string | null;
   accessAudience: string | null;
-  publicOrigin: string;
-  policyVersions: { terms: string; privacy: string; adult: string };
-  csrfTtlSeconds: number;
   turnstileRequired: boolean;
   turnstileSiteKey: string | null;
   turnstileSecret: string | null;
@@ -95,17 +87,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     && (!parsed.CLOUDFLARE_ACCESS_TEAM_DOMAIN || !parsed.CLOUDFLARE_ACCESS_AUD)) {
     throw new Error('Cloudflare auth requires CLOUDFLARE_ACCESS_TEAM_DOMAIN and CLOUDFLARE_ACCESS_AUD');
   }
-  if (parsed.NODE_ENV === 'production' && parsed.AUTH_MODE !== 'cloudflare') {
-    throw new Error('Production verified publishing requires AUTH_MODE=cloudflare');
-  }
-  if (parsed.AUTH_MODE === 'fixture' && parsed.IDEA_MAP_FIXTURES !== '1') {
-    throw new Error('Fixture authentication requires IDEA_MAP_FIXTURES=1');
-  }
-  if (parsed.NODE_ENV === 'production'
-    && (!parsed.PUBLIC_ORIGIN || !parsed.V2_TERMS_VERSION
-      || !parsed.V2_PRIVACY_VERSION || !parsed.V2_ADULT_VERSION)) {
-    throw new Error('Production verified publishing requires PUBLIC_ORIGIN and all V2 policy versions');
-  }
   const turnstileHostnames = (parsed.TURNSTILE_EXPECTED_HOSTNAMES ?? '')
     .split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
   if (parsed.TURNSTILE_REQUIRED === '1'
@@ -118,15 +99,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('OLLAMA_URL must point to the local Ollama service over HTTP');
   }
   const secret = configuredSecret ?? 'local-development-secret-change-me';
-  const publicOriginUrl = new URL(parsed.PUBLIC_ORIGIN ?? 'http://127.0.0.1:45173');
-  if (!['http:', 'https:'].includes(publicOriginUrl.protocol)
-    || publicOriginUrl.username || publicOriginUrl.password
-    || publicOriginUrl.pathname !== '/' || publicOriginUrl.search || publicOriginUrl.hash) {
-    throw new Error('PUBLIC_ORIGIN must be an HTTP(S) origin without path, query, or credentials');
-  }
-  if (parsed.NODE_ENV === 'production' && publicOriginUrl.protocol !== 'https:') {
-    throw new Error('Production PUBLIC_ORIGIN must use HTTPS');
-  }
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
@@ -155,17 +127,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     eventRetentionDays: parsed.EVENT_RETENTION_DAYS,
     reportRetentionDays: parsed.REPORT_RETENTION_DAYS,
     authMode: parsed.AUTH_MODE,
-    accessTeamDomain: parsed.CLOUDFLARE_ACCESS_TEAM_DOMAIN
-      ? new URL(parsed.CLOUDFLARE_ACCESS_TEAM_DOMAIN).origin
-      : null,
+    accessTeamDomain: parsed.CLOUDFLARE_ACCESS_TEAM_DOMAIN?.replace(/\/$/, '') ?? null,
     accessAudience: parsed.CLOUDFLARE_ACCESS_AUD ?? null,
-    publicOrigin: publicOriginUrl.origin,
-    policyVersions: {
-      terms: parsed.V2_TERMS_VERSION ?? 'terms-v2.1-local',
-      privacy: parsed.V2_PRIVACY_VERSION ?? 'privacy-v2.1-local',
-      adult: parsed.V2_ADULT_VERSION ?? 'adult-v2.1-local',
-    },
-    csrfTtlSeconds: parsed.CSRF_TTL_SECONDS,
     turnstileRequired: parsed.TURNSTILE_REQUIRED === '1',
     turnstileSiteKey: parsed.TURNSTILE_SITE_KEY ?? null,
     turnstileSecret: parsed.TURNSTILE_SECRET ?? null,

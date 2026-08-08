@@ -12,8 +12,8 @@ export default defineConfig({
     screenshot: 'only-on-failure'
   },
   webServer: {
-    command: 'PORT=43000 VITE_API_PORT=43000 VITE_DEV_PORT=45173 IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 AUTH_MODE=fixture PUBLIC_ORIGIN=http://127.0.0.1:45173 V2_TERMS_VERSION=terms-v2.1-e2e V2_PRIVACY_VERSION=privacy-v2.1-e2e V2_ADULT_VERSION=adult-v2.1-e2e DATABASE_PATH=:memory: HOURLY_LIMIT=100 DAILY_LIMIT=100 npm run dev',
-    url: 'http://127.0.0.1:45173/api/health',
+    command: 'PORT=43000 VITE_API_PORT=43000 VITE_DEV_PORT=45173 IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 DATABASE_PATH=:memory: HOURLY_LIMIT=100 DAILY_LIMIT=100 npm run dev',
+    url: 'http://127.0.0.1:45173',
     timeout: 120_000,
     reuseExistingServer: false
   },
