@@ -39,8 +39,8 @@ promotion with minimal first-party aggregate attribution.
 
 `docs/11-v2-trust-gate-implementation-plan.md` translates the V2.1 trust gate
 into an additive migration and release sequence. T1 and the local T2
-account/publication slice are implemented; T2 browser acceptance, claim proof
-acquisition, legal release, and production migration are not.
+account/publication slice are implemented and T2 browser acceptance is green;
+claim proof acquisition, legal release, and production migration are not.
 Matching, connections, distribution, marketing, and house promotion remain
 outside the V2.1 implementation boundary.
 
@@ -52,10 +52,11 @@ explicit product and privacy decision.
 
 ## Git and authorization boundary
 
-- This repository currently has no `HEAD`; all project files are untracked on
-  branch `develop`. Do not invent a baseline commit, initialize a remote, push,
-  deploy, publish, or change live Cloudflare resources unless the user
-  explicitly asks for that action.
+- This repository now has the user-authorized local `develop` baseline and an
+  isolated `release/schema3-v1` branch, but no configured remote. Do not
+  initialize a remote, push, publish an image, or change live Cloudflare
+  resources outside the explicitly authorized release sequence and the gates
+  recorded in `STATE.md`.
 - Preserve user work and reference assets. Never reset, discard, or overwrite
   unrelated changes to manufacture a clean tree.
 - Local implementation and verification do not prove that production changed.
