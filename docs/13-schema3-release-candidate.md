@@ -76,7 +76,8 @@ warning.
 ## Remaining operator and human gates
 
 - no unattended encrypted off-host destination is currently proven;
-- no usable production shell path was established from this workspace;
+- Tailscale reaches the production peer but requires a human reauthentication;
+  no production shell was opened from this workspace;
 - real Email OTP completion requires a human with access to the permitted
   mailbox;
 - public legal text and the controller's processor records still require an

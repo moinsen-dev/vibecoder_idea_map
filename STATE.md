@@ -22,6 +22,14 @@ schema-7 V2.1 T2 implementation and its completed browser acceptance. That
 code is intentionally excluded from this release candidate so schema 3 can be
 deployed and rolled back independently.
 
+A fresh read-only public check on 2026-08-08 found healthy database and Ollama
+status, one published idea, and a `302` Access challenge on
+`/api/account/me`. The legal URLs return the generic HTTP 200 SPA shell, but the
+currently served `index-DqNq8vlo.js` bundle contains none of the
+`Impressum`, `Datenschutzerklärung`, `Nutzungsbedingungen`, or
+`Report or correct` markers. This confirms that the schema-3 legal/report UI
+has not been deployed; a 200 shell response is not release evidence.
+
 ## Local versus live
 
 | Area | Schema-3 release candidate | Last verified public deployment |
@@ -74,9 +82,10 @@ Detailed evidence and the exact release boundary are in
 1. Configure and prove an unattended encrypted off-host backup destination.
    The existing on-host timer and an earlier manual Mac copy do not satisfy
    this recovery gate.
-2. Obtain current operator access to `/opt/idea-map` on the production host,
-   take a fresh schema-2 backup, copy it off-host, open the copy, and compare
-   its manifest before changing the stack.
+2. Complete the Tailscale SSH reauthentication needed for operator access to
+   `/opt/idea-map`, take a fresh schema-2 backup, copy it off-host, open the
+   copy, and compare its manifest before changing the stack. The host resolves
+   and requests the expected additional check, but no shell was opened.
 3. Complete a real Cloudflare Access Email OTP sign-in and exercise one
    protected `/api/account/*` request. Automated JWT tests do not prove the
    live identity-provider flow.
