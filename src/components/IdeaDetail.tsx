@@ -1,0 +1,211 @@
+import { Bot, ExternalLink, Flag, Link2, Send, ShieldCheck, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import type { Idea } from '../types';
+import { colorForCategory } from '../data';
+import { messageFrom, readJson } from '../api';
+import { TurnstileWidget } from './TurnstileWidget';
+
+interface IdeaDetailProps {
+  idea: Idea | null;
+  onClose: () => void;
+}
+
+function countryName(code: string | null): string {
+  if (!code) return 'Worldwide / not stated';
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code; }
+  catch { return code; }
+}
+
+export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const reportPanel = useRef<HTMLElement>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportKind, setReportKind] = useState('incorrect');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportEmail, setReportEmail] = useState('');
+  const [reportToken, setReportToken] = useState<string | null>(null);
+  const [reportResetKey, setReportResetKey] = useState(0);
+  const [reportState, setReportState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; message: string }>({ kind: 'idle', message: '' });
+  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
+  const receiveReportToken = useCallback((token: string | null) => setReportToken(token), []);
+
+  useEffect(() => {
+    if (!idea) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.body.classList.add('detail-open');
+    closeButton.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.classList.remove('detail-open');
+      previous?.focus();
+    };
+  }, [idea, onClose]);
+
+  useEffect(() => {
+    setReportOpen(false);
+    setReportKind('incorrect');
+    setReportDetails('');
+    setReportEmail('');
+    setReportToken(null);
+    setReportState({ kind: 'idle', message: '' });
+  }, [idea?.id]);
+
+  useEffect(() => {
+    if (reportOpen) reportPanel.current?.scrollIntoView({ block: 'start' });
+  }, [reportOpen]);
+
+  const submitReport = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!idea) return;
+    setReportState({ kind: 'sending', message: 'Sending report…' });
+    try {
+      await fetch(`/api/ideas/${encodeURIComponent(idea.id)}/reports`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          kind: reportKind,
+          ...(reportDetails.trim() ? { details: reportDetails.trim() } : {}),
+          ...(reportEmail.trim() ? { email: reportEmail.trim() } : {}),
+          ...(reportToken ? { turnstileToken: reportToken } : {}),
+        }),
+      }).then(readJson);
+      setReportState({ kind: 'sent', message: 'Report received. We will review the idea and its source.' });
+      setReportDetails('');
+      setReportToken(null);
+    } catch (error) {
+      const details = error as Error & { body?: unknown };
+      setReportState({ kind: 'error', message: messageFrom(details.body, details.message || 'The report could not be sent.') });
+    } finally {
+      setReportResetKey((value) => value + 1);
+    }
+  };
+
+  if (!idea) return null;
+  const color = colorForCategory(idea.category);
+  const confidence = idea.confidence === null ? 'Not scored' : `${Math.round(idea.confidence * 100)}%`;
+  const claimLabel = idea.trust.claim === 'verified_creator'
+    ? 'Verified creator'
+    : idea.trust.claim === 'verified_organization'
+      ? 'Verified organization'
+      : idea.trust.claim === 'pending'
+        ? 'Claim under review'
+        : idea.trust.claim === 'revoked'
+          ? 'Claim revoked'
+          : 'Not claimed';
+
+  return (
+    <div className="idea-detail-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <article
+        className="idea-detail-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="idea-detail-title"
+        style={{ '--idea-color': color } as React.CSSProperties}
+      >
+        <header className="idea-detail-header">
+          <div>
+            <span>AI interpretation</span>
+            <p>{idea.sourceDomain}</p>
+          </div>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label="Close idea interpretation">
+            <X aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="idea-detail-body">
+          <span className="detail-signal" aria-hidden="true"><i /></span>
+          <h2 id="idea-detail-title">{idea.title}</h2>
+          <p className="detail-summary">{idea.summary}</p>
+
+          <section className="detail-trust" aria-label="Public trust signals">
+            <span><ShieldCheck aria-hidden="true" /><b>{idea.trust.submission === 'verified_member_submitter' ? 'Verified member submission' : 'Legacy submission'}</b><em>Identity remains private</em></span>
+            <span><Bot aria-hidden="true" /><b>AI interpretation</b><em>Check the original source</em></span>
+            <span><UserRound aria-hidden="true" /><b>{claimLabel}</b><em>Creator claim status</em></span>
+          </section>
+
+          <dl className="detail-facts">
+            <div><dt>Category</dt><dd>{idea.category}</dd></div>
+            <div><dt>Format</dt><dd>{idea.type}</dd></div>
+            <div><dt>Location</dt><dd>{countryName(idea.countryCode)}</dd></div>
+            <div><dt>AI confidence</dt><dd>{confidence}</dd></div>
+          </dl>
+
+          {idea.tags.length ? (
+            <div className="detail-tags" aria-label="Idea tags">
+              {idea.tags.map((tag) => <span key={tag}>{tag}</span>)}
+            </div>
+          ) : null}
+
+          {reportOpen ? (
+            <section ref={reportPanel} className="report-panel" aria-labelledby="report-heading">
+              <header>
+                <div>
+                  <h3 id="report-heading">Report, correct or remove</h3>
+                  <p>Tell us what is wrong. Do not include passwords, payment data or sensitive personal information.</p>
+                </div>
+                <button type="button" onClick={() => setReportOpen(false)} aria-label="Close report form"><X aria-hidden="true" /></button>
+              </header>
+              {reportState.kind === 'sent' ? (
+                <p className="report-success" role="status">{reportState.message}</p>
+              ) : (
+                <form onSubmit={submitReport}>
+                  <label>
+                    <span>Reason</span>
+                    <select value={reportKind} onChange={(event) => setReportKind(event.target.value)}>
+                      <option value="incorrect">The interpretation is incorrect</option>
+                      <option value="personal_data">It contains my personal data</option>
+                      <option value="rights">I am the creator or rights holder</option>
+                      <option value="illegal">The source or content may be unlawful</option>
+                      <option value="other">Something else</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Details <em>optional</em></span>
+                    <textarea maxLength={1000} rows={4} value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} placeholder="What should we check, correct or remove?" />
+                  </label>
+                  <label>
+                    <span>Email for a reply <em>optional</em></span>
+                    <input type="email" maxLength={254} autoComplete="email" value={reportEmail} onChange={(event) => setReportEmail(event.target.value)} placeholder="name@example.org" />
+                  </label>
+                  {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={reportResetKey} onToken={receiveReportToken} /> : null}
+                  {reportState.message ? <p className={`report-message ${reportState.kind}`} role="status">{reportState.message}</p> : null}
+                  <button className="report-submit" type="submit" disabled={reportState.kind === 'sending' || Boolean(siteKey && !reportToken)}>
+                    <Send aria-hidden="true" />Send report
+                  </button>
+                </form>
+              )}
+            </section>
+          ) : null}
+
+          <section className="connection-preview" aria-labelledby="connection-heading">
+            <div className="connection-copy">
+              <h3 id="connection-heading">Connection layer</h3>
+              <p>Claims and connection requests require an active verified account. Public labels never expose account email addresses.</p>
+            </div>
+            <div className="connection-roles">
+              <span><UserRound aria-hidden="true" /><b>Creator</b><em>{claimLabel}</em></span>
+              <span><TestTube2 aria-hidden="true" /><b>Testers</b><em>Planned</em></span>
+              <span><UsersRound aria-hidden="true" /><b>Investors</b><em>Planned</em></span>
+            </div>
+          </section>
+        </div>
+
+        <footer className="idea-detail-footer">
+          <span><Link2 aria-hidden="true" />{idea.sourceDomain}</span>
+          <div>
+            <button type="button" onClick={() => setReportOpen(true)}><Flag aria-hidden="true" />Report or correct</button>
+            <a href={idea.sourceUrl} target="_blank" rel="noreferrer">
+              Open original source <ExternalLink aria-hidden="true" />
+            </a>
+          </div>
+        </footer>
+      </article>
+    </div>
+  );
+}

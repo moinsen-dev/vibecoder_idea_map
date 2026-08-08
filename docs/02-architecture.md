@@ -1,0 +1,164 @@
+# Idea Map — Architecture
+
+Status: implemented V1/schema-3 production runtime plus a local, non-live
+schema-7 V2.1 T1/T2 candidate. Verified-member session, activation,
+publication, private status, deletion, and public trust metadata exist locally.
+Their browser/legal/OTP/deployment gates and all proof-based ownership,
+matching, distribution, and house-promotion work remain open.
+
+## Stack
+
+- React, TypeScript, and Vite for the user interface.
+- MapLibre GL JS with a local Natural Earth/world-atlas country dataset for the
+  globe. No commercial tile service is required.
+- A small Node.js HTTP API and background job runner in the same deployable
+  application.
+- SQLite on a persistent Docker volume.
+- Ollama on the private Compose network with a pinned small multilingual
+  `qwen2.5:3b` instruct model and schema-constrained output.
+- Server-Sent Events for publication updates.
+- Vitest for deterministic code tests and Playwright for real browser flows.
+
+## Runtime topology
+
+```text
+browser
+  -> app container :3000
+       -> SQLite volume
+       -> bounded public URL fetcher
+       -> Ollama container :11434 (private network only)
+```
+
+On macOS development machines, `compose.mac.yaml` connects only to the native
+host-local Ollama through Docker Desktop's `host.docker.internal` bridge. This
+preserves Metal acceleration without introducing a remote or paid provider.
+The production/server topology remains fully containerized.
+
+The application serves built frontend assets and `/api/*` from one origin. It
+runs one in-process worker, so no Redis or external queue is needed. SQLite is
+the only canonical product state.
+
+## Data authority
+
+`submissions` records URL, privacy-preserving client key, processing status,
+decision, timestamps, and diagnostics that do not contain fetched page text.
+
+`ideas` records the public fields defined by the product specification and a
+foreign key to its submission.
+
+`events` records append-only publication events used for SSE replay and local
+statistics. Old events may be pruned without deleting ideas.
+
+`client_limits` records HMAC client keys, counters, abuse score, and expiry.
+Raw IP addresses and complete source documents are not stored.
+
+`idea_reports` records correction, personal-data, rights, and legality reports.
+Reporter email and details are optional and never returned by the public API.
+Reports are protected by Turnstile, a separate three-per-hour pseudonymous
+network limit, and a 24-hour duplicate check per idea.
+
+Schema versions 4–6 add the V2.1 private trust data foundation: member lifecycle and
+policy events, private submission attribution and member limits, organization
+control, project claims/challenges/evidence/transfers/events, moderation
+appeals, and scoped privacy holds. T2 uses the member/policy/attribution tables
+for `/api/account/session`, activation, protected submission/status, and
+account deletion. The old anonymous POST returns `AUTH_REQUIRED` before side
+effects; legacy claim writes remain mirrored into `project_claims_v2` until T3.
+Schema 7 adds a non-identifying, durable verified-member-gate marker so account
+deletion can detach the actor without relabelling the publication as legacy.
+
+## Acquisition boundary
+
+The URL fetcher is the only component allowed to retrieve submitted sources.
+For every initial URL and redirect it must:
+
+- accept only HTTP(S), reject credentials, and canonicalize tracking params;
+- resolve DNS and reject local, private, link-local, metadata, multicast,
+  reserved, and unspecified IPv4/IPv6 destinations;
+- pin the validated address for the request and preserve TLS SNI/Host;
+- reject HTTPS-to-HTTP downgrade;
+- enforce redirect, connection, response-time, raw-byte, decoded-byte, and MIME
+  limits while streaming;
+- identify the application with a contact-bearing User-Agent;
+- never execute scripts or use a headless browser.
+
+Readable HTML is reduced to title, metadata, and article-like text before the
+AI sees it. Prompt-injection text cannot change the model schema, system
+instruction, or lack of tools.
+
+## AI boundary
+
+The provider interface has a real Ollama adapter and a deterministic fake used
+only by tests. Production and Compose configuration fail closed when the model
+is unavailable. Ollama constrains decoding to the JSON schema and the response
+is validated again before any database write. If the model returns no country,
+the server forces location confidence to zero rather than inventing a map point.
+
+The model output contains:
+
+- `decision` and bounded reason code;
+- zero or more ideas;
+- per-idea title, summary, category, type, tags, optional country, and confidence;
+- `is_spam` for abuse scoring.
+
+AI classification never overrides hard URL policy, duplicate detection, schema
+validation, rate limits, or global inference limits.
+
+## Live view
+
+Publication inserts an event in the same transaction as the ideas. `/api/events`
+replays from `Last-Event-ID` and then streams new publication events. The UI
+updates feed and metrics, adds a point, and creates a temporary CSS pulse
+marker. Auto-rotation pauses while the pointer/touch interacts with the globe
+and resumes after an idle delay. Reduced-motion disables both behaviors.
+
+## Security and privacy
+
+- Trust proxy headers only when explicitly configured behind a known proxy.
+- Validate the Cloudflare Access issuer, audience, RS256 signature, subject,
+  and bounded verified email again at the origin; fixture identity is
+  test-only and impossible in production configuration.
+- Require JSON, exact configured Origin, `Sec-Fetch-Site: same-origin`, and a
+  short-lived HMAC CSRF token bound to Access issuer/subject for mutations.
+- Bind the submission and private actor attribution in one transaction after
+  both member and pseudonymous network limits pass.
+- Derive the client key with HMAC-SHA-256 and a required server secret.
+- Normalize IPv6 to `/64`; expire client-limit records.
+- Apply body limits, JSON validation, security headers, and output escaping.
+- Do not log submitted page text, model prompts, raw IPs, or secrets.
+- Keep the Ollama API and SQLite file off the public interface.
+- Delete rejected or failed submissions after 30 days, publication events after
+  30 days, resolved reports after 90 days, and HMAC abuse records after their
+  existing 32-day expiry. Published submissions lose their HMAC client key
+  after 32 days without deleting the public idea or its immutable revisions.
+- Trust-foundation retention expires member counters and challenges, minimizes
+  resolved evidence, and removes terminal claims, appeals, and account actions
+  after their documented windows unless a scoped active hold applies.
+- Allow an authenticated actor operation to cancel unpublished work, remove
+  private identity/attribution, and revoke claim-management rights while
+  preserving published ideas and immutable revisions. T2 exposes this only on
+  authenticated `DELETE /api/account/me`.
+
+## Operations
+
+- `/api/health` distinguishes app/database readiness from optional model
+  readiness.
+- Docker healthchecks cover the app and Ollama.
+- The SQLite volume survives application recreation.
+- A documented read-only backup command copies the database using SQLite's
+  backup mechanism or a quiesced volume copy.
+- Production backups use a checked 35-day rolling window. Retention pruning
+  only targets exact `idea-map-YYYYMMDDTHHMMSSZ.sqlite` snapshots inside the
+  configured backup directory.
+- Model download is an explicit one-time local operation, not a paid service.
+
+## Dependency and performance budgets
+
+- One web application container, one Ollama container, one data volume.
+- No external analytics or runtime font request.
+- Keep the globe interactive with 1,000 seeded point features on the reference
+  development machine.
+- Excluding remote fetch and inference, API reads should complete within 250 ms
+  at the MVP data volume.
+- Inference has a hard 90-second job timeout and queue concurrency of one by
+  default.

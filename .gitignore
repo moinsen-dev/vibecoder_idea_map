@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-server/
+playwright-report/
+test-results/
+coverage/
+.playwright-cli/
+.slopguard-reports/
+.agentic-testing/
+.env
+.env.production
+data/*.db*
+backups/
+*.log
+.DS_Store

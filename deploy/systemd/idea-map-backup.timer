@@ -1,0 +1,13 @@
+[Unit]
+Description=Create a daily verified Idea Map backup
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=24h
+Persistent=true
+RandomizedDelaySec=30min
+Unit=idea-map-backup.service
+
+[Install]
+WantedBy=timers.target
+

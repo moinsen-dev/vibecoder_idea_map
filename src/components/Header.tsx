@@ -1,0 +1,47 @@
+import { BarChart3, CircleUserRound, Compass, Radio, ShieldCheck } from 'lucide-react';
+import { Brand } from './Brand';
+import type { AccountState, AppView } from '../types';
+
+interface HeaderProps {
+  active: AppView;
+  onNavigate: (target: AppView) => void;
+  account: AccountState;
+  onAccount: () => void;
+}
+
+const navItems: Array<{ id: AppView; label: string; Icon: typeof Radio }> = [
+  { id: 'live', label: 'Live', Icon: Radio },
+  { id: 'explore', label: 'Explore', Icon: Compass },
+  { id: 'stats', label: 'Stats', Icon: BarChart3 },
+];
+
+export function Header({ active, onNavigate, account, onAccount }: HeaderProps) {
+  const member = account.kind === 'member' ? account.session : null;
+  return (
+    <>
+      <header className="site-header">
+        <Brand onHome={() => onNavigate('live')} />
+        <nav className="desktop-nav" aria-label="Primary navigation">
+          {navItems.map(({ id, label }) => (
+            <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)}>{label}</button>
+          ))}
+        </nav>
+        <div className="header-actions">
+          <span className="live-status"><i aria-hidden="true" /> Live</span>
+          <button className={`account-button ${member?.canPublish ? 'verified' : ''}`} type="button" onClick={onAccount}>
+            {member?.canPublish ? <ShieldCheck aria-hidden="true" /> : <CircleUserRound aria-hidden="true" />}
+            <span>{member ? member.canPublish ? 'Verified' : 'Set up' : 'Sign in'}</span>
+          </button>
+        </div>
+      </header>
+      <nav className="mobile-nav" aria-label="Primary navigation">
+        {navItems.map(({ id, label, Icon }) => (
+          <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)}>
+            <Icon aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}

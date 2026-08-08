@@ -1,0 +1,39 @@
+name: idea-map-mac
+
+services:
+  app:
+    build: .
+    environment:
+      PORT: 3000
+      DATABASE_PATH: /data/idea-map.db
+      CLIENT_HASH_SECRET: ${CLIENT_HASH_SECRET:?Set CLIENT_HASH_SECRET to a random value}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL for the public fetcher}
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      IDEA_MAP_SEED: ${IDEA_MAP_SEED:-1}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      AUTH_MODE: ${AUTH_MODE:-disabled}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:3000}
+      V2_TERMS_VERSION: ${V2_TERMS_VERSION:-terms-v2.1-local}
+      V2_PRIVACY_VERSION: ${V2_PRIVACY_VERSION:-privacy-v2.1-local}
+      V2_ADULT_VERSION: ${V2_ADULT_VERSION:-adult-v2.1-local}
+      CSRF_TTL_SECONDS: ${CSRF_TTL_SECONDS:-600}
+      HOURLY_LIMIT: ${HOURLY_LIMIT:-3}
+      DAILY_LIMIT: ${DAILY_LIMIT:-10}
+      GLOBAL_DAILY_INFERENCE_LIMIT: ${GLOBAL_DAILY_INFERENCE_LIMIT:-100}
+      QUEUE_LIMIT: ${QUEUE_LIMIT:-25}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-90000}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - idea-map-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  idea-map-data:
+    name: idea-map-data

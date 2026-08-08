@@ -1,0 +1,106 @@
+{
+  "title": "Decision: smallest useful Idea Map network loop",
+  "nodes": [
+    {
+      "id": "meta",
+      "label": "2026-08-08\nStage: NONE\nField evidence: untested\nLegend: user purple, system teal, data green, risk red",
+      "kind": "decision",
+      "x": 70,
+      "y": 145,
+      "width": 250,
+      "height": 145
+    },
+    {
+      "id": "submit",
+      "label": "Verified member submits source + relationship",
+      "kind": "user",
+      "x": 390,
+      "y": 155,
+      "width": 235,
+      "height": 115
+    },
+    {
+      "id": "project",
+      "label": "Source-backed project\nsubmitter ≠ source party ≠ verified owner",
+      "kind": "data",
+      "x": 705,
+      "y": 145,
+      "width": 260,
+      "height": 135
+    },
+    {
+      "id": "neighbor",
+      "label": "Explained project neighbor\nsame problem / audience / complementary need",
+      "kind": "system",
+      "x": 1045,
+      "y": 145,
+      "width": 280,
+      "height": 135
+    },
+    {
+      "id": "intent",
+      "label": "Verified intent\nI have this problem / I can test / I can help",
+      "kind": "user",
+      "x": 1405,
+      "y": 145,
+      "width": 270,
+      "height": 135
+    },
+    {
+      "id": "accept",
+      "label": "Structured request\nrecipient accepts, declines, blocks, or reports",
+      "kind": "system",
+      "x": 1755,
+      "y": 145,
+      "width": 270,
+      "height": 135
+    },
+    {
+      "id": "outcome",
+      "label": "Mutual handoff + completed useful test or conversation",
+      "kind": "decision",
+      "x": 2105,
+      "y": 155,
+      "width": 270,
+      "height": 115
+    },
+    {
+      "id": "risk_person",
+      "label": "Risk: third-party natural-person attribution\nDefault to organization/team or omit",
+      "kind": "risk",
+      "x": 700,
+      "y": 415,
+      "width": 280,
+      "height": 125
+    },
+    {
+      "id": "risk_vanity",
+      "label": "Risk: vanity metric\nAttention stays below intent and commitment",
+      "kind": "risk",
+      "x": 1395,
+      "y": 415,
+      "width": 290,
+      "height": 125
+    },
+    {
+      "id": "risk_density",
+      "label": "Risk: cold start\nValidate one narrow 8-project cohort first",
+      "kind": "risk",
+      "x": 1750,
+      "y": 415,
+      "width": 280,
+      "height": 125
+    }
+  ],
+  "edges": [
+    {"from": "meta", "to": "submit", "label": "concept"},
+    {"from": "submit", "to": "project", "label": "bounded intake"},
+    {"from": "project", "to": "neighbor", "label": "discover"},
+    {"from": "neighbor", "to": "intent", "label": "relevant action"},
+    {"from": "intent", "to": "accept", "label": "request"},
+    {"from": "accept", "to": "outcome", "label": "double opt-in"},
+    {"from": "project", "to": "risk_person", "label": "privacy gate", "kind": "risk"},
+    {"from": "intent", "to": "risk_vanity", "label": "truth gate", "kind": "risk"},
+    {"from": "accept", "to": "risk_density", "label": "field gate", "kind": "risk"}
+  ]
+}

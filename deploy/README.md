@@ -1,0 +1,103 @@
+# Idea Map production runbook
+
+The public hostname is `ideamap.moinsen.dev`. The origin must be reachable only
+through the outbound Cloudflare Tunnel or through the private Headscale network.
+Do not expose container port 3000 on a public interface.
+
+## Cloudflare resources
+
+1. Remotely managed Tunnel `idea-map-headscale`
+   (`9450f5df-378c-417a-9edd-45121cab8990`) routes
+   `ideamap.moinsen.dev` to `http://app:3000`; the proxied DNS record already
+   targets the tunnel.
+2. Create a managed Turnstile widget for `ideamap.moinsen.dev`, `localhost`, and
+   `127.0.0.1`.
+3. The Access self-hosted application `Idea Map account actions` protects only
+   `ideamap.moinsen.dev/api/account/*`; its policy uses the existing Email OTP
+   identity provider. The main hostname stays public.
+4. The application validates the Access JWT issuer, audience, signature, and
+   expiry again at the origin. The non-secret issuer and audience are already
+   recorded in `.env.production.example`.
+
+## Server
+
+Copy `.env.production.example` to a root-readable `.env.production`, fill the
+secrets outside version control, then validate without starting:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml config
+```
+
+`PUBLIC_ORIGIN` must be the exact deployed HTTPS origin. The three V2 policy
+version variables must identify the reviewed terms, privacy text, and adult
+declaration actually shipped in the same release; placeholder values are a
+release blocker. A local green config does not authorize deployment. Back up
+and verify the live schema before applying the additive migrations.
+
+Pull the model once and start the stack:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml up -d ollama
+docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama pull qwen2.5:3b
+docker compose --env-file .env.production -f compose.production.yaml up -d --build
+```
+
+## Backup and restore gate
+
+Create and verify a hot backup before every deployment and at least daily:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml \
+  --profile operations run --rm backup
+```
+
+Copy backups off-host with the operator's encrypted backup system. A deployment
+is not complete until the newest backup has been opened in an isolated writable
+directory, `PRAGMA integrity_check` returns `ok`, and the manifest counts match.
+
+On the Headscale host, install the included daily timer after the first manual
+backup succeeds:
+
+```bash
+install -m 0644 deploy/systemd/idea-map-backup.service /etc/systemd/system/
+install -m 0644 deploy/systemd/idea-map-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now idea-map-backup.timer
+```
+
+Production sets `BACKUP_RETENTION_DAYS=35`. After a new snapshot passes its
+integrity check and manifest is written, the backup command deletes only older
+matching Idea Map snapshots and their manifests. Keep the automated off-host
+copy encrypted and apply the same maximum retention there.
+
+## Privacy operations
+
+Public reports are stored without exposing reporter details in API responses.
+Review them from the application container:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/privacy-ops.js list-reports
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/privacy-ops.js archive-idea IDEA_ID
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/privacy-ops.js resolve-report REPORT_ID resolved
+```
+
+For an account erasure request, first locate the actor and then delete it. The
+delete cancels queued/processing member submissions, removes private submitter
+attribution, and cascades through identities, claims, and connection intents.
+Published ideas and immutable revisions remain unless separately archived or
+removed through the rights process:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/privacy-ops.js find-actor person@example.org
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/privacy-ops.js delete-actor ACTOR_ID
+```
+
+Before restoring a backup, retain the monitored privacy mailbox and the list of
+requests received after the snapshot timestamp. After restore, reapply every
+archive, correction, objection, and account deletion before reopening public
+traffic.

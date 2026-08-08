@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0",
+  "situation": "When an independent builder launches a project or a visitor discovers one, project visibility, trustworthy demand evidence, responsibility attribution, and useful collaborators are scattered across unrelated tools and communities.",
+  "workaround": "Builders combine launch listings, social engagement, forms, waitlists, DMs, communities, and spreadsheets; similar teams usually discover each other by chance, and third-party listings blur submission and ownership.",
+  "frequency": "Every project launch, early validation cycle, and search for testers, collaborators, design partners, customers, or integrations.",
+  "consequence": "Builders receive visibility without reliable learning, visitors create vanity signals instead of commitments, parallel teams duplicate effort, useful connections happen late, and false responsibility attribution creates privacy and impersonation risk.",
+  "value_moment": "A source-backed project receives a credible explicit user signal or an explainable project/member introduction that both parties accept, while submitter, source-attributed responsible party, and verified owner remain distinct.",
+  "user_language_summary": "Idea Map should become a marketing, validation, and connection platform where projects with similar ideas become visibly close and useful people can be introduced, including projects submitted for someone else without falsely assigning ownership.",
+  "confirmed_by_user": true,
+  "confirmed_at": "2026-08-08T12:24:55Z",
+  "invalidated_at": null,
+  "invalidation_reason": null
+}

@@ -1,0 +1,1787 @@
+import Database from 'better-sqlite3';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import type { AiIdea, AiOutput } from './ai-schema.js';
+import type { AccessIdentity } from './auth.js';
+import { runMigrations } from './migrations.js';
+import type {
+  AccountPolicyEventType,
+  ActorDeletionResult,
+  ClaimChallenge,
+  ClaimTransfer,
+  MemberAccount,
+  MemberLimitRow,
+  ModerationAppeal,
+  ProjectClaim,
+  ProjectClaimStatus,
+} from './trust-types.js';
+
+export type SubmissionStatus =
+  | 'queued'
+  | 'processing'
+  | 'published'
+  | 'rejected'
+  | 'insufficient_content'
+  | 'unreadable'
+  | 'ai_unavailable'
+  | 'failed';
+
+export type PublicIdea = {
+  id: string;
+  title: string;
+  summary: string;
+  category: string;
+  type: AiIdea['type'];
+  tags: string[];
+  country: string | null;
+  locationConfidence: number;
+  confidence: number;
+  sourceUrl: string;
+  sourceDomain: string;
+  publishedAt: string;
+  trust: {
+    submission: 'legacy_unverified_submitter' | 'verified_member_submitter';
+    interpretation: 'ai_generated';
+    claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
+  };
+};
+
+export type PublicStats = { totalIdeas: number; countries: number; today: number };
+
+type IdeaRow = {
+  id: string;
+  submission_id: string;
+  title: string;
+  summary: string;
+  category: string;
+  type: AiIdea['type'];
+  tags_json: string;
+  country: string | null;
+  location_confidence: number;
+  confidence: number;
+  source_url: string;
+  source_domain: string;
+  published_at: number;
+};
+
+export type SubmissionRow = {
+  id: string;
+  canonical_url: string;
+  source_domain: string;
+  client_key: string;
+  status: SubmissionStatus;
+  decision: AiOutput['decision'] | null;
+  reason_code: string | null;
+  error_code: string | null;
+  created_at: number;
+  updated_at: number;
+};
+
+export type ClientLimitRow = {
+  client_key: string;
+  hour_started_at: number;
+  hour_count: number;
+  day_started_at: number;
+  day_count: number;
+  abuse_score: number;
+  block_level: number;
+  blocked_until: number | null;
+  expires_at: number;
+};
+
+export type PublicationEvent = {
+  id: number;
+  type: 'ideas.published';
+  data: { ideas: PublicIdea[]; stats: PublicStats };
+  createdAt: string;
+};
+
+export type PublicActor = {
+  id: string;
+  displayName: string | null;
+  email: string | null;
+};
+
+export type IdeaClaim = {
+  id: string;
+  ideaId: string;
+  actorId: string;
+  role: 'creator';
+  status: 'pending' | 'verified' | 'rejected' | 'revoked';
+  createdAt: string;
+};
+
+export type ConnectionIntent = {
+  id: string;
+  ideaId: string;
+  actorId: string;
+  intent: 'test';
+  consentStatus: 'granted' | 'revoked';
+  createdAt: string;
+};
+
+export type IdeaReportKind = 'personal_data' | 'incorrect' | 'rights' | 'illegal' | 'other';
+
+export type IdeaReport = {
+  id: string;
+  ideaId: string;
+  kind: IdeaReportKind;
+  status: 'pending' | 'resolved' | 'dismissed';
+  createdAt: string;
+};
+
+export type PendingIdeaReport = IdeaReport & {
+  ideaTitle: string;
+  sourceUrl: string;
+  details: string | null;
+  email: string | null;
+};
+
+export type RetentionResult = {
+  deletedSubmissions: number;
+  anonymizedPublishedSubmissions: number;
+  deletedEvents: number;
+  deletedInferenceDays: number;
+  deletedReports: number;
+  deletedClientLimits: number;
+  deletedMemberLimits: number;
+  deletedClaimChallenges: number;
+  redactedClaimEvidence: number;
+  redactedOrganizationEvidence: number;
+  deletedTerminalClaims: number;
+  deletedAppeals: number;
+  deletedAccountActions: number;
+  deletedPrivacyHolds: number;
+};
+
+function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
+  return {
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    category: row.category,
+    type: row.type,
+    tags: JSON.parse(row.tags_json) as string[],
+    country: row.country,
+    locationConfidence: row.location_confidence,
+    confidence: row.confidence,
+    sourceUrl: row.source_url,
+    sourceDomain: row.source_domain,
+    publishedAt: new Date(row.published_at).toISOString(),
+    trust,
+  };
+}
+
+function iso(value: number | null): string | null {
+  return value === null ? null : new Date(value).toISOString();
+}
+
+function toMemberAccount(row: {
+  actor_id: string;
+  status: MemberAccount['status'];
+  limit_tier: MemberAccount['limitTier'];
+  suspension_reason_code: string | null;
+  suspended_at: number | null;
+  created_at: number;
+  updated_at: number;
+}): MemberAccount {
+  return {
+    actorId: row.actor_id,
+    status: row.status,
+    limitTier: row.limit_tier,
+    suspensionReasonCode: row.suspension_reason_code,
+    suspendedAt: iso(row.suspended_at),
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+function toProjectClaim(row: {
+  id: string;
+  idea_id: string;
+  claimant_actor_id: string | null;
+  claimant_kind: ProjectClaim['claimantKind'];
+  claim_kind: ProjectClaim['claimKind'];
+  status: ProjectClaimStatus;
+  method: string | null;
+  decision_code: string | null;
+  created_at: number;
+  updated_at: number;
+  verified_at: number | null;
+  revoked_at: number | null;
+}): ProjectClaim {
+  return {
+    id: row.id,
+    ideaId: row.idea_id,
+    claimantActorId: row.claimant_actor_id,
+    claimantKind: row.claimant_kind,
+    claimKind: row.claim_kind,
+    status: row.status,
+    method: row.method,
+    decisionCode: row.decision_code,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+    verifiedAt: iso(row.verified_at),
+    revokedAt: iso(row.revoked_at),
+  };
+}
+
+export class IdeaDatabase {
+  readonly raw: Database.Database;
+  private readonly includeDemoData: boolean;
+
+  constructor(path: string, seedData = false) {
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    this.raw = new Database(path);
+    this.includeDemoData = seedData;
+    this.raw.pragma('journal_mode = WAL');
+    this.raw.pragma('foreign_keys = ON');
+    runMigrations(this.raw);
+    if (seedData) this.seed();
+  }
+
+  private seed(): void {
+    const exists = this.raw.prepare("SELECT 1 FROM submissions WHERE client_key = '__seed__' LIMIT 1").get();
+    if (exists) return;
+    const seeds: Array<AiIdea & { url: string }> = [
+      {
+        title: 'Neighborhood tool library',
+        summary: 'A lightweight lending board that helps neighbors share rarely used tools.',
+        category: 'Community', type: 'app', tags: ['sharing', 'local'], country: 'DE',
+        location_confidence: 0.92, confidence: 0.94, url: 'https://example.org/ideas/tool-library',
+      },
+      {
+        title: 'Quiet route finder',
+        summary: 'A route planner that favors calm streets and lower sensory load.',
+        category: 'Mobility', type: 'tool', tags: ['maps', 'accessibility'], country: 'NL',
+        location_confidence: 0.88, confidence: 0.91, url: 'https://example.org/ideas/quiet-routes',
+      },
+      {
+        title: 'Community fridge tracker',
+        summary: 'A tiny inventory app for keeping public food-sharing fridges useful.',
+        category: 'Climate', type: 'app', tags: ['food', 'sharing'], country: 'BR',
+        location_confidence: 0.9, confidence: 0.93, url: 'https://example.org/ideas/fridge-tracker',
+      },
+      {
+        title: 'Plain-language letter helper',
+        summary: 'A private assistant that rewrites official letters into clear everyday language.',
+        category: 'Accessibility', type: 'tool', tags: ['language', 'civic'], country: 'GB',
+        location_confidence: 0.85, confidence: 0.9, url: 'https://example.org/ideas/letter-helper',
+      },
+      {
+        title: 'Rainwater garden journal',
+        summary: 'A simple garden log that estimates collected rainwater and plant needs.',
+        category: 'Climate', type: 'experiment', tags: ['garden', 'water'], country: 'US',
+        location_confidence: 0.84, confidence: 0.89, url: 'https://example.org/ideas/rain-journal',
+      },
+      {
+        title: 'Shared school-run planner',
+        summary: 'A privacy-minded coordination board for rotating school-run duties.',
+        category: 'Family', type: 'app', tags: ['family', 'coordination'], country: 'SE',
+        location_confidence: 0.91, confidence: 0.92, url: 'https://example.org/ideas/school-run',
+      },
+    ];
+    const insertSubmission = this.raw.prepare(`
+      INSERT INTO submissions
+        (id, canonical_url, source_domain, client_key, status, decision, reason_code, created_at, updated_at)
+      VALUES (?, ?, ?, '__seed__', 'published', 'publish', 'concrete_idea', ?, ?)
+    `);
+    const insertIdea = this.raw.prepare(`
+      INSERT INTO ideas
+        (id, submission_id, title, summary, category, type, tags_json, country,
+         location_confidence, confidence, source_url, source_domain, published_at, record_kind)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'demo')
+    `);
+    const insertRevision = this.raw.prepare(`
+      INSERT INTO idea_revisions
+        (idea_id, revision, title, summary, category, type, tags_json, country,
+         location_confidence, confidence, model_name, prompt_version,
+         extractor_version, source_fingerprint, created_at)
+      VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'seed', 'seed-v1', 'seed-v1', NULL, ?)
+    `);
+    const seedTransaction = this.raw.transaction(() => {
+      seeds.forEach((seed, index) => {
+        const submissionId = `seed-submission-${index + 1}`;
+        const publishedAt = Date.now() - index * 18 * 60 * 1000;
+        insertSubmission.run(submissionId, seed.url, new URL(seed.url).hostname, publishedAt, publishedAt);
+        insertIdea.run(
+          `seed-idea-${index + 1}`, submissionId, seed.title, seed.summary, seed.category,
+          seed.type, JSON.stringify(seed.tags), seed.country, seed.location_confidence,
+          seed.confidence, seed.url, new URL(seed.url).hostname, publishedAt,
+        );
+        insertRevision.run(
+          `seed-idea-${index + 1}`, seed.title, seed.summary, seed.category, seed.type,
+          JSON.stringify(seed.tags), seed.country, seed.location_confidence, seed.confidence, publishedAt,
+        );
+      });
+    });
+    seedTransaction();
+  }
+
+  ping(): boolean {
+    return (this.raw.prepare('SELECT 1 AS ok').get() as { ok: number }).ok === 1;
+  }
+
+  close(): void {
+    this.raw.close();
+  }
+
+  countActiveQueue(): number {
+    const row = this.raw.prepare("SELECT COUNT(*) AS count FROM submissions WHERE status IN ('queued','processing')").get() as { count: number };
+    return row.count;
+  }
+
+  findSubmissionByUrl(canonicalUrl: string): SubmissionRow | undefined {
+    return this.raw.prepare('SELECT * FROM submissions WHERE canonical_url = ?').get(canonicalUrl) as SubmissionRow | undefined;
+  }
+
+  createSubmission(canonicalUrl: string, sourceDomain: string, clientKey: string, now = Date.now()): SubmissionRow {
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO submissions
+        (id, canonical_url, source_domain, client_key, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'queued', ?, ?)
+    `).run(id, canonicalUrl, sourceDomain, clientKey, now, now);
+    return this.getSubmissionRow(id)!;
+  }
+
+  createSubmissionForActor(
+    canonicalUrl: string,
+    sourceDomain: string,
+    clientKey: string,
+    actorId: string,
+    now = Date.now(),
+  ): SubmissionRow {
+    return this.raw.transaction(() => {
+      const member = this.raw.prepare(`
+        SELECT status FROM member_accounts WHERE actor_id = ?
+      `).get(actorId) as { status: MemberAccount['status'] } | undefined;
+      if (member?.status !== 'active') throw new Error('Active member account required');
+      const submission = this.createSubmission(canonicalUrl, sourceDomain, clientKey, now);
+      this.raw.prepare(`
+        INSERT INTO submission_actors (submission_id, actor_id, relationship, created_at)
+        VALUES (?, ?, 'submitter', ?)
+      `).run(submission.id, actorId, now);
+      this.raw.prepare(`
+        INSERT INTO submission_accountability (submission_id, trust_gate, recorded_at)
+        VALUES (?, 'verified_member', ?)
+      `).run(submission.id, now);
+      return submission;
+    })();
+  }
+
+  getSubmissionForActor(id: string, actorId: string): SubmissionRow | undefined {
+    return this.raw.prepare(`
+      SELECT s.id, s.canonical_url, s.source_domain, s.client_key, s.status,
+             s.decision, s.reason_code, s.error_code, s.created_at, s.updated_at
+      FROM submissions s
+      JOIN submission_actors sa ON sa.submission_id = s.id
+      WHERE s.id = ? AND sa.actor_id = ?
+    `).get(id, actorId) as SubmissionRow | undefined;
+  }
+
+  submissionActorId(id: string): string | null {
+    const row = this.raw.prepare(`
+      SELECT actor_id FROM submission_actors WHERE submission_id = ?
+    `).get(id) as { actor_id: string } | undefined;
+    return row?.actor_id ?? null;
+  }
+
+  getSubmissionRow(id: string): SubmissionRow | undefined {
+    return this.raw.prepare(`
+      SELECT id, canonical_url, source_domain, client_key, status, decision, reason_code, error_code,
+             created_at, updated_at
+      FROM submissions WHERE id = ?
+    `).get(id) as SubmissionRow | undefined;
+  }
+
+  nextQueuedSubmission(): SubmissionRow | undefined {
+    return this.raw.prepare("SELECT * FROM submissions WHERE status = 'queued' ORDER BY created_at LIMIT 1").get() as SubmissionRow | undefined;
+  }
+
+  recoverInterruptedSubmissions(now = Date.now()): number {
+    return this.raw.prepare("UPDATE submissions SET status = 'queued', updated_at = ? WHERE status = 'processing'").run(now).changes;
+  }
+
+  setSubmissionStatus(
+    id: string,
+    status: SubmissionStatus,
+    options: { decision?: AiOutput['decision']; reasonCode?: string; errorCode?: string } = {},
+    now = Date.now(),
+  ): void {
+    this.raw.prepare(`
+      UPDATE submissions SET status = ?, decision = COALESCE(?, decision),
+        reason_code = COALESCE(?, reason_code), error_code = COALESCE(?, error_code), updated_at = ?
+      WHERE id = ?
+    `).run(status, options.decision ?? null, options.reasonCode ?? null, options.errorCode ?? null, now, id);
+  }
+
+  listIdeas(limit = 50, before?: number): PublicIdea[] {
+    const safeLimit = Math.max(1, Math.min(limit, 100));
+    const visibility = this.includeDemoData
+      ? "visibility_status = 'published'"
+      : "record_kind = 'live' AND visibility_status = 'published'";
+    const rows = (before
+      ? this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} AND published_at < ? ORDER BY published_at DESC LIMIT ?`).all(before, safeLimit)
+      : this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} ORDER BY published_at DESC LIMIT ?`).all(safeLimit)) as IdeaRow[];
+    return rows.map((row) => toIdea(row, this.publicTrust(row.id, row.submission_id)));
+  }
+
+  ideasForSubmission(submissionId: string): PublicIdea[] {
+    return (this.raw.prepare('SELECT * FROM ideas WHERE submission_id = ? ORDER BY rowid').all(submissionId) as IdeaRow[])
+      .map((row) => toIdea(row, this.publicTrust(row.id, row.submission_id)));
+  }
+
+  private publicTrust(ideaId: string, submissionId: string): PublicIdea['trust'] {
+    const verifiedMemberGate = Boolean(this.raw.prepare(`
+      SELECT 1 FROM submission_accountability
+      WHERE submission_id = ? AND trust_gate = 'verified_member' LIMIT 1
+    `).get(submissionId));
+    const claim = this.raw.prepare(`
+      SELECT status, claimant_kind FROM project_claims_v2
+      WHERE idea_id = ?
+      ORDER BY
+        CASE status
+          WHEN 'verified' THEN 0
+          WHEN 'pending' THEN 1
+          WHEN 'needs_reverification' THEN 1
+          WHEN 'revoked' THEN 2
+          ELSE 3
+        END,
+        updated_at DESC
+      LIMIT 1
+    `).get(ideaId) as {
+      status: ProjectClaimStatus;
+      claimant_kind: 'person' | 'organization';
+    } | undefined;
+    const claimState: PublicIdea['trust']['claim'] = claim?.status === 'verified'
+      ? claim.claimant_kind === 'organization' ? 'verified_organization' : 'verified_creator'
+      : claim?.status === 'pending' || claim?.status === 'needs_reverification'
+        ? 'pending'
+        : claim?.status === 'revoked'
+          ? 'revoked'
+          : 'unclaimed';
+    return {
+      submission: verifiedMemberGate ? 'verified_member_submitter' : 'legacy_unverified_submitter',
+      interpretation: 'ai_generated',
+      claim: claimState,
+    };
+  }
+
+  stats(now = Date.now()): PublicStats {
+    const start = new Date(now);
+    start.setUTCHours(0, 0, 0, 0);
+    const demoFilter = this.includeDemoData ? '' : "WHERE record_kind = 'live' AND visibility_status = 'published'";
+    const row = this.raw.prepare(`
+      SELECT COUNT(*) AS totalIdeas,
+        COUNT(DISTINCT CASE WHEN country IS NOT NULL THEN country END) AS countries,
+        SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) AS today
+      FROM ideas
+      ${demoFilter}
+    `).get(start.getTime()) as { totalIdeas: number; countries: number; today: number | null };
+    return { totalIdeas: row.totalIdeas, countries: row.countries, today: row.today ?? 0 };
+  }
+
+  publish(
+    submissionId: string,
+    output: AiOutput,
+    now = Date.now(),
+    provenance: { modelName?: string; promptVersion?: string; extractorVersion?: string; sourceFingerprint?: string } = {},
+  ): PublicationEvent {
+    const submission = this.getSubmissionRow(submissionId);
+    if (!submission) throw new Error('Submission not found');
+    if (!['queued', 'processing'].includes(submission.status)) {
+      throw new Error(`Submission ${submissionId} is no longer publishable`);
+    }
+    const insertIdea = this.raw.prepare(`
+      INSERT INTO ideas
+        (id, submission_id, title, summary, category, type, tags_json, country,
+         location_confidence, confidence, source_url, source_domain, published_at,
+         model_name, prompt_version, extractor_version, source_fingerprint)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const insertRevision = this.raw.prepare(`
+      INSERT INTO idea_revisions
+        (idea_id, revision, title, summary, category, type, tags_json, country,
+         location_confidence, confidence, model_name, prompt_version,
+         extractor_version, source_fingerprint, created_at)
+      VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    let event!: PublicationEvent;
+    const transaction = this.raw.transaction(() => {
+      const ids: string[] = [];
+      for (const idea of output.ideas) {
+        const id = randomUUID();
+        ids.push(id);
+        insertIdea.run(
+          id, submissionId, idea.title, idea.summary, idea.category, idea.type,
+          JSON.stringify(idea.tags), idea.country, idea.location_confidence, idea.confidence,
+          submission.canonical_url, submission.source_domain, now,
+          provenance.modelName ?? null, provenance.promptVersion ?? null,
+          provenance.extractorVersion ?? null, provenance.sourceFingerprint ?? null,
+        );
+        insertRevision.run(
+          id, idea.title, idea.summary, idea.category, idea.type, JSON.stringify(idea.tags),
+          idea.country, idea.location_confidence, idea.confidence,
+          provenance.modelName ?? null, provenance.promptVersion ?? null,
+          provenance.extractorVersion ?? null, provenance.sourceFingerprint ?? null, now,
+        );
+      }
+      this.setSubmissionStatus(submissionId, 'published', {
+        decision: 'publish', reasonCode: output.reason_code,
+      }, now);
+      const ideas = this.ideasForSubmission(submissionId);
+      const data = { ideas, stats: this.stats(now) };
+      const result = this.raw.prepare(
+        "INSERT INTO events (type, payload_json, created_at) VALUES ('ideas.published', ?, ?)",
+      ).run(JSON.stringify(data), now);
+      event = { id: Number(result.lastInsertRowid), type: 'ideas.published', data, createdAt: new Date(now).toISOString() };
+    });
+    transaction();
+    return event;
+  }
+
+  eventsAfter(id: number, limit = 100): PublicationEvent[] {
+    const rows = this.raw.prepare(
+      'SELECT id, type, payload_json, created_at FROM events WHERE id > ? ORDER BY id LIMIT ?',
+    ).all(Math.max(0, id), Math.min(500, Math.max(1, limit))) as Array<{
+      id: number; type: 'ideas.published'; payload_json: string; created_at: number;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      type: row.type,
+      data: JSON.parse(row.payload_json) as PublicationEvent['data'],
+      createdAt: new Date(row.created_at).toISOString(),
+    }));
+  }
+
+  getClientLimit(clientKey: string): ClientLimitRow | undefined {
+    return this.raw.prepare('SELECT * FROM client_limits WHERE client_key = ?').get(clientKey) as ClientLimitRow | undefined;
+  }
+
+  putClientLimit(row: ClientLimitRow): void {
+    this.raw.prepare(`
+      INSERT INTO client_limits
+        (client_key, hour_started_at, hour_count, day_started_at, day_count,
+         abuse_score, block_level, blocked_until, expires_at)
+      VALUES (@client_key, @hour_started_at, @hour_count, @day_started_at, @day_count,
+              @abuse_score, @block_level, @blocked_until, @expires_at)
+      ON CONFLICT(client_key) DO UPDATE SET
+        hour_started_at=excluded.hour_started_at, hour_count=excluded.hour_count,
+        day_started_at=excluded.day_started_at, day_count=excluded.day_count,
+        abuse_score=excluded.abuse_score, block_level=excluded.block_level,
+        blocked_until=excluded.blocked_until, expires_at=excluded.expires_at
+    `).run(row);
+  }
+
+  consumeInference(now = Date.now(), limit = 100): boolean {
+    const day = new Date(now).toISOString().slice(0, 10);
+    const transaction = this.raw.transaction(() => {
+      const current = this.raw.prepare('SELECT count FROM inference_days WHERE day = ?').get(day) as { count: number } | undefined;
+      if ((current?.count ?? 0) >= limit) return false;
+      this.raw.prepare(`
+        INSERT INTO inference_days (day, count) VALUES (?, 1)
+        ON CONFLICT(day) DO UPDATE SET count = count + 1
+      `).run(day);
+      return true;
+    });
+    return transaction();
+  }
+
+  pruneClientLimits(now = Date.now()): number {
+    return this.raw.prepare('DELETE FROM client_limits WHERE expires_at < ? AND (blocked_until IS NULL OR blocked_until < ?)').run(now, now).changes;
+  }
+
+  applyRetention(
+    policy: {
+      rejectedSubmissionDays: number;
+      eventDays: number;
+      reportDays: number;
+    },
+    now = Date.now(),
+  ): RetentionResult {
+    const day = 24 * 60 * 60 * 1000;
+    const rejectedCutoff = now - policy.rejectedSubmissionDays * day;
+    const eventCutoff = now - policy.eventDays * day;
+    const reportCutoff = now - policy.reportDays * day;
+    const clientCutoff = now - 32 * day;
+    const claimChallengeCutoff = now - 30 * day;
+    const terminalClaimCutoff = now - 90 * day;
+    const moderationCutoff = now - 180 * day;
+    const inferenceCutoff = new Date(clientCutoff).toISOString().slice(0, 10);
+
+    return this.raw.transaction(() => {
+      const deletedSubmissions = this.raw.prepare(`
+        DELETE FROM submissions
+        WHERE updated_at < ?
+          AND status IN ('rejected', 'insufficient_content', 'unreadable', 'ai_unavailable', 'failed')
+      `).run(rejectedCutoff).changes;
+      const anonymizedPublishedSubmissions = this.raw.prepare(`
+        UPDATE submissions
+        SET client_key = 'expired:' || id
+        WHERE status = 'published' AND updated_at < ? AND client_key NOT LIKE 'expired:%'
+      `).run(clientCutoff).changes;
+      const deletedEvents = this.raw.prepare('DELETE FROM events WHERE created_at < ?').run(eventCutoff).changes;
+      const deletedInferenceDays = this.raw.prepare('DELETE FROM inference_days WHERE day < ?').run(inferenceCutoff).changes;
+      const deletedReports = this.raw.prepare(`
+        DELETE FROM idea_reports
+        WHERE status IN ('resolved', 'dismissed') AND COALESCE(resolved_at, updated_at) < ?
+      `).run(reportCutoff).changes;
+      const deletedClientLimits = this.pruneClientLimits(now);
+      const deletedMemberLimits = this.raw.prepare(`
+        DELETE FROM member_limits
+        WHERE expires_at < ? AND (blocked_until IS NULL OR blocked_until < ?)
+      `).run(now, now).changes;
+      const deletedClaimChallenges = this.raw.prepare(`
+        DELETE FROM claim_challenges
+        WHERE COALESCE(consumed_at, expires_at) < ?
+      `).run(claimChallengeCutoff).changes;
+      const redactedClaimEvidence = this.raw.prepare(`
+        UPDATE claim_evidence
+        SET evidence_url = NULL, deleted_at = ?
+        WHERE delete_after < ? AND deleted_at IS NULL
+      `).run(now, now).changes;
+      const redactedOrganizationEvidence = this.raw.prepare(`
+        UPDATE organization_verifications
+        SET proof_digest = NULL
+        WHERE evidence_delete_after < ? AND proof_digest IS NOT NULL
+      `).run(now).changes;
+      const deletedTerminalClaims = this.raw.prepare(`
+        DELETE FROM project_claims_v2
+        WHERE status IN ('rejected', 'revoked', 'withdrawn') AND updated_at < ?
+          AND NOT EXISTS (
+            SELECT 1 FROM privacy_holds h
+            WHERE h.target_kind = 'claim' AND h.target_id = project_claims_v2.id
+              AND h.released_at IS NULL AND h.expires_at >= ?
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM moderation_appeals a
+            WHERE a.target_kind = 'claim' AND a.target_id = project_claims_v2.id
+              AND a.status = 'pending'
+          )
+      `).run(terminalClaimCutoff, now).changes;
+      const deletedAppeals = this.raw.prepare(`
+        DELETE FROM moderation_appeals
+        WHERE status IN ('resolved', 'rejected', 'withdrawn')
+          AND COALESCE(resolved_at, updated_at) < ?
+          AND NOT EXISTS (
+            SELECT 1 FROM privacy_holds h
+            WHERE h.target_kind = 'appeal' AND h.target_id = moderation_appeals.id
+              AND h.released_at IS NULL AND h.expires_at >= ?
+          )
+      `).run(moderationCutoff, now).changes;
+      const deletedAccountActions = this.raw.prepare(`
+        DELETE FROM account_actions
+        WHERE created_at < ?
+          AND NOT EXISTS (
+            SELECT 1 FROM privacy_holds h
+            WHERE h.target_kind = 'actor' AND h.target_id = account_actions.actor_id
+              AND h.released_at IS NULL AND h.expires_at >= ?
+          )
+      `).run(moderationCutoff, now).changes;
+      const deletedPrivacyHolds = this.raw.prepare(`
+        DELETE FROM privacy_holds
+        WHERE (released_at IS NOT NULL AND released_at < ?)
+           OR (released_at IS NULL AND expires_at < ?)
+      `).run(moderationCutoff, moderationCutoff).changes;
+      return {
+        deletedSubmissions,
+        anonymizedPublishedSubmissions,
+        deletedEvents,
+        deletedInferenceDays,
+        deletedReports,
+        deletedClientLimits,
+        deletedMemberLimits,
+        deletedClaimChallenges,
+        redactedClaimEvidence,
+        redactedOrganizationEvidence,
+        deletedTerminalClaims,
+        deletedAppeals,
+        deletedAccountActions,
+        deletedPrivacyHolds,
+      };
+    })();
+  }
+
+  private addAccountAction(
+    actorId: string,
+    action: 'activated' | 'suspended' | 'reinstated' | 'deletion_requested' | 'deleted' | 'limit_tier_changed',
+    source: 'member' | 'operator' | 'system',
+    reasonCode: string,
+    now: number,
+    reviewAt: number | null = null,
+  ): void {
+    this.raw.prepare(`
+      INSERT INTO account_actions
+        (id, actor_id, action, source, reason_code, review_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(randomUUID(), actorId, action, source, reasonCode, reviewAt, now);
+  }
+
+  getMemberAccount(actorId: string): MemberAccount | null {
+    const row = this.raw.prepare(`
+      SELECT actor_id, status, limit_tier, suspension_reason_code, suspended_at,
+             created_at, updated_at
+      FROM member_accounts WHERE actor_id = ?
+    `).get(actorId) as Parameters<typeof toMemberAccount>[0] | undefined;
+    return row ? toMemberAccount(row) : null;
+  }
+
+  activateMember(
+    actorId: string,
+    versions: { terms: string; privacy: string; adult: string },
+    now = Date.now(),
+  ): MemberAccount {
+    const normalized = {
+      terms: versions.terms.trim(),
+      privacy: versions.privacy.trim(),
+      adult: versions.adult.trim(),
+    };
+    if (!normalized.terms || !normalized.privacy || !normalized.adult) {
+      throw new Error('Current terms, privacy, and adult policy versions are required');
+    }
+    return this.raw.transaction(() => {
+      const member = this.getMemberAccount(actorId);
+      if (!member || member.status === 'deleted') throw new Error('Member account not found');
+      if (member.status === 'suspended') throw new Error('Suspended member cannot be activated');
+      const verifiedIdentity = this.raw.prepare(`
+        SELECT 1 FROM auth_identities
+        WHERE actor_id = ? AND verified_email IS NOT NULL AND trim(verified_email) <> ''
+        LIMIT 1
+      `).get(actorId);
+      if (!verifiedIdentity) throw new Error('Verified email required');
+      const events: Array<[AccountPolicyEventType, string]> = [
+        ['terms_accepted', normalized.terms],
+        ['privacy_acknowledged', normalized.privacy],
+        ['adult_declared', normalized.adult],
+      ];
+      const insert = this.raw.prepare(`
+        INSERT OR IGNORE INTO account_policy_events
+          (id, actor_id, event_type, policy_version, created_at)
+        VALUES (?, ?, ?, ?, ?)
+      `);
+      for (const [eventType, version] of events) {
+        insert.run(randomUUID(), actorId, eventType, version, now);
+      }
+      this.raw.prepare(`
+        UPDATE member_accounts
+        SET status = 'active', suspension_reason_code = NULL, suspended_at = NULL, updated_at = ?
+        WHERE actor_id = ?
+      `).run(now, actorId);
+      if (member.status !== 'active') {
+        this.addAccountAction(actorId, 'activated', 'member', 'policies_accepted', now);
+      }
+      return this.getMemberAccount(actorId)!;
+    })();
+  }
+
+  suspendMember(actorId: string, reasonCode: string, reviewAt: number, now = Date.now()): boolean {
+    if (!reasonCode.trim() || !Number.isFinite(reviewAt) || reviewAt <= now) {
+      throw new Error('Suspension reason and future review date are required');
+    }
+    return this.raw.transaction(() => {
+      const changed = this.raw.prepare(`
+        UPDATE member_accounts
+        SET status = 'suspended', suspension_reason_code = ?, suspended_at = ?, updated_at = ?
+        WHERE actor_id = ? AND status IN ('pending', 'active')
+      `).run(reasonCode, now, now, actorId).changes;
+      if (changed === 1) this.addAccountAction(actorId, 'suspended', 'operator', reasonCode, now, reviewAt);
+      return changed === 1;
+    })();
+  }
+
+  reinstateMember(actorId: string, reasonCode: string, now = Date.now()): boolean {
+    if (!reasonCode.trim()) throw new Error('Reinstatement reason is required');
+    return this.raw.transaction(() => {
+      const policyCount = (this.raw.prepare(`
+        SELECT COUNT(DISTINCT event_type) AS count FROM account_policy_events
+        WHERE actor_id = ? AND event_type IN ('terms_accepted', 'privacy_acknowledged', 'adult_declared')
+      `).get(actorId) as { count: number }).count;
+      const status = policyCount === 3 ? 'active' : 'pending';
+      const changed = this.raw.prepare(`
+        UPDATE member_accounts
+        SET status = ?, suspension_reason_code = NULL, suspended_at = NULL, updated_at = ?
+        WHERE actor_id = ? AND status = 'suspended'
+      `).run(status, now, actorId).changes;
+      if (changed === 1) this.addAccountAction(actorId, 'reinstated', 'operator', reasonCode, now);
+      return changed === 1;
+    })();
+  }
+
+  setMemberLimitTier(
+    actorId: string,
+    tier: MemberAccount['limitTier'],
+    reasonCode: string,
+    now = Date.now(),
+  ): boolean {
+    if (!reasonCode.trim()) throw new Error('Limit tier reason is required');
+    return this.raw.transaction(() => {
+      const changed = this.raw.prepare(`
+        UPDATE member_accounts SET limit_tier = ?, updated_at = ?
+        WHERE actor_id = ? AND status <> 'deleted' AND limit_tier <> ?
+      `).run(tier, now, actorId, tier).changes;
+      if (changed === 1) this.addAccountAction(actorId, 'limit_tier_changed', 'operator', reasonCode, now);
+      return changed === 1;
+    })();
+  }
+
+  getMemberLimit(actorId: string): MemberLimitRow | undefined {
+    return this.raw.prepare(`
+      SELECT * FROM member_limits WHERE actor_id = ?
+    `).get(actorId) as MemberLimitRow | undefined;
+  }
+
+  putMemberLimit(row: MemberLimitRow): void {
+    this.raw.prepare(`
+      INSERT INTO member_limits
+        (actor_id, hour_started_at, hour_count, day_started_at, day_count,
+         abuse_score, block_level, blocked_until, expires_at)
+      VALUES (@actor_id, @hour_started_at, @hour_count, @day_started_at, @day_count,
+              @abuse_score, @block_level, @blocked_until, @expires_at)
+      ON CONFLICT(actor_id) DO UPDATE SET
+        hour_started_at = excluded.hour_started_at,
+        hour_count = excluded.hour_count,
+        day_started_at = excluded.day_started_at,
+        day_count = excluded.day_count,
+        abuse_score = excluded.abuse_score,
+        block_level = excluded.block_level,
+        blocked_until = excluded.blocked_until,
+        expires_at = excluded.expires_at
+    `).run(row);
+  }
+
+  upsertActor(identity: AccessIdentity, now = Date.now()): PublicActor {
+    return this.raw.transaction(() => {
+      const existing = this.raw.prepare(`
+        SELECT a.id, a.display_name, i.verified_email
+        FROM auth_identities i JOIN actors a ON a.id = i.actor_id
+        WHERE i.provider = ? AND i.issuer = ? AND i.subject = ?
+      `).get(identity.provider, identity.issuer, identity.subject) as {
+        id: string; display_name: string | null; verified_email: string | null;
+      } | undefined;
+      if (existing) {
+        this.raw.prepare(`
+          UPDATE auth_identities SET verified_email = ?, last_seen_at = ?
+          WHERE provider = ? AND issuer = ? AND subject = ?
+        `).run(identity.email, now, identity.provider, identity.issuer, identity.subject);
+        this.raw.prepare('UPDATE actors SET updated_at = ? WHERE id = ?').run(now, existing.id);
+        this.raw.prepare(`
+          INSERT INTO member_accounts (actor_id, status, limit_tier, created_at, updated_at)
+          VALUES (?, 'pending', 'new', ?, ?)
+          ON CONFLICT(actor_id) DO NOTHING
+        `).run(existing.id, now, now);
+        return { id: existing.id, displayName: existing.display_name, email: identity.email };
+      }
+      const actorId = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO actors (id, display_name, actor_type, created_at, updated_at)
+        VALUES (?, NULL, 'person', ?, ?)
+      `).run(actorId, now, now);
+      this.raw.prepare(`
+        INSERT INTO auth_identities
+          (id, actor_id, provider, issuer, subject, verified_email, created_at, last_seen_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(randomUUID(), actorId, identity.provider, identity.issuer, identity.subject, identity.email, now, now);
+      this.raw.prepare(`
+        INSERT INTO member_accounts (actor_id, status, limit_tier, created_at, updated_at)
+        VALUES (?, 'pending', 'new', ?, ?)
+      `).run(actorId, now, now);
+      return { id: actorId, displayName: null, email: identity.email };
+    })();
+  }
+
+  createOrganization(ownerActorId: string, displayName: string, now = Date.now()): PublicActor {
+    const normalizedName = displayName.trim();
+    if (!normalizedName || normalizedName.length > 120) throw new Error('Organization display name is required');
+    return this.raw.transaction(() => {
+      if (this.getMemberAccount(ownerActorId)?.status !== 'active') {
+        throw new Error('Active member owner required');
+      }
+      const organizationId = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO actors (id, display_name, actor_type, created_at, updated_at)
+        VALUES (?, ?, 'organization', ?, ?)
+      `).run(organizationId, normalizedName, now, now);
+      this.raw.prepare(`
+        INSERT INTO organization_memberships
+          (organization_actor_id, member_actor_id, role, status, created_at, updated_at)
+        VALUES (?, ?, 'owner', 'active', ?, ?)
+      `).run(organizationId, ownerActorId, now, now);
+      return { id: organizationId, displayName: normalizedName, email: null };
+    })();
+  }
+
+  addOrganizationMember(
+    organizationActorId: string,
+    memberActorId: string,
+    role: 'owner' | 'admin',
+    authorizedByActorId: string,
+    now = Date.now(),
+  ): boolean {
+    return this.raw.transaction(() => {
+      const authorization = this.raw.prepare(`
+        SELECT role FROM organization_memberships
+        WHERE organization_actor_id = ? AND member_actor_id = ?
+          AND role IN ('owner', 'admin') AND status = 'active'
+      `).get(organizationActorId, authorizedByActorId) as { role: 'owner' | 'admin' } | undefined;
+      const existingMembership = this.raw.prepare(`
+        SELECT role FROM organization_memberships
+        WHERE organization_actor_id = ? AND member_actor_id = ?
+      `).get(organizationActorId, memberActorId) as { role: 'owner' | 'admin' } | undefined;
+      if (!authorization) throw new Error('Organization administrator required');
+      if (authorization.role !== 'owner' && (role === 'owner' || existingMembership?.role === 'owner')) {
+        throw new Error('Organization owner required for owner-role changes');
+      }
+      if (existingMembership?.role === 'owner' && role !== 'owner') {
+        const otherOwners = (this.raw.prepare(`
+          SELECT COUNT(*) AS count FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id <> ?
+            AND role = 'owner' AND status = 'active'
+        `).get(organizationActorId, memberActorId) as { count: number }).count;
+        if (otherOwners === 0) throw new Error('Organization must retain an active owner');
+      }
+      if (this.getMemberAccount(memberActorId)?.status !== 'active') {
+        throw new Error('Active member required');
+      }
+      this.raw.prepare(`
+        INSERT INTO organization_memberships
+          (organization_actor_id, member_actor_id, role, status, created_at, updated_at)
+        VALUES (?, ?, ?, 'active', ?, ?)
+        ON CONFLICT(organization_actor_id, member_actor_id) DO UPDATE SET
+          role = excluded.role, status = 'active', revoked_at = NULL, updated_at = excluded.updated_at
+      `).run(organizationActorId, memberActorId, role, now, now);
+      return true;
+    })();
+  }
+
+  createOrganizationVerification(
+    organizationActorId: string,
+    requestedByActorId: string,
+    domain: string,
+    method: 'well_known_https' | 'manual_official_url',
+    proofDigest: string | null = null,
+    now = Date.now(),
+  ): string {
+    const normalizedDomain = domain.trim().toLowerCase().replace(/\.$/, '');
+    const domainLabels = normalizedDomain.split('.');
+    if (!/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(normalizedDomain)
+      || domainLabels.length < 2
+      || domainLabels.some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))) {
+      throw new Error('Valid organization domain required');
+    }
+    if (proofDigest !== null && !/^[a-f0-9]{64}$/.test(proofDigest)) {
+      throw new Error('SHA-256 organization proof digest required');
+    }
+    return this.raw.transaction(() => {
+      const actor = this.raw.prepare(`
+        SELECT actor_type FROM actors WHERE id = ?
+      `).get(organizationActorId) as { actor_type: 'person' | 'organization' } | undefined;
+      const membership = this.raw.prepare(`
+        SELECT 1 FROM organization_memberships
+        WHERE organization_actor_id = ? AND member_actor_id = ?
+          AND role IN ('owner', 'admin') AND status = 'active'
+      `).get(organizationActorId, requestedByActorId);
+      if (actor?.actor_type !== 'organization' || !membership) {
+        throw new Error('Organization administrator required');
+      }
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO organization_verifications
+          (id, organization_actor_id, domain, method, status, proof_digest,
+           created_at, updated_at)
+        VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)
+      `).run(id, organizationActorId, normalizedDomain, method, proofDigest, now, now);
+      return id;
+    })();
+  }
+
+  setOrganizationVerificationStatus(
+    id: string,
+    status: 'verified' | 'rejected' | 'revoked',
+    decisionCode: string,
+    now = Date.now(),
+  ): boolean {
+    if (!decisionCode.trim()) throw new Error('Organization decision code is required');
+    return this.raw.transaction(() => {
+      const changed = this.raw.prepare(`
+        UPDATE organization_verifications
+        SET status = ?, decision_code = ?, updated_at = ?,
+            verified_at = CASE WHEN ? = 'verified' THEN ? ELSE verified_at END,
+            revoked_at = CASE WHEN ? = 'revoked' THEN ? ELSE revoked_at END,
+            evidence_delete_after = ?
+        WHERE id = ?
+          AND ((status = 'pending' AND ? IN ('verified', 'rejected'))
+            OR (status = 'verified' AND ? = 'revoked'))
+      `).run(
+        status, decisionCode, now, status, now, status, now,
+        now + 30 * 24 * 60 * 60 * 1000, id, status, status,
+      ).changes;
+      return changed === 1;
+    })();
+  }
+
+  getProjectClaim(id: string): ProjectClaim | null {
+    const row = this.raw.prepare(`
+      SELECT id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
+             method, decision_code, created_at, updated_at, verified_at, revoked_at
+      FROM project_claims_v2 WHERE id = ?
+    `).get(id) as Parameters<typeof toProjectClaim>[0] | undefined;
+    return row ? toProjectClaim(row) : null;
+  }
+
+  createProjectClaim(
+    ideaId: string,
+    claimantActorId: string,
+    requestedByActorId: string,
+    now = Date.now(),
+  ): ProjectClaim | null {
+    return this.raw.transaction(() => {
+      const visible = this.raw.prepare(`
+        SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+      `).get(ideaId);
+      if (!visible) return null;
+      if (this.getMemberAccount(requestedByActorId)?.status !== 'active') {
+        throw new Error('Active requesting member required');
+      }
+      const claimant = this.raw.prepare(`
+        SELECT actor_type FROM actors WHERE id = ?
+      `).get(claimantActorId) as { actor_type: 'person' | 'organization' } | undefined;
+      if (!claimant) throw new Error('Claimant not found');
+      if (claimant.actor_type === 'person' && claimantActorId !== requestedByActorId) {
+        throw new Error('A member can only create its own person claim');
+      }
+      if (claimant.actor_type === 'organization') {
+        const authorized = this.raw.prepare(`
+          SELECT 1 FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id = ?
+            AND role IN ('owner', 'admin') AND status = 'active'
+        `).get(claimantActorId, requestedByActorId);
+        const verified = this.raw.prepare(`
+          SELECT 1 FROM organization_verifications
+          WHERE organization_actor_id = ? AND status = 'verified' LIMIT 1
+        `).get(claimantActorId);
+        if (!authorized || !verified) throw new Error('Verified organization administrator required');
+      }
+      const claimKind = claimant.actor_type === 'organization' ? 'organization' : 'creator';
+      const existing = this.raw.prepare(`
+        SELECT id FROM project_claims_v2
+        WHERE idea_id = ? AND claimant_actor_id = ? AND claim_kind = ?
+          AND status IN ('pending', 'needs_reverification', 'verified')
+      `).get(ideaId, claimantActorId, claimKind) as { id: string } | undefined;
+      if (existing) return this.getProjectClaim(existing.id);
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO project_claims_v2
+          (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
+           created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
+      `).run(id, ideaId, claimantActorId, claimant.actor_type, claimKind, now, now);
+      this.raw.prepare(`
+        INSERT INTO claim_events
+          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+        VALUES (?, ?, ?, 'member', NULL, 'pending', 'claim_created', ?)
+      `).run(randomUUID(), id, requestedByActorId, now);
+      return this.getProjectClaim(id);
+    })();
+  }
+
+  setProjectClaimStatus(
+    claimId: string,
+    status: 'verified' | 'rejected' | 'revoked' | 'withdrawn',
+    decisionCode: string,
+    source: 'member' | 'operator' | 'system',
+    actorId: string | null,
+    method: string | null = null,
+    now = Date.now(),
+  ): ProjectClaim | null {
+    if (!decisionCode.trim()) throw new Error('Claim decision code is required');
+    return this.raw.transaction(() => {
+      const current = this.getProjectClaim(claimId);
+      if (!current) return null;
+      const allowed = (status === 'verified' || status === 'rejected')
+        ? new Set<ProjectClaimStatus>(['pending', 'needs_reverification'])
+        : status === 'revoked'
+          ? new Set<ProjectClaimStatus>(['verified'])
+          : new Set<ProjectClaimStatus>(['pending', 'needs_reverification']);
+      if (!allowed.has(current.status)) throw new Error(`Invalid claim transition ${current.status} -> ${status}`);
+      if (source === 'member') {
+        if (!actorId || !['revoked', 'withdrawn'].includes(status)) {
+          throw new Error('Members may only withdraw or revoke their own claim');
+        }
+        const personAuthorized = current.claimantKind === 'person'
+          && current.claimantActorId === actorId;
+        const organizationAuthorized = current.claimantKind === 'organization'
+          && Boolean(this.raw.prepare(`
+            SELECT 1 FROM organization_memberships
+            WHERE organization_actor_id = ? AND member_actor_id = ?
+              AND role IN ('owner', 'admin') AND status = 'active'
+          `).get(current.claimantActorId, actorId));
+        if (!personAuthorized && !organizationAuthorized) throw new Error('Claim controller required');
+      }
+      this.raw.prepare(`
+        UPDATE project_claims_v2
+        SET status = ?, method = COALESCE(?, method), decision_code = ?, updated_at = ?,
+            verified_at = CASE WHEN ? = 'verified' THEN ? ELSE verified_at END,
+            revoked_at = CASE WHEN ? IN ('revoked', 'withdrawn') THEN ? ELSE revoked_at END
+        WHERE id = ?
+      `).run(status, method, decisionCode, now, status, now, status, now, claimId);
+      this.raw.prepare(`
+        INSERT INTO claim_events
+          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(randomUUID(), claimId, actorId, source, current.status, status, decisionCode, now);
+      return this.getProjectClaim(claimId);
+    })();
+  }
+
+  createClaimChallenge(
+    claimId: string,
+    requestedByActorId: string,
+    input: {
+      method: ClaimChallenge['method'];
+      tokenDigest: string;
+      proofUrl: string;
+      expiresAt: number;
+    },
+    now = Date.now(),
+  ): ClaimChallenge {
+    if (!/^[a-f0-9]{64}$/.test(input.tokenDigest)) throw new Error('SHA-256 challenge digest required');
+    const proofUrl = new URL(input.proofUrl);
+    if (proofUrl.protocol !== 'https:') throw new Error('HTTPS proof URL required');
+    if (input.expiresAt <= now || input.expiresAt > now + 24 * 60 * 60 * 1000) {
+      throw new Error('Challenge expiry must be within 24 hours');
+    }
+    return this.raw.transaction(() => {
+      const claim = this.getProjectClaim(claimId);
+      if (!claim || !['pending', 'needs_reverification'].includes(claim.status)) {
+        throw new Error('Pending claim required');
+      }
+      const personAuthorized = claim.claimantKind === 'person'
+        && claim.claimantActorId === requestedByActorId;
+      const organizationAuthorized = claim.claimantKind === 'organization'
+        && Boolean(this.raw.prepare(`
+          SELECT 1 FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id = ?
+            AND role IN ('owner', 'admin') AND status = 'active'
+        `).get(claim.claimantActorId, requestedByActorId));
+      if (!personAuthorized && !organizationAuthorized) throw new Error('Claim controller required');
+      this.raw.prepare(`
+        UPDATE claim_challenges SET status = 'expired'
+        WHERE claim_id = ? AND status = 'pending'
+      `).run(claimId);
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO claim_challenges
+          (id, claim_id, method, token_digest, proof_url, status, expires_at,
+           attempts, created_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?, 0, ?)
+      `).run(id, claimId, input.method, input.tokenDigest, proofUrl.toString(), input.expiresAt, now);
+      return {
+        id,
+        claimId,
+        method: input.method,
+        proofUrl: proofUrl.toString(),
+        status: 'pending' as const,
+        expiresAt: new Date(input.expiresAt).toISOString(),
+        attempts: 0,
+        consumedAt: null,
+        createdAt: new Date(now).toISOString(),
+      };
+    })();
+  }
+
+  finishClaimChallenge(id: string, success: boolean, now = Date.now()): boolean {
+    return this.raw.transaction(() => {
+      const challenge = this.raw.prepare(`
+        SELECT status, expires_at FROM claim_challenges WHERE id = ?
+      `).get(id) as { status: ClaimChallenge['status']; expires_at: number } | undefined;
+      if (!challenge || challenge.status !== 'pending') return false;
+      if (challenge.expires_at < now) {
+        this.raw.prepare(`
+          UPDATE claim_challenges SET status = 'expired' WHERE id = ? AND status = 'pending'
+        `).run(id);
+        return false;
+      }
+      const status = success ? 'consumed' : 'failed';
+      return this.raw.prepare(`
+        UPDATE claim_challenges
+        SET status = ?, attempts = attempts + 1,
+            consumed_at = CASE WHEN ? = 'consumed' THEN ? ELSE consumed_at END
+        WHERE id = ? AND status = 'pending'
+      `).run(status, status, now, id).changes === 1;
+    })();
+  }
+
+  recordClaimEvidence(
+    claimId: string,
+    input: { method: string; evidenceUrl: string | null; evidenceDigest: string; decisionCode: string },
+    now = Date.now(),
+  ): string {
+    if (!/^[a-f0-9]{64}$/.test(input.evidenceDigest)) throw new Error('SHA-256 evidence digest required');
+    if (!input.method.trim() || !input.decisionCode.trim()) {
+      throw new Error('Evidence method and decision code are required');
+    }
+    const normalizedEvidenceUrl = input.evidenceUrl === null ? null : new URL(input.evidenceUrl);
+    if (normalizedEvidenceUrl && normalizedEvidenceUrl.protocol !== 'https:') {
+      throw new Error('HTTPS evidence URL required');
+    }
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO claim_evidence
+        (id, claim_id, method, evidence_url, evidence_digest, decision_code,
+         resolved_at, delete_after, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id, claimId, input.method, normalizedEvidenceUrl?.toString() ?? null, input.evidenceDigest,
+      input.decisionCode, now, now + 30 * 24 * 60 * 60 * 1000, now,
+    );
+    return id;
+  }
+
+  createClaimTransfer(
+    sourceClaimId: string,
+    targetActorId: string,
+    initiatedByActorId: string,
+    expiresAt: number,
+    now = Date.now(),
+  ): ClaimTransfer {
+    if (expiresAt <= now || expiresAt > now + 7 * 24 * 60 * 60 * 1000) {
+      throw new Error('Transfer expiry must be within seven days');
+    }
+    return this.raw.transaction(() => {
+      const claim = this.getProjectClaim(sourceClaimId);
+      if (!claim || claim.status !== 'verified' || !claim.claimantActorId) {
+        throw new Error('Verified source claim required');
+      }
+      const personAuthorized = claim.claimantKind === 'person'
+        && claim.claimantActorId === initiatedByActorId;
+      const organizationAuthorized = claim.claimantKind === 'organization'
+        && Boolean(this.raw.prepare(`
+          SELECT 1 FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id = ?
+            AND role IN ('owner', 'admin') AND status = 'active'
+        `).get(claim.claimantActorId, initiatedByActorId));
+      if (!personAuthorized && !organizationAuthorized) throw new Error('Claim controller required');
+      if (claim.claimantActorId === targetActorId) throw new Error('Claim already belongs to target');
+      const target = this.raw.prepare(`SELECT actor_type FROM actors WHERE id = ?`).get(targetActorId);
+      if (!target) throw new Error('Transfer target not found');
+      this.raw.prepare(`
+        UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
+        WHERE source_claim_id = ? AND status = 'pending'
+      `).run(now, sourceClaimId);
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO claim_transfers
+          (id, source_claim_id, target_actor_id, status, expires_at, created_at, updated_at)
+        VALUES (?, ?, ?, 'pending', ?, ?, ?)
+      `).run(id, sourceClaimId, targetActorId, expiresAt, now, now);
+      return {
+        id,
+        sourceClaimId,
+        targetActorId,
+        status: 'pending' as const,
+        expiresAt: new Date(expiresAt).toISOString(),
+        acceptedAt: null,
+        createdAt: new Date(now).toISOString(),
+        updatedAt: new Date(now).toISOString(),
+      };
+    })();
+  }
+
+  acceptClaimTransfer(
+    transferId: string,
+    targetActorId: string,
+    acceptedByActorId: string,
+    now = Date.now(),
+  ): ProjectClaim {
+    let expired = false;
+    const result = this.raw.transaction((): ProjectClaim | null => {
+      const transfer = this.raw.prepare(`
+        SELECT id, source_claim_id, target_actor_id, status, expires_at
+        FROM claim_transfers WHERE id = ?
+      `).get(transferId) as {
+        id: string;
+        source_claim_id: string;
+        target_actor_id: string | null;
+        status: ClaimTransfer['status'];
+        expires_at: number;
+      } | undefined;
+      if (!transfer || transfer.status !== 'pending' || transfer.target_actor_id !== targetActorId) {
+        throw new Error('Pending transfer for target required');
+      }
+      if (transfer.expires_at < now) {
+        this.raw.prepare(`
+          UPDATE claim_transfers SET status = 'expired', updated_at = ? WHERE id = ?
+        `).run(now, transferId);
+        expired = true;
+        return null;
+      }
+      const target = this.raw.prepare(`
+        SELECT actor_type FROM actors WHERE id = ?
+      `).get(targetActorId) as { actor_type: 'person' | 'organization' } | undefined;
+      if (!target) throw new Error('Transfer target not found');
+      if (target.actor_type === 'person') {
+        if (targetActorId !== acceptedByActorId || this.getMemberAccount(acceptedByActorId)?.status !== 'active') {
+          throw new Error('Active target member required');
+        }
+      } else {
+        const authorized = this.raw.prepare(`
+          SELECT 1 FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id = ?
+            AND role IN ('owner', 'admin') AND status = 'active'
+        `).get(targetActorId, acceptedByActorId);
+        const verified = this.raw.prepare(`
+          SELECT 1 FROM organization_verifications
+          WHERE organization_actor_id = ? AND status = 'verified' LIMIT 1
+        `).get(targetActorId);
+        if (!authorized || !verified) throw new Error('Verified organization administrator required');
+      }
+      const source = this.getProjectClaim(transfer.source_claim_id);
+      if (!source || source.status !== 'verified') throw new Error('Verified source claim required');
+      this.raw.prepare(`
+        UPDATE project_claims_v2
+        SET status = 'revoked', decision_code = 'transferred', revoked_at = ?, updated_at = ?
+        WHERE id = ?
+      `).run(now, now, source.id);
+      this.raw.prepare(`
+        INSERT INTO claim_events
+          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+        VALUES (?, ?, ?, 'member', 'verified', 'revoked', 'transferred', ?)
+      `).run(randomUUID(), source.id, acceptedByActorId, now);
+      const claimId = randomUUID();
+      const claimKind = target.actor_type === 'organization' ? 'organization' : 'creator';
+      this.raw.prepare(`
+        INSERT INTO project_claims_v2
+          (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
+           method, decision_code, created_at, updated_at, verified_at)
+        VALUES (?, ?, ?, ?, ?, 'verified', 'transfer', 'transfer_accepted', ?, ?, ?)
+      `).run(claimId, source.ideaId, targetActorId, target.actor_type, claimKind, now, now, now);
+      this.raw.prepare(`
+        INSERT INTO claim_events
+          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+        VALUES (?, ?, ?, 'member', NULL, 'verified', 'transfer_accepted', ?)
+      `).run(randomUUID(), claimId, acceptedByActorId, now);
+      this.raw.prepare(`
+        UPDATE claim_transfers
+        SET status = 'accepted', accepted_at = ?, updated_at = ? WHERE id = ?
+      `).run(now, now, transferId);
+      return this.getProjectClaim(claimId)!;
+    })();
+    if (expired) throw new Error('Claim transfer expired');
+    return result!;
+  }
+
+  createModerationAppeal(
+    targetKind: ModerationAppeal['targetKind'],
+    targetId: string,
+    appellantActorId: string,
+    reasonCode: string,
+    now = Date.now(),
+  ): ModerationAppeal {
+    if (!targetId.trim() || !reasonCode.trim()) throw new Error('Appeal target and reason are required');
+    return this.raw.transaction(() => {
+      const actor = this.raw.prepare(`SELECT 1 FROM actors WHERE id = ?`).get(appellantActorId);
+      if (!actor) throw new Error('Appellant not found');
+      if (targetKind === 'account' && targetId !== appellantActorId) {
+        throw new Error('A member can only appeal its own account restriction');
+      }
+      if (targetKind === 'claim') {
+        const claim = this.getProjectClaim(targetId);
+        const personAuthorized = claim?.claimantKind === 'person'
+          && claim.claimantActorId === appellantActorId;
+        const organizationAuthorized = claim?.claimantKind === 'organization'
+          && Boolean(this.raw.prepare(`
+            SELECT 1 FROM organization_memberships
+            WHERE organization_actor_id = ? AND member_actor_id = ?
+              AND role IN ('owner', 'admin') AND status = 'active'
+          `).get(claim.claimantActorId, appellantActorId));
+        if (!claim || (!personAuthorized && !organizationAuthorized)) {
+          throw new Error('Claim controller required for appeal');
+        }
+      }
+      if (targetKind === 'content') {
+        const authorized = this.raw.prepare(`
+          SELECT 1
+          FROM ideas i
+          LEFT JOIN submission_actors sa ON sa.submission_id = i.submission_id
+          LEFT JOIN project_claims_v2 c ON c.idea_id = i.id
+            AND c.status IN ('pending', 'needs_reverification', 'verified', 'rejected', 'revoked')
+          LEFT JOIN organization_memberships om ON om.organization_actor_id = c.claimant_actor_id
+            AND om.status = 'active'
+          WHERE i.id = ?
+            AND (sa.actor_id = ? OR c.claimant_actor_id = ? OR om.member_actor_id = ?)
+          LIMIT 1
+        `).get(targetId, appellantActorId, appellantActorId, appellantActorId);
+        if (!authorized) throw new Error('Content submitter or claim controller required for appeal');
+      }
+      const existing = this.raw.prepare(`
+        SELECT id FROM moderation_appeals
+        WHERE target_kind = ? AND target_id = ? AND appellant_actor_id = ? AND status = 'pending'
+      `).get(targetKind, targetId, appellantActorId) as { id: string } | undefined;
+      if (existing) return this.getModerationAppeal(existing.id)!;
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO moderation_appeals
+          (id, target_kind, target_id, appellant_actor_id, reason_code, status,
+           created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
+      `).run(id, targetKind, targetId, appellantActorId, reasonCode, now, now);
+      return this.getModerationAppeal(id)!;
+    })();
+  }
+
+  getModerationAppeal(id: string): ModerationAppeal | null {
+    const row = this.raw.prepare(`
+      SELECT id, target_kind, target_id, appellant_actor_id, reason_code, status,
+             decision_code, created_at, updated_at, resolved_at
+      FROM moderation_appeals WHERE id = ?
+    `).get(id) as {
+      id: string;
+      target_kind: ModerationAppeal['targetKind'];
+      target_id: string;
+      appellant_actor_id: string | null;
+      reason_code: string;
+      status: ModerationAppeal['status'];
+      decision_code: string | null;
+      created_at: number;
+      updated_at: number;
+      resolved_at: number | null;
+    } | undefined;
+    return row ? {
+      id: row.id,
+      targetKind: row.target_kind,
+      targetId: row.target_id,
+      appellantActorId: row.appellant_actor_id,
+      reasonCode: row.reason_code,
+      status: row.status,
+      decisionCode: row.decision_code,
+      createdAt: new Date(row.created_at).toISOString(),
+      updatedAt: new Date(row.updated_at).toISOString(),
+      resolvedAt: iso(row.resolved_at),
+    } : null;
+  }
+
+  resolveModerationAppeal(
+    id: string,
+    status: 'resolved' | 'rejected',
+    decisionCode: string,
+    now = Date.now(),
+  ): boolean {
+    if (!decisionCode.trim()) throw new Error('Appeal decision code is required');
+    return this.raw.prepare(`
+      UPDATE moderation_appeals
+      SET status = ?, decision_code = ?, resolved_at = ?, updated_at = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(status, decisionCode, now, now, id).changes === 1;
+  }
+
+  createPrivacyHold(
+    targetKind: 'actor' | 'claim' | 'appeal',
+    targetId: string,
+    reasonCode: string,
+    reviewAt: number,
+    expiresAt: number,
+    now = Date.now(),
+  ): string {
+    if (!targetId.trim() || !reasonCode.trim() || reviewAt <= now || expiresAt < reviewAt
+      || reviewAt > now + 365 * 24 * 60 * 60 * 1000
+      || expiresAt > now + 2 * 365 * 24 * 60 * 60 * 1000) {
+      throw new Error('Hold target, reason, future review, and expiry are required');
+    }
+    const targetExists = targetKind === 'actor'
+      ? this.raw.prepare('SELECT 1 FROM actors WHERE id = ?').get(targetId)
+      : targetKind === 'claim'
+        ? this.raw.prepare('SELECT 1 FROM project_claims_v2 WHERE id = ?').get(targetId)
+        : this.raw.prepare('SELECT 1 FROM moderation_appeals WHERE id = ?').get(targetId);
+    if (!targetExists) throw new Error('Privacy hold target not found');
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO privacy_holds
+        (id, target_kind, target_id, reason_code, review_at, expires_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, targetKind, targetId, reasonCode, reviewAt, expiresAt, now);
+    return id;
+  }
+
+  releasePrivacyHold(id: string, now = Date.now()): boolean {
+    return this.raw.prepare(`
+      UPDATE privacy_holds SET released_at = ? WHERE id = ? AND released_at IS NULL
+    `).run(now, id).changes === 1;
+  }
+
+  hasActivePrivacyHold(targetKind: 'actor' | 'claim' | 'appeal', targetId: string, now = Date.now()): boolean {
+    return Boolean(this.raw.prepare(`
+      SELECT 1 FROM privacy_holds
+      WHERE target_kind = ? AND target_id = ? AND released_at IS NULL AND expires_at >= ?
+      LIMIT 1
+    `).get(targetKind, targetId, now));
+  }
+
+  createIdeaClaim(ideaId: string, actorId: string, now = Date.now()): IdeaClaim | null {
+    return this.raw.transaction(() => {
+      const visible = this.raw.prepare(`
+        SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+      `).get(ideaId);
+      if (!visible) return null;
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO idea_claims (id, idea_id, actor_id, role, status, created_at, updated_at)
+        VALUES (?, ?, ?, 'creator', 'pending', ?, ?)
+        ON CONFLICT(idea_id, actor_id, role) DO UPDATE SET
+          status = CASE WHEN status = 'revoked' THEN 'pending' ELSE status END,
+          updated_at = excluded.updated_at
+      `).run(id, ideaId, actorId, now, now);
+      const row = this.raw.prepare(`
+        SELECT id, idea_id, actor_id, role, status, created_at FROM idea_claims
+        WHERE idea_id = ? AND actor_id = ? AND role = 'creator'
+      `).get(ideaId, actorId) as {
+        id: string; idea_id: string; actor_id: string; role: 'creator';
+        status: IdeaClaim['status']; created_at: number;
+      };
+      const actor = this.raw.prepare(`
+        SELECT actor_type FROM actors WHERE id = ?
+      `).get(actorId) as { actor_type: 'person' | 'organization' };
+      const activeV2 = this.raw.prepare(`
+        SELECT id, status FROM project_claims_v2
+        WHERE idea_id = ? AND claimant_actor_id = ?
+          AND status IN ('pending', 'needs_reverification', 'verified')
+        LIMIT 1
+      `).get(ideaId, actorId) as { id: string; status: ProjectClaimStatus } | undefined;
+      const sameV2 = this.getProjectClaim(row.id);
+      if (!activeV2 && !sameV2) {
+        const claimKind = actor.actor_type === 'organization' ? 'organization' : 'creator';
+        this.raw.prepare(`
+          INSERT INTO project_claims_v2
+            (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
+             method, decision_code, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, 'pending', 'legacy_bridge', 'legacy_route_pending', ?, ?)
+        `).run(row.id, ideaId, actorId, actor.actor_type, claimKind, now, now);
+        this.raw.prepare(`
+          INSERT INTO claim_events
+            (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+          VALUES (?, ?, ?, 'system', NULL, 'pending', 'legacy_route_bridge', ?)
+        `).run(randomUUID(), row.id, actorId, now);
+      } else if (sameV2 && row.status === 'pending'
+        && ['revoked', 'withdrawn'].includes(sameV2.status)) {
+        this.raw.prepare(`
+          UPDATE project_claims_v2
+          SET status = 'pending', method = 'legacy_bridge', decision_code = 'legacy_route_reopened',
+              verified_at = NULL, revoked_at = NULL, updated_at = ?
+          WHERE id = ?
+        `).run(now, row.id);
+        this.raw.prepare(`
+          INSERT INTO claim_events
+            (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+          VALUES (?, ?, ?, 'system', ?, 'pending', 'legacy_route_reopened', ?)
+        `).run(randomUUID(), row.id, actorId, sameV2.status, now);
+      }
+      return {
+        id: row.id,
+        ideaId: row.idea_id,
+        actorId: row.actor_id,
+        role: row.role,
+        status: row.status,
+        createdAt: new Date(row.created_at).toISOString(),
+      };
+    })();
+  }
+
+  createConnectionIntent(ideaId: string, actorId: string, now = Date.now()): ConnectionIntent | null {
+    const visible = this.raw.prepare(`
+      SELECT id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+    `).get(ideaId);
+    if (!visible) return null;
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO connection_intents
+        (id, idea_id, actor_id, intent, consent_status, created_at, updated_at)
+      VALUES (?, ?, ?, 'test', 'granted', ?, ?)
+      ON CONFLICT(idea_id, actor_id, intent) DO UPDATE SET
+        consent_status = 'granted', updated_at = excluded.updated_at
+    `).run(id, ideaId, actorId, now, now);
+    const row = this.raw.prepare(`
+      SELECT id, idea_id, actor_id, intent, consent_status, created_at FROM connection_intents
+      WHERE idea_id = ? AND actor_id = ? AND intent = 'test'
+    `).get(ideaId, actorId) as {
+      id: string; idea_id: string; actor_id: string; intent: 'test';
+      consent_status: ConnectionIntent['consentStatus']; created_at: number;
+    };
+    return {
+      id: row.id, ideaId: row.idea_id, actorId: row.actor_id, intent: row.intent,
+      consentStatus: row.consent_status, createdAt: new Date(row.created_at).toISOString(),
+    };
+  }
+
+  countRecentReports(clientKey: string, since: number): number {
+    return (this.raw.prepare(`
+      SELECT COUNT(*) AS count FROM idea_reports
+      WHERE reporter_client_key = ? AND created_at >= ?
+    `).get(clientKey, since) as { count: number }).count;
+  }
+
+  hasRecentReport(ideaId: string, clientKey: string, since: number): boolean {
+    return Boolean(this.raw.prepare(`
+      SELECT 1 FROM idea_reports
+      WHERE idea_id = ? AND reporter_client_key = ? AND created_at >= ?
+      LIMIT 1
+    `).get(ideaId, clientKey, since));
+  }
+
+  createIdeaReport(
+    ideaId: string,
+    clientKey: string,
+    input: { kind: IdeaReportKind; details?: string; email?: string },
+    now = Date.now(),
+  ): IdeaReport | null {
+    const visibility = this.includeDemoData
+      ? "visibility_status = 'published'"
+      : "record_kind = 'live' AND visibility_status = 'published'";
+    const visible = this.raw.prepare(`SELECT id FROM ideas WHERE id = ? AND ${visibility}`).get(ideaId);
+    if (!visible) return null;
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO idea_reports
+        (id, idea_id, reporter_client_key, kind, details, reporter_email, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    `).run(id, ideaId, clientKey, input.kind, input.details ?? null, input.email ?? null, now, now);
+    return { id, ideaId, kind: input.kind, status: 'pending', createdAt: new Date(now).toISOString() };
+  }
+
+  listPendingIdeaReports(): PendingIdeaReport[] {
+    const rows = this.raw.prepare(`
+      SELECT r.id, r.idea_id, r.kind, r.status, r.details, r.reporter_email,
+             r.created_at, i.title, i.source_url
+      FROM idea_reports r JOIN ideas i ON i.id = r.idea_id
+      WHERE r.status = 'pending'
+      ORDER BY r.created_at
+    `).all() as Array<{
+      id: string; idea_id: string; kind: IdeaReportKind; status: 'pending';
+      details: string | null; reporter_email: string | null; created_at: number;
+      title: string; source_url: string;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      ideaId: row.idea_id,
+      kind: row.kind,
+      status: row.status,
+      createdAt: new Date(row.created_at).toISOString(),
+      ideaTitle: row.title,
+      sourceUrl: row.source_url,
+      details: row.details,
+      email: row.reporter_email,
+    }));
+  }
+
+  resolveIdeaReport(id: string, status: 'resolved' | 'dismissed', now = Date.now()): boolean {
+    return this.raw.prepare(`
+      UPDATE idea_reports SET status = ?, updated_at = ?, resolved_at = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(status, now, now, id).changes === 1;
+  }
+
+  archiveIdea(id: string, now = Date.now()): boolean {
+    return this.raw.prepare(`
+      UPDATE ideas SET visibility_status = 'archived', archived_at = ?
+      WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+    `).run(now, id).changes === 1;
+  }
+
+  actorsByEmail(email: string): PublicActor[] {
+    return (this.raw.prepare(`
+      SELECT a.id, a.display_name, i.verified_email
+      FROM auth_identities i JOIN actors a ON a.id = i.actor_id
+      WHERE lower(i.verified_email) = lower(?)
+    `).all(email) as Array<{ id: string; display_name: string | null; verified_email: string | null }>).map((row) => ({
+      id: row.id, displayName: row.display_name, email: row.verified_email,
+    }));
+  }
+
+  deleteActorData(actorId: string, now = Date.now()): ActorDeletionResult {
+    return this.raw.transaction(() => {
+      const actor = this.raw.prepare(`
+        SELECT actor_type FROM actors WHERE id = ?
+      `).get(actorId) as { actor_type: 'person' | 'organization' } | undefined;
+      if (!actor || actor.actor_type !== 'person') {
+        return { deleted: false, retainedUnderHold: false, cancelledSubmissions: 0, revokedClaims: 0 };
+      }
+      const member = this.getMemberAccount(actorId);
+      if (member && member.status !== 'deleted') {
+        this.addAccountAction(actorId, 'deletion_requested', 'member', 'account_deletion', now);
+      }
+      const activeClaims = this.raw.prepare(`
+        SELECT id, status FROM project_claims_v2
+        WHERE claimant_actor_id = ?
+          AND status IN ('pending', 'needs_reverification', 'verified')
+      `).all(actorId) as Array<{ id: string; status: ProjectClaimStatus }>;
+      const insertClaimEvent = this.raw.prepare(`
+        INSERT INTO claim_events
+          (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+        VALUES (?, ?, ?, 'system', ?, ?, 'account_deleted', ?)
+      `);
+      for (const claim of activeClaims) {
+        const nextStatus = claim.status === 'verified' ? 'revoked' : 'withdrawn';
+        this.raw.prepare(`
+          UPDATE project_claims_v2
+          SET status = ?, decision_code = 'account_deleted', updated_at = ?, revoked_at = ?
+          WHERE id = ?
+        `).run(nextStatus, now, now, claim.id);
+        insertClaimEvent.run(randomUUID(), claim.id, actorId, claim.status, nextStatus, now);
+      }
+      this.raw.prepare(`
+        UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
+        WHERE status = 'pending'
+          AND (target_actor_id = ? OR source_claim_id IN (
+            SELECT id FROM project_claims_v2 WHERE claimant_actor_id = ?
+          ))
+      `).run(now, actorId, actorId);
+      const cancelledSubmissions = this.raw.prepare(`
+        UPDATE submissions
+        SET status = 'failed', decision = NULL, reason_code = 'account_deleted',
+            error_code = 'ACCOUNT_DELETED', updated_at = ?
+        WHERE id IN (
+          SELECT submission_id FROM submission_actors WHERE actor_id = ?
+        ) AND status IN ('queued', 'processing')
+      `).run(now, actorId).changes;
+      const retainedUnderHold = this.hasActivePrivacyHold('actor', actorId, now);
+      if (retainedUnderHold) {
+        this.raw.prepare('DELETE FROM auth_identities WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM account_policy_events WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM member_limits WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM connection_intents WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM idea_claims WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM organization_memberships WHERE member_actor_id = ?').run(actorId);
+        this.raw.prepare(`
+          UPDATE actors SET display_name = NULL, updated_at = ? WHERE id = ?
+        `).run(now, actorId);
+        this.raw.prepare(`
+          UPDATE member_accounts
+          SET status = 'deleted', suspension_reason_code = 'privacy_hold',
+              suspended_at = NULL, updated_at = ?
+          WHERE actor_id = ?
+        `).run(now, actorId);
+        this.addAccountAction(actorId, 'deleted', 'system', 'pseudonymous_hold_tombstone', now);
+        return {
+          deleted: true,
+          retainedUnderHold: true,
+          cancelledSubmissions,
+          revokedClaims: activeClaims.length,
+        };
+      }
+      this.raw.prepare(`
+        DELETE FROM moderation_appeals WHERE appellant_actor_id = ?
+      `).run(actorId);
+      const deleted = this.raw.prepare('DELETE FROM actors WHERE id = ?').run(actorId).changes === 1;
+      return {
+        deleted,
+        retainedUnderHold: false,
+        cancelledSubmissions,
+        revokedClaims: activeClaims.length,
+      };
+    })();
+  }
+
+  deleteActor(actorId: string): boolean {
+    return this.deleteActorData(actorId).deleted;
+  }
+}

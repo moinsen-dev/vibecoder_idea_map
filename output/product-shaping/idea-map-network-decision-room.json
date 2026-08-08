@@ -1,0 +1,116 @@
+{
+  "title": "Idea Map — Project Signal Loop",
+  "language": "en",
+  "mode": "FEATURE",
+  "phase": "USER_FEEDBACK",
+  "recommendation": "VALIDATE",
+  "generated_at": "2026-08-08",
+  "problem": "Builders can get project visibility, but they cannot reliably distinguish curiosity from credible intent or turn a relevant project neighbor into a consent-based test or collaboration outcome.",
+  "segment": "Germany/EU independent builders and small AI product teams with a public prototype and an active tester, collaborator, or integration need",
+  "scores": {
+    "evidence": 63,
+    "pain": 67,
+    "profitability": 58,
+    "feasibility": 76
+  },
+  "readiness": {
+    "authorized_stage": "PROTOTYPE",
+    "implementation_status": "VERIFIED_LOCAL_PROTOTYPE",
+    "field_validation_status": "NOT_STARTED",
+    "production_authorized": false
+  },
+  "prototype": {
+    "path": "prototypes/project-signal-loop/",
+    "variants": ["Orbit", "Signal Desk", "Guided Match"],
+    "browser_verified": true,
+    "runtime_changed": false
+  },
+  "evidence_for": [
+    {
+      "claim": "Launch platforms explicitly sell or organize distribution and early feedback, while current builder language distinguishes real follow-through from vanity signals.",
+      "confidence": "medium",
+      "source": "CLM-003–CLM-018"
+    },
+    {
+      "claim": "Product Hunt already separates the person who discovers/posts a project from the maker, validating the need for distinct submitter and owner states.",
+      "confidence": "high",
+      "source": "CLM-005"
+    },
+    {
+      "claim": "Consent-based matching with an invitation and acceptance is a proven interaction pattern at meaningful scale.",
+      "confidence": "medium",
+      "source": "CLM-012"
+    },
+    {
+      "claim": "The current local architecture already has stable project revisions, verified-member submission foundations, separate claims, and local search/AI options.",
+      "confidence": "high",
+      "source": "CLM-001, CLM-002, CLM-028, CLM-029"
+    }
+  ],
+  "evidence_against": [
+    {
+      "claim": "There are no Idea Map target-user interviews, observed cohort outcomes, conversion rates, or direct willingness-to-pay signals.",
+      "confidence": "high",
+      "source": "GAP-001"
+    },
+    {
+      "claim": "The strongest adjacent revenue models rely on paid visibility or advertising, which the approved Idea Map contract excludes.",
+      "confidence": "high",
+      "source": "CLM-008, CLM-010, CLM-011"
+    },
+    {
+      "claim": "Third-party natural-person attribution creates GDPR Article 14 and rights operations; user content also expands DSA and AI-transparency release work.",
+      "confidence": "high",
+      "source": "CLM-019–CLM-027"
+    },
+    {
+      "claim": "Similarity and matching have no value without enough current needs and responsive participants in one narrow segment.",
+      "confidence": "high",
+      "source": "ASSUMPTION-DENSITY"
+    }
+  ],
+  "options": [
+    {
+      "name": "Project Signal Loop",
+      "impact": "Connects a source-backed project page to verified intent, mutual acceptance, and a useful outcome",
+      "effort": "Prototype first; 14-day concierge cohort before any functional alpha",
+      "risk": "Verification conversion, cohort density, legal operations",
+      "recommended": true
+    },
+    {
+      "name": "Directory Plus",
+      "impact": "Improves project pages, sharing, and private attention analytics",
+      "effort": "Lower",
+      "risk": "Creates distribution but does not prove user validation or collaboration"
+    },
+    {
+      "name": "Matching First",
+      "impact": "Makes the animated project graph the primary experience",
+      "effort": "Medium to high",
+      "risk": "Visually compelling but inert without needs, trust, and density"
+    }
+  ],
+  "assumptions": [
+    {
+      "claim": "At least one narrow cohort will verify an account for a meaningful test or help action.",
+      "confidence": "unverified"
+    },
+    {
+      "claim": "Explained project neighbors improve qualified intent and accepted connections over a category list.",
+      "confidence": "unverified"
+    },
+    {
+      "claim": "A useful outcome creates enough recurring creator value for a non-ranking paid product later.",
+      "confidence": "unverified"
+    },
+    {
+      "claim": "Organization/team-first source attribution preserves useful responsibility without an unmanageable Article 14 burden.",
+      "confidence": "medium"
+    }
+  ],
+  "next_gate": {
+    "title": "Choose one prototype direction",
+    "detail": "Select Orbit, Signal Desk, or Guided Match, then run five moderated comprehension sessions. Functional alpha, runtime, spend, deployment, and production remain unauthorized."
+  },
+  "source_note": "Source date: 2026-08-08. Desk research is current; community evidence is anecdotal. The verified local prototype is implementation evidence only and is not field validation. Functional alpha and production remain unauthorized."
+}

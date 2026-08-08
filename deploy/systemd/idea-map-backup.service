@@ -1,0 +1,11 @@
+[Unit]
+Description=Idea Map verified SQLite hot backup
+Requires=docker.service
+After=docker.service
+ConditionPathExists=/opt/idea-map/.env.production
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/idea-map
+UMask=0077
+ExecStart=/usr/bin/docker run --rm --user 0:0 --volumes-from idea-map-app-1 -v /opt/idea-map/backups:/backup -e DATABASE_PATH=/data/idea-map.db -e BACKUP_DIR=/backup -e BACKUP_RETENTION_DAYS=35 idea-map-app:latest node dist-server/backup.js
