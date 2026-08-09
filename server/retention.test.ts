@@ -35,7 +35,14 @@ describe('privacy retention', () => {
     `).run(old, old, old);
     database.raw.prepare("INSERT INTO inference_days (day, count) VALUES ('2026-01-01', 4)").run();
 
-    const result = database.applyRetention({ rejectedSubmissionDays: 30, eventDays: 30, reportDays: 90 }, now);
+    const policy = { rejectedSubmissionDays: 30, eventDays: 30, reportDays: 90 };
+    const preview = database.previewRetention(policy, now);
+    expect(preview.deletedSubmissions).toBe(1);
+    expect(database.getSubmissionRow(rejected.id)).toBeDefined();
+    expect(database.raw.prepare('SELECT COUNT(*) AS count FROM idea_reports WHERE id = ?')
+      .get(report!.id)).toEqual({ count: 1 });
+
+    const result = database.applyRetention(policy, now);
 
     expect(result).toEqual({
       deletedSubmissions: 1,
@@ -48,9 +55,15 @@ describe('privacy retention', () => {
       deletedClaimChallenges: 0,
       redactedClaimEvidence: 0,
       redactedOrganizationEvidence: 0,
+      expiredClaimTransfers: 0,
+      deletedTerminalClaimTransfers: 0,
       deletedTerminalClaims: 0,
+      deletedTerminalOrganizationVerifications: 0,
+      deletedRevokedOrganizationMemberships: 0,
       deletedAppeals: 0,
       deletedAccountActions: 0,
+      purgedHeldActorTombstones: 0,
+      deletedOrphanedOrganizations: 0,
       deletedPrivacyHolds: 0,
     });
     expect(database.listIdeas()).toHaveLength(1);
@@ -108,6 +121,10 @@ describe('privacy retention', () => {
       evidenceDigest: 'e'.repeat(64),
       decisionCode: 'well_known_match',
     }, old);
+    database.setProjectClaimStatus(
+      activeClaim.id, 'verified', 'well_known_match', 'system', member.id,
+      'well_known_https', old + 2,
+    );
 
     const owner = database.upsertActor({
       provider: 'cloudflare-access', issuer: 'https://access.example',
@@ -131,6 +148,17 @@ describe('privacy retention', () => {
     database.activateMember(rejectedMember.id, {
       terms: 'terms-v1', privacy: 'privacy-v1', adult: 'adult-v1',
     }, old);
+    database.addOrganizationMember(
+      organization.id, rejectedMember.id, 'admin', owner.id, old + 1,
+    );
+    database.raw.prepare(`
+      UPDATE organization_memberships
+      SET status = 'revoked', revoked_at = ?, updated_at = ?
+      WHERE organization_actor_id = ? AND member_actor_id = ?
+    `).run(old + 2, old + 2, organization.id, rejectedMember.id);
+    database.createClaimTransfer(
+      activeClaim.id, rejectedMember.id, member.id, old + 7 * DAY, old + 3,
+    );
     const rejectedClaim = database.createProjectClaim(
       ideaId, rejectedMember.id, rejectedMember.id, old,
     )!;
@@ -154,18 +182,26 @@ describe('privacy retention', () => {
       deletedClaimChallenges: 1,
       redactedClaimEvidence: 1,
       redactedOrganizationEvidence: 1,
+      expiredClaimTransfers: 1,
+      deletedTerminalClaimTransfers: 1,
       deletedTerminalClaims: 1,
+      deletedTerminalOrganizationVerifications: 1,
+      deletedRevokedOrganizationMemberships: 1,
       deletedAppeals: 1,
+      purgedHeldActorTombstones: 0,
+      deletedOrphanedOrganizations: 0,
       deletedPrivacyHolds: 1,
     });
     expect(result.deletedAccountActions).toBeGreaterThanOrEqual(3);
-    expect(database.getProjectClaim(activeClaim.id)?.status).toBe('pending');
+    expect(database.getProjectClaim(activeClaim.id)?.status).toBe('verified');
     expect(database.raw.prepare(`
       SELECT evidence_url, deleted_at FROM claim_evidence WHERE id = ?
     `).get(evidenceId)).toEqual({ evidence_url: null, deleted_at: now });
+    expect(database.getOrganizationVerification(organizationVerification)).toBeNull();
     expect(database.raw.prepare(`
-      SELECT proof_digest FROM organization_verifications WHERE id = ?
-    `).get(organizationVerification)).toEqual({ proof_digest: null });
+      SELECT COUNT(*) AS count FROM organization_memberships
+      WHERE organization_actor_id = ? AND member_actor_id = ?
+    `).get(organization.id, rejectedMember.id)).toEqual({ count: 0 });
     expect(database.getProjectClaim(rejectedClaim.id)).toBeNull();
     expect(database.raw.prepare('SELECT COUNT(*) AS count FROM ideas').get()).toEqual({ count: 1 });
     expect(database.raw.prepare('SELECT COUNT(*) AS count FROM idea_revisions').get()).toEqual({ count: 1 });

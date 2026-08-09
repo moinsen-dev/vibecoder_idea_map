@@ -1,18 +1,23 @@
 # Idea Map privacy and legal operations
 
-Status: implementation baseline, 2026-08-07. This document records the actual
-system and operator process. It is not a substitute for final legal review.
+Status: local V2.1 implementation candidate, 2026-08-09. This document records
+the actual system and operator process. It is not a substitute for final legal
+review.
 
 The user approved the V2 product direction in
 `docs/10-v2-product-contract.md` on 2026-08-08. The local schema-7 workspace now
-contains the V2.1 T1 persistence foundation and the T2 verified-member
-publication vertical slice. This local runtime provisions a pending member from
-a verified Access identity, records versioned activation events, privately
-attributes new submissions, and applies member plus pseudonymous network
-limits. Nothing in this workspace has been deployed. The currently deployed
-public legal pages remain the older V1 text, so a production cutover is blocked
-until the matching reviewed public privacy and terms text ships in the same
-release. The implementation sequence is
+contains T1 and T2 plus the local T3 creator/organization claim slice and the
+technical portions of T4. The runtime provisions a pending member from a
+verified Access identity, records versioned activation events, privately
+attributes new submissions, applies member plus pseudonymous network limits,
+verifies bounded project and organization control, supports private transfer
+and appeal state, and can replay post-snapshot rights actions. Matching,
+connections, contact handoff, marketing, attribution analytics, distribution,
+and house promotion remain absent. Nothing in this workspace has been deployed.
+The currently deployed public legal pages remain the older V1 text, so a
+production cutover is blocked until the updated public privacy and terms
+candidate receives qualified review and ships in the same release. The
+implementation sequence is
 `docs/11-v2-trust-gate-implementation-plan.md`.
 
 ## Controller and legal pages
@@ -37,14 +42,18 @@ published person data, or retention requires a same-release text review.
 | Activity | Data | Purpose and legal basis | Recipients | Retention |
 | --- | --- | --- | --- | --- |
 | Website delivery | IP and HTTP/TLS metadata | Stable and secure delivery; Art. 6(1)(f) | Hetzner, Cloudflare | Provider/security policy; app stores no raw IP |
-| Verified-member link submission (local T2, not deployed) | Canonical URL, domain, timestamps, status, private actor link, member counter, HMAC client key | Requested analysis Art. 6(1)(b); accountability, publication and abuse protection Art. 6(1)(f) | Hetzner, Cloudflare Access and Turnstile | failures 30 days; published HMAC/counters expire after 32 days; private attribution detaches on account deletion; public idea/revisions survive |
+| Verified-member link submission (local, not deployed) | Canonical URL, domain, timestamps, status, private actor link, member counter, HMAC client key | Requested analysis Art. 6(1)(b); accountability, publication and abuse protection Art. 6(1)(f) | Hetzner, Cloudflare Access and Turnstile | failures 30 days; published HMAC/counters expire after 32 days; private attribution detaches on account deletion; public idea/revisions survive |
 | Local AI analysis | Bounded readable public source text | Identify a concrete idea; Art. 6(1)(b)/(f) | Local Ollama only | source text not persisted |
 | Public idea | Title, summary, category, type, tags, country, source URL, provenance, AI label, bounded submission/claim trust enums | Public idea index, accountability context and correction history; Art. 6(1)(f) | Public internet | until archival, removal, or purpose ends |
 | Abuse prevention | HMAC network key, counters, block score | Security and service availability; Art. 6(1)(f) | none beyond host | no more than 32 days after activity |
 | Turnstile | IP, TLS fingerprint, user agent, sitekey/origin, token | Bot protection; Art. 6(1)(f), § 25(2)(2) TDDDG | Cloudflare | Cloudflare service policy |
 | Reports and rights requests | Idea, reason, optional details/email, HMAC client key | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner, Cloudflare Turnstile | pending until handled; then 90 days |
-| Publication account (local T2, not deployed) | Access issuer/subject, verified email, timestamps, member state/tier, versioned terms/privacy/adult events, private submission links, counters and bounded account actions | Requested publication/account features Art. 6(1)(b); security and abuse prevention Art. 6(1)(f) | Cloudflare Access; otherwise private host storage | until account deletion/request, except scoped legal holds and durable public content/revisions |
-| Backups | All current SQLite tables | Availability and disaster recovery; Art. 6(1)(f) | Hetzner and selected encrypted off-host destination | rolling maximum 35 days |
+| Publication account (local, not deployed) | Access issuer/subject, verified email, timestamps, member state/tier, versioned terms/privacy/adult events, private submission links, counters and bounded account actions | Requested publication/account features Art. 6(1)(b); security, moderation and abuse prevention Art. 6(1)(f) | Cloudflare Access; otherwise private host storage | until account deletion/request; an active actor hold may retain only a scrubbed tombstone and pseudonymous submission link until release/expiry; bounded account actions 180 days; durable public content/revisions are separate |
+| Project-control claim (local, not deployed) | Private claimant actor, claimant kind, state, method, bounded decision, one-time challenge digest and public proof URL, evidence digest/URL, lifecycle events | Requested claim feature Art. 6(1)(b); source accountability, conflict handling and defense Art. 6(1)(f) | Private host; public receives only bounded trust enum | challenge 24 hours; challenge row and evidence URL 30 days after resolution/expiry; terminal claim and proof result up to 90 days unless pending appeal/hold; active result while purpose remains |
+| Organization control (local, not deployed) | Organization name, private owner/admin memberships, domain, proof digest, state, method, bounded decision, timestamps | Requested organization claim Art. 6(1)(b); accountability and abuse prevention Art. 6(1)(f) | Private host; verified-organization enum is public | proof digest 30 days after resolution; revoked membership and terminal verification up to 90 days; active records while purpose remains |
+| Claim transfer (local, not deployed) | Source claim, private target actor, state, seven-day expiry, acceptance and update timestamps | Requested double-opt-in control transfer Art. 6(1)(b); auditability Art. 6(1)(f) | Private host only | pending seven days; terminal record up to 90 days; no contact handoff |
+| Moderation and appeal (local, not deployed) | Account/claim/content target, private appellant, bounded reason/status/decision and timestamps | Requested review Art. 6(1)(b); fair moderation, compliance and defense Art. 6(1)(c)/(f) | Private host and accountable operator | pending until resolved; terminal appeals and account actions up to 180 days; narrowly scoped documented holds may delay only the named record |
+| Backups and rights replay | All current SQLite tables; external journal contains opaque request/target IDs, bounded actions/reasons and timestamps, not email or evidence | Availability, disaster recovery and preservation of newer rights decisions; Art. 6(1)(f)/(c) | Hetzner and selected encrypted off-host destination | snapshots rolling maximum 35 days; replay journal follows the monitored request record and approved legal schedule |
 
 ## Processor and transfer checks
 
@@ -80,10 +89,19 @@ published person data, or retention requires a same-release text review.
   require an account.
 - Local AI has no browser, network, database, or tool access and output is
   schema-validated before publication.
+- Claim proof fetches reuse the source-acquisition address, DNS/rebinding,
+  redirect, HTTPS, MIME, timeout and byte boundaries. Raw proof tokens are
+  shown once and never persisted; only SHA-256 digests are stored.
+- Public APIs expose only the allowlisted submission, AI-interpretation and
+  claim-state enums. Email, actor IDs, proof material, appeal details and
+  decisions about other claimants remain private.
+- The dormant schema foundation for legacy connection intents has no HTTP
+  write route in V2.1. No matching or contact data is collected.
 - Database foreign keys, immutable idea revisions, checked migrations, daily
-  integrity-tested backups, and mode `0600` backup files.
-- The current V1 runtime has no advertising, analytics, external font request,
-  or remote AI runtime.
+  integrity-tested backups, mode `0600` backup files, SHA-bound restore input,
+  and atomic, idempotent post-snapshot rights replay.
+- Neither the deployed V1 runtime nor the local V2.1 candidate has advertising,
+  analytics, external font requests, or a remote AI runtime.
 
 ## Rights and report procedure
 
@@ -96,14 +114,29 @@ published person data, or retention requires a same-release text review.
 4. Correct through a new migration/revision-capable operator change, or retain
    the archive. Mark the report `resolved` or `dismissed` with a reason in the
    monitored correspondence.
-5. Locate account data with `privacy-ops find-actor EMAIL` and delete by opaque
-   actor ID. Deletion cancels unpublished work and removes private identity,
-   submitter attribution, creator claims, and connection intents. Published
-   ideas and revisions survive unless separately archived or removed.
-6. Record the completion date in the privacy mailbox. Resolved report records
+5. For a claim or organization dispute, list the bounded private record by
+   opaque ID, record any manual proof as an HTTPS URL plus SHA-256 only, then
+   reject/revoke with a bounded reason. Never paste raw tokens, email, notes or
+   evidence into logs or issue trackers.
+6. Suspensions must include a bounded reason and future review date. Affected
+   members receive that reason and can create a private account appeal.
+7. Locate account data with `privacy-ops find-actor EMAIL` and delete by opaque
+   actor ID. Deletion cancels unpublished work; removes identity, policy events,
+   private submitter attribution, counters and memberships except for a
+   pseudonymous link temporarily required by an active actor hold; revokes and
+   deidentifies personal claims; and invalidates claims of an organization that
+   loses its sole accountable owner. Appeals remain actionable but detached
+   from the deleted identity. A held actor tombstone is purged automatically
+   after hold release or expiry. Published ideas and revisions survive unless
+   separately archived or removed.
+8. Before executing every rights, restriction, revocation, or appeal action,
+   record its JSONL replay entry in the access-controlled request journal. Use
+   only opaque IDs and bounded reason codes.
+9. Record the completion date in the privacy mailbox. Resolved report records
    expire after 90 days.
-7. After disaster recovery, reapply every request newer than the restored
-   snapshot before reopening traffic.
+10. After disaster recovery, keep traffic closed, restore the exact snapshot,
+    preview and then apply every journal entry newer than the snapshot start,
+    verify integrity and rights state, and only then reopen traffic.
 
 ## Retention and review gates
 
@@ -116,46 +149,54 @@ public release verify:
 - no Cloudflare Web Analytics beacon or other analytics was enabled;
 - the monitored contact mailbox works;
 - pending reports have an owner and age is reviewed;
+- pending claims, organization verifications, transfers, appeals, holds and
+  account-review dates have an owner and age is reviewed;
 - the latest backup and off-host copy are within the 35-day policy;
-- any restored environment has replayed post-snapshot privacy requests.
+- the backup manifest includes all schema-7 trust tables and a snapshot-start
+  replay boundary;
+- any restored environment passed manifest SHA-256 verification, replayed all
+  post-snapshot journal actions atomically, passed `integrity_check`, and was
+  replay-tested a second time with no new mutation.
 
 A formal data protection officer is not currently assumed. Reassess this if
 the future creator/tester/investor graph becomes large-scale monitoring,
 introduces sensitive data, or otherwise crosses Article 35 GDPR or § 38 BDSG
 thresholds.
 
-## Approved V2 change control — local T1 and T2 only
+## Approved V2 change control — local V2.1 T1 through technical T4
 
-The local T2 implementation now covers verified-member publishing,
-versioned activation, request integrity, conjunctive member/network limits,
-private job authorization, deletion, and bounded public trust labels. It has
-not passed production policy, real OTP, legal-text, deployment, or public
-acceptance gates.
+The local implementation covers verified-member publishing, versioned
+activation, request integrity, conjunctive member/network limits, private job
+authorization, creator and organization source-control proof, conflicts,
+revocation, double-opt-in claim transfer, bounded manual operator decisions,
+account/claim appeals, deletion, retention, recovery replay, and bounded public
+trust labels. T2 passed local browser acceptance. T3 and the technical T4
+recovery slice are locally tested, but controlled real-domain proof, qualified
+legal approval, full V2.1 browser/release acceptance, deployment, and public
+verification remain open.
 
-The V2 contract additionally authorizes a future release with
-separate project-control claims, optional public profiles, structured matching,
-double-opt-in introductions, launch/share assets, minimal first-party aggregate
-attribution, separate marketing consent, and labelled contextual Moinsen house
-promotion.
+The V2 contract additionally authorizes later V2.2/V2.3 work with optional
+public profiles, structured matching, double-opt-in introductions, launch/share
+assets, minimal first-party aggregate attribution, separate marketing consent,
+and labelled contextual Moinsen house promotion. None is implemented in the
+V2.1 runtime or described as an available public feature.
 
-Before any V2 production release, update this record and the public privacy and
-terms pages in the same release to cover:
+The local public privacy and terms candidate now covers:
 
 - mandatory account processing for publication while browsing and public
   rights/illegal-content reporting remain account-free;
 - the distinction between private submitter accountability and public verified
   ownership;
 - claim evidence, decisions, revocation, transfer, and appeal;
-- public profile, project stage, needs, offers, and source-linked updates;
-- private connection requests, blocks, reports, mutual acceptance, and contact
-  handoff;
-- separate terms/privacy/age declarations and optional marketing consent;
-- AI labels and provenance for interpretations, match explanations, and share
-  assets;
-- short-lived first-party attribution followed by non-personal aggregation;
-- clear separation of labelled Moinsen promotion from organic ranking;
+- separate terms/privacy/adult declarations; no marketing consent is collected;
+- AI labels and provenance for current source interpretations;
 - account deletion, retention, backup replay, and rights handling for every new
   record class.
+
+It deliberately does not claim public profiles, project stages, needs/offers,
+matching, connections, contact handoff, marketing collection, attribution
+analytics, share assets, or promotion. Those features require a future
+same-release data and legal update after their separate product gate.
 
 The public/private field list, proposed retention maxima, terms delta, AI
 transparency rules, and release gates are normative in

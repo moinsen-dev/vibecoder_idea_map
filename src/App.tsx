@@ -313,7 +313,7 @@ function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${legalPage ? ' legal-active' : ''}`}>
       <Header active={active} onNavigate={navigate} account={account} onAccount={openAccount} />
       <main className={`app-view-${active}`}>
         {legalPage ? <LegalPage page={legalPage} onBack={() => navigate('live')} /> : null}

@@ -119,9 +119,55 @@ describe('bounded trust operator commands', () => {
     expect(runTrustOperatorCommand(database, [
       'list-organization-verifications', 'verified',
     ])).toMatchObject({ verifications: [{ id: verificationId, status: 'verified' }] });
+    const organizationIdea = publishIdea(database, 'organization-control');
+    const organizationClaim = database.createProjectClaim(
+      organizationIdea.id, organization.id, actor.id, NOW + 3,
+    )!;
+    database.setProjectClaimStatus(
+      organizationClaim.id, 'verified', 'well_known_match', 'system', actor.id,
+      'well_known_https', NOW + 4,
+    );
+    expect(database.listIdeas().find((idea) => idea.id === organizationIdea.id)?.trust.claim)
+      .toBe('verified_organization');
     expect(runTrustOperatorCommand(database, [
       'resolve-organization-verification', verificationId, 'revoked', 'domain_control_lost',
     ])).toEqual({ verificationId, status: 'revoked', updated: true });
+    expect(database.getProjectClaim(organizationClaim.id)).toMatchObject({
+      status: 'revoked', decisionCode: 'organization_verification_revoked',
+    });
+    expect(database.listIdeas().find((idea) => idea.id === organizationIdea.id)?.trust.claim)
+      .toBe('revoked');
+    database.close();
+  });
+
+  it('suspends and reinstates members with bounded operator reasons', () => {
+    const database = new IdeaDatabase(':memory:', false);
+    const actor = createMember(database);
+
+    expect(runTrustOperatorCommand(database, [
+      'suspend-member', actor.id, 'risk_review', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    ])).toMatchObject({ actorId: actor.id, status: 'suspended', updated: true });
+    expect(database.getMemberAccount(actor.id)?.status).toBe('suspended');
+    expect(runTrustOperatorCommand(database, [
+      'reinstate-member', actor.id, 'review_complete',
+    ])).toMatchObject({ actorId: actor.id, status: 'reinstated', updated: true });
+    expect(database.getMemberAccount(actor.id)?.status).toBe('active');
+    expect(() => runTrustOperatorCommand(database, [
+      'suspend-member', actor.id, 'FREE FORM', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    ])).toThrow(/Bounded/);
+
+    const holdId = 'operator-hold-001';
+    const reviewAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    expect(runTrustOperatorCommand(database, [
+      'create-hold', 'actor', actor.id, 'active_dispute', reviewAt, expiresAt, holdId,
+    ])).toMatchObject({ hold: { id: holdId, targetKind: 'actor', reasonCode: 'active_dispute' } });
+    expect(runTrustOperatorCommand(database, ['list-holds', 'active']))
+      .toMatchObject({ holds: [{ id: holdId }] });
+    expect(runTrustOperatorCommand(database, ['release-hold', holdId]))
+      .toEqual({ holdId, released: true });
+    expect(runTrustOperatorCommand(database, ['list-holds', 'active']))
+      .toEqual({ holds: [] });
     database.close();
   });
 });

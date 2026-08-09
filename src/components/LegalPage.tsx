@@ -52,7 +52,7 @@ function Privacy() {
   return (
     <>
       <h1>Datenschutzerklärung</h1>
-      <p className="legal-lead">Stand: 7. August 2026</p>
+      <p className="legal-lead">Stand: 9. August 2026</p>
 
       <section>
         <h2>1. Verantwortlicher</h2>
@@ -63,7 +63,7 @@ function Privacy() {
       <section>
         <h2>2. Zweck des Angebots</h2>
         <p>Idea Map nimmt Links zu öffentlich erreichbaren Webseiten entgegen. Eine lokal betriebene KI prüft die Quelle auf konkrete App-, Tool- oder Automatisierungsideen und kann daraus Titel, Kurzbeschreibung, Kategorie, Schlagwörter und eine grobe Länderzuordnung erzeugen. Akzeptierte Interpretationen werden mit dem Link zur Originalquelle veröffentlicht.</p>
-        <p>Die automatisierte Prüfung entscheidet nur über die Aufnahme in diese unverbindliche Übersicht. Sie entfaltet keine rechtliche oder vergleichbar erhebliche Wirkung gegenüber einer Person.</p>
+        <p>KI-erzeugte Angaben werden als Interpretation gekennzeichnet. Die Originalquelle bleibt maßgeblich. Die automatisierte Prüfung entscheidet nur über die Aufnahme in diese unverbindliche Übersicht und entfaltet keine rechtliche oder vergleichbar erhebliche Wirkung gegenüber einer Person.</p>
       </section>
 
       <section>
@@ -75,14 +75,15 @@ function Privacy() {
 
       <section>
         <h2>4. Link-Einreichungen und lokale KI</h2>
-        <p>Gespeichert werden die normalisierte URL, Quelldomain, Zeitpunkte, Bearbeitungsstatus und Entscheidung sowie ein pseudonymisierter Client-Schlüssel. Tracking-Parameter wie UTM-Kennzeichnungen werden aus der URL entfernt. Der Client-Schlüssel wird durch eine HMAC aus einer normalisierten Netzwerkadresse gebildet und für Rate-Limits und Missbrauchsschutz verwendet.</p>
+        <p>Für eine Einreichung ist ein aktiviertes, per E-Mail verifiziertes Mitgliedskonto erforderlich; das öffentliche Browsen und Melden bleibt ohne Konto möglich. Gespeichert werden die normalisierte URL, Quelldomain, Zeitpunkte, Bearbeitungsstatus und Entscheidung, eine private Zuordnung zum einreichenden Konto sowie ein pseudonymisierter Client-Schlüssel. Tracking-Parameter wie UTM-Kennzeichnungen werden aus der URL entfernt. Der Client-Schlüssel wird durch eine HMAC aus einer normalisierten Netzwerkadresse gebildet und für Rate-Limits und Missbrauchsschutz verwendet.</p>
         <p>Der abrufbare Text der Quelle wird begrenzt und nur zur Prüfung verarbeitet. Er wird nicht als Rohtext gespeichert. Die Analyse läuft mit Ollama auf demselben privaten Server; Quelltexte werden nicht an einen externen KI-Anbieter übermittelt.</p>
         <p>Rechtsgrundlage für die vom Einreichenden gewünschte Prüfung ist Art. 6 Abs. 1 lit. b DSGVO. Für Missbrauchsschutz und Veröffentlichung geeigneter öffentlicher Ideen stützen wir uns auf Art. 6 Abs. 1 lit. f DSGVO.</p>
       </section>
 
       <section>
         <h2>5. Veröffentlichte Ideen und öffentliche Quellen</h2>
-        <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung, Qualitätswerte, Veröffentlichungszeit und die Original-URL. Die Creator-Identität wird nicht automatisch als Profil übernommen.</p>
+        <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung, Qualitätswerte, Veröffentlichungszeit und die Original-URL. Zusätzlich erscheinen nur begrenzte Vertrauenshinweise: ob die Einreichung über ein verifiziertes Mitgliedskonto erfolgte, dass die Interpretation KI-erzeugt ist und ob ein Creator- oder Organisations-Claim unbestätigt, ausstehend, verifiziert oder widerrufen ist.</p>
+        <p>E-Mail-Adresse, Konto-ID, Beweisdaten, private Entscheidungsgründe und die Identität eines ausstehenden Claimants werden nicht veröffentlicht. Die Einreichung eines Links behauptet keine Urheberschaft. Ein verifizierter Claim belegt nur die geprüfte Kontrolle über die angegebene Quelle beziehungsweise Organisationsdomain und ist keine Empfehlung oder Qualitätsgarantie.</p>
         <p>Wenn eine öffentliche Quelle personenbezogene Angaben enthält, können diese bei der Analyse vorübergehend verarbeitet oder über die Quell-URL mittelbar erkennbar sein. Die Daten stammen in diesem Fall aus der jeweils verlinkten öffentlichen Quelle. Soweit Art. 14 DSGVO anwendbar ist, stellen wir die Informationen mit dieser Erklärung bereit und prüfen bei konkret identifizierbaren Personen zusätzlich, ob eine individuelle Information erforderlich ist oder eine gesetzliche Ausnahme greift. Betroffene können der Verarbeitung widersprechen sowie Berichtigung oder Entfernung verlangen.</p>
       </section>
 
@@ -100,45 +101,59 @@ function Privacy() {
       </section>
 
       <section>
-        <h2>8. Optionaler Account-Bereich</h2>
-        <p>Bestimmte zukünftige Creator- und Tester-Funktionen werden über Cloudflare Access mit E-Mail-Einmalcode geschützt. Bei Nutzung speichern wir eine verifizierte E-Mail-Adresse, den stabilen Access-Betreff, Aussteller, Anlege- und letzte Zugriffszeit sowie freiwillige Claims oder Verbindungswünsche. Ohne Nutzung des Account-Bereichs wird kein Idea-Map-Konto angelegt.</p>
-        <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für angeforderte Account-Funktionen und Art. 6 Abs. 1 lit. f DSGVO für deren Absicherung. Eine Löschung kann jederzeit per E-Mail verlangt werden; Claims und Verbindungswünsche werden dabei mitgelöscht.</p>
+        <h2>8. Mitgliedskonto und geschützter Bereich</h2>
+        <p>Veröffentlichung und Projekt-Claims werden über Cloudflare Access mit E-Mail-Einmalcode geschützt. Bei der ersten Nutzung entstehen eine verifizierte E-Mail-Adresse, stabiler Access-Betreff, Aussteller, Zeitpunkte, Kontostatus und -stufe sowie getrennte Nachweise über die akzeptierte Fassung der Nutzungsbedingungen, die Kenntnisnahme dieser Erklärung und die Volljährigkeitserklärung. Die E-Mail-Verifikation bestätigt keine rechtliche Identität, Expertise, Urheberschaft oder Organisationsberechtigung.</p>
+        <p>Die Zuordnung neuer Einreichungen zum Konto bleibt privat. Marketing-Einwilligung, öffentliches Profil, Matching, Kontaktfreigabe und Analytics werden derzeit nicht erhoben oder angeboten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für angeforderte Konto-, Publikations- und Claim-Funktionen sowie Art. 6 Abs. 1 lit. f DSGVO für Sicherheit, Missbrauchsschutz und nachvollziehbare Moderation.</p>
       </section>
 
       <section>
-        <h2>9. Cookies, lokaler Speicher und Analytics</h2>
+        <h2>9. Projekt- und Organisations-Claims</h2>
+        <p>Ein Mitglied kann privat einen Creator-Claim anlegen. Ein automatisierter Nachweis verwendet eine für 24 Stunden gültige Zufallskennung, die als exakter Klartext unter einer festgelegten HTTPS-Adresse der Projektquelle veröffentlicht werden muss. Die Kennung wird nur einmal angezeigt; in der Datenbank wird nur ihr SHA-256-Prüfwert gespeichert. Abruf, Weiterleitungen, Adressen, MIME-Typ, Zeit und Datenmenge sind technisch begrenzt.</p>
+        <p>Für einen Organisations-Claim speichern wir zusätzlich Organisationsname, private Owner- oder Admin-Mitgliedschaft, Domain, Nachweismethode, Prüfsumme, Status, begrenzten Entscheidungsgrund und Zeitpunkte. Die Organisationsdomain muss separat nachgewiesen sein, bevor ein Projekt im Namen der Organisation geclaimt werden kann.</p>
+        <p>Gespeichert werden Claim-Status, Methode, begrenzte Entscheidungsgründe und Ereignisse. Beweis-URLs und Prüfsummen sind nur für die Prüfung zugänglich. Ein verifizierter Claim kann an ein anderes aktives Mitglied oder eine verifizierte Organisation übertragen werden; die private Anfrage verfällt nach sieben Tagen und wird erst durch Annahme wirksam. Dabei werden keine Kontaktdaten offengelegt.</p>
+        <p>Betroffene Mitglieder können begründete Claim- und Kontobeschränkungen privat anfechten. Appeal-Grund, Ziel, Status, Entscheidung und Zeitpunkte bleiben nichtöffentlich. Organisationen ohne verbleibenden verantwortlichen Owner verlieren Domain-Verifikation und Claim-Rechte.</p>
+      </section>
+
+      <section>
+        <h2>10. Cookies, lokaler Speicher und Analytics</h2>
         <p>Idea Map verwendet keine Werbe- oder Analyse-Cookies und keine Reichweitenanalyse. Technisch erforderliche Cookies oder vergleichbare Speicherungen können nur durch Cloudflare-Sicherheitsfunktionen und beim ausdrücklich aufgerufenen Access-Login verwendet werden.</p>
       </section>
 
       <section>
-        <h2>10. Empfänger und Drittlandverarbeitung</h2>
+        <h2>11. Empfänger und Drittlandverarbeitung</h2>
         <p>Auftragsverarbeiter sind Hetzner Online GmbH für den Serverbetrieb und Cloudflare, Inc. für Netzwerk-, Sicherheits-, Turnstile- und Access-Dienste. Cloudflare und Unterauftragsverarbeiter können Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Absicherung erfolgt nach dem Cloudflare Data Processing Addendum insbesondere über Angemessenheitsbeschlüsse oder EU-Standardvertragsklauseln.</p>
         <p><External href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare Data Processing Addendum</External> · <External href="https://www.cloudflare.com/gdpr/subprocessors/">Cloudflare-Unterauftragsverarbeiter</External></p>
       </section>
 
       <section>
-        <h2>11. Speicherdauer</h2>
+        <h2>12. Speicherdauer</h2>
         <ul>
           <li>Abgelehnte, unlesbare oder fehlgeschlagene Einreichungen: 30 Tage.</li>
           <li>Pseudonymisierte Rate-Limit- und Abuse-Schlüssel: höchstens 32 Tage nach der letzten Aktivität.</li>
           <li>Technische Publikationsereignisse: 30 Tage.</li>
           <li>Erledigte Meldungen: 90 Tage nach Abschluss.</li>
+          <li>Claim-Challenges: 24 Stunden gültig; der gespeicherte Challenge-Datensatz wird spätestens 30 Tage nach Verbrauch oder Ablauf entfernt.</li>
+          <li>Beweis-URL und Organisations-Prüfsumme: spätestens 30 Tage nach Abschluss entfernt beziehungsweise unkenntlich gemacht.</li>
+          <li>Abgelehnte, widerrufene oder zurückgezogene Claims: höchstens 90 Tage, sofern kein offener Claim-Appeal oder eng begrenzter Claim-Hold entgegensteht.</li>
+          <li>Abgeschlossene Transfers, widerrufene Organisationsmitgliedschaften und beendete Organisationsverifikationen: höchstens 90 Tage.</li>
+          <li>Erledigte Appeals und begrenzte Konto-/Moderationsereignisse: höchstens 180 Tage.</li>
           <li>Produktionsbackups: rollierend höchstens 35 Tage.</li>
           <li>Veröffentlichte Ideen und Revisionen: solange der Übersichts- und Nachweiszweck besteht oder bis zur Archivierung beziehungsweise berechtigten Entfernung.</li>
-          <li>Accountdaten: bis zur Löschung des Accounts oder einer entsprechenden Anfrage.</li>
+          <li>Aktive Konto-, Policy-, Claim-, Organisations- und private Zuordnungsdaten: bis zur Löschung, zum Widerruf oder Ende des jeweiligen Zwecks.</li>
         </ul>
-        <p>Bei Wiederherstellung eines Backups werden zwischenzeitliche Lösch- und Widerspruchsvorgänge erneut angewendet.</p>
+        <p>Ein zeitlich befristeter, dokumentierter Hold kann ausschließlich einen benannten Account-Tombstone, Claim oder Appeal bis zur Prüfung, Freigabe oder zum Ablauf länger sichern. Ein Account-Hold kann dabei die pseudonyme private Einreichungszuordnung vorübergehend erhalten; nach seiner Freigabe oder seinem Ablauf wird der Tombstone bei der nächsten Bereinigung endgültig entfernt. Bei Wiederherstellung eines Backups werden alle seit Beginn des Snapshots protokollierten Lösch-, Archivierungs-, Widerrufs-, Beschränkungs- und Appeal-Vorgänge vor Freigabe des Systems erneut angewendet.</p>
       </section>
 
       <section>
-        <h2>12. Ihre Rechte</h2>
+        <h2>13. Kontolöschung und Ihre Rechte</h2>
+        <p>Die Kontolöschung entfernt die Authentifizierungsidentität und E-Mail, private Policy- und Einreichungszuordnungen, Zähler und Mitgliedschaften und beendet offene Kontovorgänge; nur ein aktiver, eng begrenzter Account-Hold kann eine pseudonyme Einreichungszuordnung vorübergehend erhalten. Persönliche Claims werden widerrufen und deidentifiziert; bei einem allein verantworteten Organisationskonto werden auch dessen Verifikation und Claim-Rechte beendet. Appeals bleiben von der gelöschten Kontenidentität getrennt bearbeitbar. Veröffentlichte, aus einer öffentlichen Quelle abgeleitete Ideen und ihre unveränderliche Revisionshistorie bleiben bestehen, sofern sie nicht aufgrund eines eigenen Berichtigungs-, Widerspruchs- oder Löschgrundes archiviert oder entfernt werden.</p>
         <p>Sie haben nach Maßgabe der DSGVO insbesondere Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch. Eine erteilte Einwilligung kann mit Wirkung für die Zukunft widerrufen werden. Anfragen richten Sie bitte an <a href={`mailto:${email}`}>{email}</a>.</p>
         <p>Sie können sich außerdem beim <External href="https://datenschutz-hamburg.de/pages/kontakt/">Hamburgischen Beauftragten für Datenschutz und Informationsfreiheit</External> oder einer anderen zuständigen Datenschutzaufsichtsbehörde beschweren.</p>
       </section>
 
       <section>
-        <h2>13. Sicherheit und Änderungen</h2>
-        <p>Wir verwenden Zugriffsbeschränkungen, Verschlüsselung während der Übertragung, pseudonymisierte Abuse-Schlüssel, begrenzte Abrufe externer Quellen sowie überprüfte Backups. Diese Erklärung wird angepasst, wenn sich Funktionen, Anbieter oder Rechtslage ändern.</p>
+        <h2>14. Sicherheit und Änderungen</h2>
+        <p>Wir verwenden Zugriffsbeschränkungen, Verschlüsselung während der Übertragung, pseudonymisierte Abuse-Schlüssel, kurzlebige und nur als Prüfsumme gespeicherte Claim-Kennungen, begrenzte Abrufe externer Quellen sowie integritätsgeprüfte Backups mit kontrolliertem Rechte-Replay. Diese Erklärung wird angepasst, wenn sich Funktionen, Anbieter oder Rechtslage ändern.</p>
       </section>
     </>
   );
@@ -148,29 +163,43 @@ function Terms() {
   return (
     <>
       <h1>Nutzungsbedingungen</h1>
-      <p className="legal-lead">Stand: 7. August 2026</p>
+      <p className="legal-lead">Stand: 9. August 2026</p>
       <section>
         <h2>1. Angebot</h2>
         <p>Idea Map ist ein kostenloses, nicht auf Gewinnerzielung ausgerichtetes Experiment zur Übersicht öffentlich geteilter Vibe-Coding-, App- und Tool-Ideen. Es besteht kein Anspruch auf Aufnahme, Verfügbarkeit oder dauerhafte Veröffentlichung.</p>
       </section>
       <section>
         <h2>2. Einreichungen</h2>
-        <p>Es dürfen nur öffentlich erreichbare HTTP- oder HTTPS-Links eingereicht werden. Nicht erlaubt sind rechtswidrige Inhalte, Zugangsdaten, vertrauliche Informationen, besondere Kategorien personenbezogener Daten oder Links, deren automatisierter Abruf Schutzmaßnahmen umgehen würde.</p>
+        <p>Einreichungen erfordern ein aktiviertes, per E-Mail verifiziertes Konto und sind Mitgliedern ab 18 Jahren vorbehalten. Es dürfen nur öffentlich erreichbare HTTP- oder HTTPS-Links eingereicht werden. Nicht erlaubt sind rechtswidrige Inhalte, Zugangsdaten, vertrauliche Informationen, besondere Kategorien personenbezogener Daten oder Links, deren automatisierter Abruf Schutzmaßnahmen umgehen würde.</p>
+        <p>Die Einreichung eines Links behauptet weder Urheberschaft noch Projektkontrolle. Mitglieder müssen zur Weitergabe eigener ergänzender Angaben berechtigt sein. Rechte an der Originalquelle verbleiben bei den jeweiligen Rechteinhabern.</p>
       </section>
       <section>
         <h2>3. KI-generierte Interpretationen</h2>
         <p>Die KI entscheidet automatisiert, ob eine Quelle eine konkrete Idee enthält. Titel, Zusammenfassungen, Kategorien und Ortsangaben sind unverbindliche Interpretationen und können fehlerhaft sein. Die Originalquelle bleibt maßgeblich.</p>
       </section>
       <section>
-        <h2>4. Rechte und Meldungen</h2>
-        <p>Einreichende bestätigen nicht, Urheber oder Creator der verlinkten Idee zu sein. Rechteinhaber und betroffene Personen können Inhalte melden, korrigieren oder entfernen lassen. Offensichtlich rechtswidrige, irreführende oder nicht mehr erreichbare Inhalte können jederzeit archiviert werden.</p>
+        <h2>4. Projekt- und Organisations-Claims</h2>
+        <p>Ein öffentlicher Creator- oder Organisationsstatus setzt einen gesonderten Kontrollnachweis über die angegebene Projektquelle beziehungsweise Organisationsdomain voraus. E-Mail-Verifikation allein reicht nicht. Ein Badge bestätigt nur den erfolgreich geprüften Kontrollweg zum Prüfzeitpunkt; er ist keine Empfehlung, Identitätsprüfung oder Zusage über Qualität, Sicherheit oder Rechteinhaberschaft.</p>
+        <p>Falsche Claims, Identitätsvortäuschung und Nachweise ohne Berechtigung sind untersagt. Claims können bei Kontrollverlust, Missbrauch, Konflikten oder begründeten Meldungen abgelehnt oder widerrufen werden. Eine Übertragung wird erst nach privater Annahme durch das Zielkonto wirksam.</p>
       </section>
       <section>
-        <h2>5. Verfügbarkeit und Haftung</h2>
+        <h2>5. Moderation, Meldungen und Appeals</h2>
+        <p>Rechteinhaber und betroffene Personen können Inhalte ohne Konto melden, korrigieren oder entfernen lassen. Offensichtlich rechtswidrige, irreführende oder nicht mehr erreichbare Inhalte können jederzeit archiviert werden. Konto- und Claim-Beschränkungen verwenden begrenzte Gründe; betroffene Mitglieder können eine private Überprüfung beantragen. Es besteht kein Anspruch auf einen bestimmten Moderationsausgang.</p>
+      </section>
+      <section>
+        <h2>6. Unzulässige Nutzung</h2>
+        <p>Untersagt sind insbesondere Betrug, Phishing, Malware, Impersonation, rechtswidrige Inhalte, irreführende Finanzwerbung, automatisierte Massenansprache und der Versuch, technische Schutzmaßnahmen oder Abrufgrenzen zu umgehen. Idea Map bietet keine offenen Nachrichten, Zahlungen, Investments, Fundraising, Werbung oder Vermittlung von Kontaktdaten an.</p>
+      </section>
+      <section>
+        <h2>7. Kontolöschung und öffentliche Historie</h2>
+        <p>Eine Kontolöschung beendet private Kontofunktionen und Claim-Rechte. Sie entfernt nicht automatisch die aus einer öffentlichen Quelle abgeleitete Projektseite oder deren Revisionshistorie. Gesetzliche Rechte auf Berichtigung, Widerspruch und Löschung bleiben unberührt und können separat geltend gemacht werden.</p>
+      </section>
+      <section>
+        <h2>8. Verfügbarkeit und Haftung</h2>
         <p>Das Angebot wird ohne Verfügbarkeitsgarantie bereitgestellt. Die Haftung nach zwingenden gesetzlichen Vorschriften bleibt unberührt.</p>
       </section>
       <section>
-        <h2>6. Kontakt</h2>
+        <h2>9. Kontakt</h2>
         <p>Fragen oder Meldungen: <a href={`mailto:${email}`}>{email}</a>.</p>
       </section>
     </>

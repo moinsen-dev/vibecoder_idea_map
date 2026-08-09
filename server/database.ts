@@ -190,6 +190,17 @@ export type MemberOrganization = {
   verification: OrganizationVerificationRecord | null;
 };
 
+export type PrivacyHoldRecord = {
+  id: string;
+  targetKind: 'actor' | 'claim' | 'appeal';
+  targetId: string;
+  reasonCode: string;
+  reviewAt: string;
+  expiresAt: string;
+  releasedAt: string | null;
+  createdAt: string;
+};
+
 export type RetentionResult = {
   deletedSubmissions: number;
   anonymizedPublishedSubmissions: number;
@@ -201,9 +212,15 @@ export type RetentionResult = {
   deletedClaimChallenges: number;
   redactedClaimEvidence: number;
   redactedOrganizationEvidence: number;
+  expiredClaimTransfers: number;
+  deletedTerminalClaimTransfers: number;
   deletedTerminalClaims: number;
+  deletedTerminalOrganizationVerifications: number;
+  deletedRevokedOrganizationMemberships: number;
   deletedAppeals: number;
   deletedAccountActions: number;
+  purgedHeldActorTombstones: number;
+  deletedOrphanedOrganizations: number;
   deletedPrivacyHolds: number;
 };
 
@@ -747,6 +764,16 @@ export class IdeaDatabase {
         SET proof_digest = NULL
         WHERE evidence_delete_after < ? AND proof_digest IS NOT NULL
       `).run(now).changes;
+      const expiredClaimTransfers = this.raw.prepare(`
+        UPDATE claim_transfers
+        SET status = 'expired', updated_at = expires_at
+        WHERE status = 'pending' AND expires_at < ?
+      `).run(now).changes;
+      const deletedTerminalClaimTransfers = this.raw.prepare(`
+        DELETE FROM claim_transfers
+        WHERE status IN ('accepted', 'declined', 'expired', 'cancelled')
+          AND updated_at < ?
+      `).run(terminalClaimCutoff).changes;
       const deletedTerminalClaims = this.raw.prepare(`
         DELETE FROM project_claims_v2
         WHERE status IN ('rejected', 'revoked', 'withdrawn') AND updated_at < ?
@@ -761,6 +788,14 @@ export class IdeaDatabase {
               AND a.status = 'pending'
           )
       `).run(terminalClaimCutoff, now).changes;
+      const deletedTerminalOrganizationVerifications = this.raw.prepare(`
+        DELETE FROM organization_verifications
+        WHERE status IN ('rejected', 'revoked') AND updated_at < ?
+      `).run(terminalClaimCutoff).changes;
+      const deletedRevokedOrganizationMemberships = this.raw.prepare(`
+        DELETE FROM organization_memberships
+        WHERE status = 'revoked' AND COALESCE(revoked_at, updated_at) < ?
+      `).run(terminalClaimCutoff).changes;
       const deletedAppeals = this.raw.prepare(`
         DELETE FROM moderation_appeals
         WHERE status IN ('resolved', 'rejected', 'withdrawn')
@@ -780,6 +815,43 @@ export class IdeaDatabase {
               AND h.released_at IS NULL AND h.expires_at >= ?
           )
       `).run(moderationCutoff, now).changes;
+      const purgedHeldActorTombstones = this.raw.prepare(`
+        DELETE FROM actors
+        WHERE actor_type = 'person'
+          AND id IN (
+            SELECT actor_id FROM member_accounts WHERE status = 'deleted'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM privacy_holds h
+            WHERE h.target_kind = 'actor' AND h.target_id = actors.id
+              AND h.released_at IS NULL AND h.expires_at >= ?
+          )
+      `).run(now).changes;
+      const deletedOrphanedOrganizations = this.raw.prepare(`
+        DELETE FROM actors
+        WHERE actor_type = 'organization'
+          AND NOT EXISTS (
+            SELECT 1 FROM organization_memberships m
+            WHERE m.organization_actor_id = actors.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM organization_verifications v
+            WHERE v.organization_actor_id = actors.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM project_claims_v2 c
+            WHERE c.claimant_actor_id = actors.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM claim_transfers t
+            WHERE t.target_actor_id = actors.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM privacy_holds h
+            WHERE h.target_kind = 'actor' AND h.target_id = actors.id
+              AND h.released_at IS NULL AND h.expires_at >= ?
+          )
+      `).run(now).changes;
       const deletedPrivacyHolds = this.raw.prepare(`
         DELETE FROM privacy_holds
         WHERE (released_at IS NOT NULL AND released_at < ?)
@@ -796,12 +868,40 @@ export class IdeaDatabase {
         deletedClaimChallenges,
         redactedClaimEvidence,
         redactedOrganizationEvidence,
+        expiredClaimTransfers,
+        deletedTerminalClaimTransfers,
         deletedTerminalClaims,
+        deletedTerminalOrganizationVerifications,
+        deletedRevokedOrganizationMemberships,
         deletedAppeals,
         deletedAccountActions,
+        purgedHeldActorTombstones,
+        deletedOrphanedOrganizations,
         deletedPrivacyHolds,
       };
     })();
+  }
+
+  previewRetention(
+    policy: {
+      rejectedSubmissionDays: number;
+      eventDays: number;
+      reportDays: number;
+    },
+    now = Date.now(),
+  ): RetentionResult {
+    const rollback = Symbol('retention-preview-rollback');
+    let result: RetentionResult | null = null;
+    try {
+      this.raw.transaction(() => {
+        result = this.applyRetention(policy, now);
+        throw rollback;
+      })();
+    } catch (error) {
+      if (error !== rollback) throw error;
+    }
+    if (!result) throw new Error('Retention preview did not complete');
+    return result;
   }
 
   private addAccountAction(
@@ -877,7 +977,8 @@ export class IdeaDatabase {
   }
 
   suspendMember(actorId: string, reasonCode: string, reviewAt: number, now = Date.now()): boolean {
-    if (!reasonCode.trim() || !Number.isFinite(reviewAt) || reviewAt <= now) {
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(reasonCode)
+      || !Number.isFinite(reviewAt) || reviewAt <= now) {
       throw new Error('Suspension reason and future review date are required');
     }
     return this.raw.transaction(() => {
@@ -892,7 +993,9 @@ export class IdeaDatabase {
   }
 
   reinstateMember(actorId: string, reasonCode: string, now = Date.now()): boolean {
-    if (!reasonCode.trim()) throw new Error('Reinstatement reason is required');
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(reasonCode)) {
+      throw new Error('Bounded reinstatement reason is required');
+    }
     return this.raw.transaction(() => {
       const policyCount = (this.raw.prepare(`
         SELECT COUNT(DISTINCT event_type) AS count FROM account_policy_events
@@ -1288,7 +1391,51 @@ export class IdeaDatabase {
         status, decisionCode, now, status, now, status, now,
         now + 30 * 24 * 60 * 60 * 1000, id, status, status,
       ).changes;
-      return changed === 1;
+      if (changed !== 1) return false;
+      if (status === 'revoked') {
+        const verification = this.getOrganizationVerification(id)!;
+        const stillVerified = this.raw.prepare(`
+          SELECT 1 FROM organization_verifications
+          WHERE organization_actor_id = ? AND status = 'verified'
+          LIMIT 1
+        `).get(verification.organizationActorId);
+        if (!stillVerified) {
+          const claims = this.raw.prepare(`
+            SELECT id, status FROM project_claims_v2
+            WHERE claimant_actor_id = ?
+              AND status IN ('pending', 'needs_reverification', 'verified')
+          `).all(verification.organizationActorId) as Array<{
+            id: string;
+            status: ProjectClaimStatus;
+          }>;
+          for (const claim of claims) {
+            const nextStatus = claim.status === 'verified' ? 'revoked' : 'withdrawn';
+            this.raw.prepare(`
+              UPDATE project_claims_v2
+              SET status = ?, decision_code = 'organization_verification_revoked',
+                  revoked_at = ?, updated_at = ?
+              WHERE id = ?
+            `).run(nextStatus, now, now, claim.id);
+            this.raw.prepare(`
+              UPDATE claim_challenges SET status = 'failed'
+              WHERE claim_id = ? AND status = 'pending'
+            `).run(claim.id);
+            this.raw.prepare(`
+              INSERT INTO claim_events
+                (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+              VALUES (?, ?, NULL, 'system', ?, ?, 'organization_verification_revoked', ?)
+            `).run(randomUUID(), claim.id, claim.status, nextStatus, now);
+          }
+          this.raw.prepare(`
+            UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
+            WHERE status = 'pending'
+              AND (target_actor_id = ? OR source_claim_id IN (
+                SELECT id FROM project_claims_v2 WHERE claimant_actor_id = ?
+              ))
+          `).run(now, verification.organizationActorId, verification.organizationActorId);
+        }
+      }
+      return true;
     })();
   }
 
@@ -1488,6 +1635,12 @@ export class IdeaDatabase {
             revoked_at = CASE WHEN ? IN ('revoked', 'withdrawn') THEN ? ELSE revoked_at END
         WHERE id = ?
       `).run(status, method, decisionCode, now, status, now, status, now, claimId);
+      if (status !== 'verified') {
+        this.raw.prepare(`
+          UPDATE claim_challenges SET status = 'failed'
+          WHERE claim_id = ? AND status = 'pending'
+        `).run(claimId);
+      }
       this.raw.prepare(`
         INSERT INTO claim_events
           (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
@@ -2065,6 +2218,15 @@ export class IdeaDatabase {
     return rows.map((row) => this.getModerationAppeal(row.id)!);
   }
 
+  listModerationAppealsForActor(actorId: string): ModerationAppeal[] {
+    const rows = this.raw.prepare(`
+      SELECT id FROM moderation_appeals
+      WHERE appellant_actor_id = ?
+      ORDER BY updated_at DESC, id
+    `).all(actorId) as Array<{ id: string }>;
+    return rows.map((row) => this.getModerationAppeal(row.id)!);
+  }
+
   resolveModerationAppeal(
     id: string,
     status: 'resolved' | 'rejected',
@@ -2088,8 +2250,11 @@ export class IdeaDatabase {
     reviewAt: number,
     expiresAt: number,
     now = Date.now(),
+    holdId: string = randomUUID(),
   ): string {
-    if (!targetId.trim() || !reasonCode.trim() || reviewAt <= now || expiresAt < reviewAt
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(holdId)
+      || !targetId.trim() || !/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(reasonCode)
+      || reviewAt <= now || expiresAt < reviewAt
       || reviewAt > now + 365 * 24 * 60 * 60 * 1000
       || expiresAt > now + 2 * 365 * 24 * 60 * 60 * 1000) {
       throw new Error('Hold target, reason, future review, and expiry are required');
@@ -2100,13 +2265,48 @@ export class IdeaDatabase {
         ? this.raw.prepare('SELECT 1 FROM project_claims_v2 WHERE id = ?').get(targetId)
         : this.raw.prepare('SELECT 1 FROM moderation_appeals WHERE id = ?').get(targetId);
     if (!targetExists) throw new Error('Privacy hold target not found');
-    const id = randomUUID();
     this.raw.prepare(`
       INSERT INTO privacy_holds
         (id, target_kind, target_id, reason_code, review_at, expires_at, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(id, targetKind, targetId, reasonCode, reviewAt, expiresAt, now);
-    return id;
+    `).run(holdId, targetKind, targetId, reasonCode, reviewAt, expiresAt, now);
+    return holdId;
+  }
+
+  listPrivacyHolds(activeOnly = true, now = Date.now()): PrivacyHoldRecord[] {
+    const rows = (activeOnly
+      ? this.raw.prepare(`
+          SELECT id, target_kind, target_id, reason_code, review_at, expires_at,
+                 released_at, created_at
+          FROM privacy_holds
+          WHERE released_at IS NULL AND expires_at >= ?
+          ORDER BY review_at, id
+        `).all(now)
+      : this.raw.prepare(`
+          SELECT id, target_kind, target_id, reason_code, review_at, expires_at,
+                 released_at, created_at
+          FROM privacy_holds
+          ORDER BY created_at DESC, id
+        `).all()) as Array<{
+          id: string;
+          target_kind: PrivacyHoldRecord['targetKind'];
+          target_id: string;
+          reason_code: string;
+          review_at: number;
+          expires_at: number;
+          released_at: number | null;
+          created_at: number;
+        }>;
+    return rows.map((row) => ({
+      id: row.id,
+      targetKind: row.target_kind,
+      targetId: row.target_id,
+      reasonCode: row.reason_code,
+      reviewAt: new Date(row.review_at).toISOString(),
+      expiresAt: new Date(row.expires_at).toISOString(),
+      releasedAt: iso(row.released_at),
+      createdAt: new Date(row.created_at).toISOString(),
+    }));
   }
 
   releasePrivacyHold(id: string, now = Date.now()): boolean {
@@ -2319,18 +2519,61 @@ export class IdeaDatabase {
         WHERE claimant_actor_id = ?
           AND status IN ('pending', 'needs_reverification', 'verified')
       `).all(actorId) as Array<{ id: string; status: ProjectClaimStatus }>;
+      const orphanedOrganizations = this.raw.prepare(`
+        SELECT membership.organization_actor_id AS id
+        FROM organization_memberships membership
+        WHERE membership.member_actor_id = ?
+          AND membership.role = 'owner'
+          AND membership.status = 'active'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM organization_memberships other_owner
+            WHERE other_owner.organization_actor_id = membership.organization_actor_id
+              AND other_owner.member_actor_id <> ?
+              AND other_owner.role = 'owner'
+              AND other_owner.status = 'active'
+          )
+      `).all(actorId, actorId) as Array<{ id: string }>;
+      const orphanedOrganizationClaims: Array<{ id: string; status: ProjectClaimStatus }> = [];
+      for (const organization of orphanedOrganizations) {
+        this.raw.prepare(`
+          UPDATE organization_verifications
+          SET status = CASE WHEN status = 'verified' THEN 'revoked' ELSE 'rejected' END,
+              decision_code = 'accountable_owner_deleted',
+              revoked_at = CASE WHEN status = 'verified' THEN ? ELSE revoked_at END,
+              evidence_delete_after = ?, updated_at = ?
+          WHERE organization_actor_id = ? AND status IN ('pending', 'verified')
+        `).run(now, now + 30 * 24 * 60 * 60 * 1000, now, organization.id);
+        orphanedOrganizationClaims.push(...this.raw.prepare(`
+          SELECT id, status FROM project_claims_v2
+          WHERE claimant_actor_id = ?
+            AND status IN ('pending', 'needs_reverification', 'verified')
+        `).all(organization.id) as Array<{ id: string; status: ProjectClaimStatus }>);
+        this.raw.prepare(`
+          UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
+          WHERE status = 'pending'
+            AND (target_actor_id = ? OR source_claim_id IN (
+              SELECT id FROM project_claims_v2 WHERE claimant_actor_id = ?
+            ))
+        `).run(now, organization.id, organization.id);
+      }
+      const claimsToDeactivate = [...activeClaims, ...orphanedOrganizationClaims];
       const insertClaimEvent = this.raw.prepare(`
         INSERT INTO claim_events
           (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
         VALUES (?, ?, ?, 'system', ?, ?, 'account_deleted', ?)
       `);
-      for (const claim of activeClaims) {
+      for (const claim of claimsToDeactivate) {
         const nextStatus = claim.status === 'verified' ? 'revoked' : 'withdrawn';
         this.raw.prepare(`
           UPDATE project_claims_v2
           SET status = ?, decision_code = 'account_deleted', updated_at = ?, revoked_at = ?
           WHERE id = ?
         `).run(nextStatus, now, now, claim.id);
+        this.raw.prepare(`
+          UPDATE claim_challenges SET status = 'failed'
+          WHERE claim_id = ? AND status = 'pending'
+        `).run(claim.id);
         insertClaimEvent.run(randomUUID(), claim.id, actorId, claim.status, nextStatus, now);
       }
       this.raw.prepare(`
@@ -2340,6 +2583,10 @@ export class IdeaDatabase {
             SELECT id FROM project_claims_v2 WHERE claimant_actor_id = ?
           ))
       `).run(now, actorId, actorId);
+      this.raw.prepare(`
+        UPDATE moderation_appeals SET appellant_actor_id = NULL, updated_at = ?
+        WHERE appellant_actor_id = ?
+      `).run(now, actorId);
       const cancelledSubmissions = this.raw.prepare(`
         UPDATE submissions
         SET status = 'failed', decision = NULL, reason_code = 'account_deleted',
@@ -2370,18 +2617,15 @@ export class IdeaDatabase {
           deleted: true,
           retainedUnderHold: true,
           cancelledSubmissions,
-          revokedClaims: activeClaims.length,
+          revokedClaims: claimsToDeactivate.length,
         };
       }
-      this.raw.prepare(`
-        DELETE FROM moderation_appeals WHERE appellant_actor_id = ?
-      `).run(actorId);
       const deleted = this.raw.prepare('DELETE FROM actors WHERE id = ?').run(actorId).changes === 1;
       return {
         deleted,
         retainedUnderHold: false,
         cancelledSubmissions,
-        revokedClaims: activeClaims.length,
+        revokedClaims: claimsToDeactivate.length,
       };
     })();
   }

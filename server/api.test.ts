@@ -154,6 +154,39 @@ describe('Idea Map HTTP API', () => {
     });
   });
 
+  it('shows a bounded account restriction and keeps its appeal private', async () => {
+    const runtime = fixtureRuntime();
+    const session = await activate(runtime, 'suspended-member');
+    expect(runtime.database.suspendMember(
+      session.actor.id, 'risk_review', Date.now() + 24 * 60 * 60 * 1000,
+    )).toBe(true);
+
+    const suspended = await getSession(runtime, 'suspended-member');
+    expect(suspended).toMatchObject({
+      account: { status: 'suspended', suspensionReasonCode: 'risk_review' },
+      canPublish: false,
+    });
+    const created = await request(runtime.app).post('/api/account/appeals')
+      .set(mutationHeaders(suspended, 'suspended-member'))
+      .send({ reason: 'decision_incorrect' }).expect(202);
+    expect(created.body.appeal).toMatchObject({
+      targetKind: 'account',
+      targetId: session.actor.id,
+      appellantActorId: session.actor.id,
+      reasonCode: 'decision_incorrect',
+      status: 'pending',
+    });
+    const duplicate = await request(runtime.app).post('/api/account/appeals')
+      .set(mutationHeaders(suspended, 'suspended-member'))
+      .send({ reason: 'new_evidence' }).expect(202);
+    expect(duplicate.body.appeal.id).toBe(created.body.appeal.id);
+    const privateAppeals = await request(runtime.app).get('/api/account/appeals')
+      .set(identityHeaders('suspended-member')).expect(200);
+    expect(privateAppeals.body.appeals).toHaveLength(1);
+    const publicIdeas = await request(runtime.app).get('/api/ideas').expect(200);
+    expect(JSON.stringify(publicIdeas.body)).not.toContain(created.body.appeal.id);
+  });
+
   it('returns from Access sign-in only to a validated same-origin relative path', async () => {
     const runtime = fixtureRuntime();
     await request(runtime.app).get('/api/account/session?returnTo=/explore?from=account')
@@ -327,7 +360,7 @@ describe('Idea Map HTTP API', () => {
     expect(verify).toHaveBeenCalledTimes(2);
   });
 
-  it('maps a verified identity to durable creator and tester records and deletes private account data', async () => {
+  it('maps a verified identity to durable creator records and deletes private account data', async () => {
     const config = loadConfig({
       NODE_ENV: 'test', IDEA_MAP_FIXTURES: '1', IDEA_MAP_SEED: '0',
       CLIENT_HASH_SECRET: 'test-client-hash-secret-at-least-32', DATABASE_PATH: ':memory:',
@@ -388,12 +421,13 @@ describe('Idea Map HTTP API', () => {
       claimantActorId: me.body.session.actor.id,
       status: 'verified',
     }));
-    const connection = await request(runtime.app).post(`/api/account/ideas/${ideaId}/connections`)
-      .set(mutationHeaders(session)).send({ intent: 'test' }).expect(202);
+    await request(runtime.app).post(`/api/account/ideas/${ideaId}/connections`)
+      .set(mutationHeaders(session)).send({ intent: 'test' }).expect(404);
     expect(claim.body.claim).toMatchObject({
       ideaId, claimantActorId: me.body.session.actor.id, claimantKind: 'person', status: 'pending',
     });
-    expect(connection.body.connection).toMatchObject({ ideaId, actorId: me.body.session.actor.id, consentStatus: 'granted' });
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM connection_intents').get())
+      .toEqual({ count: 0 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM actors').get()).toEqual({ count: 1 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM auth_identities').get()).toEqual({ count: 1 });
     expect(runtime.database.raw.prepare(`SELECT id, status, method FROM project_claims_v2 WHERE id = ?`).get(claim.body.claim.id))

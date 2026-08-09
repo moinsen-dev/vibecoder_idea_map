@@ -235,6 +235,83 @@ describe('V2.1 trust data foundation', () => {
     database.close();
   });
 
+  it('revokes an orphaned organization trust chain but preserves an accountable co-owner', () => {
+    const now = Date.UTC(2026, 7, 8, 12, 30);
+    const database = new IdeaDatabase(':memory:', false);
+    const soleOwner = createMember(database, 'sole-owner', now);
+    const organization = database.createOrganization(soleOwner.id, 'Sole Owner Org', now + 1);
+    const idea = publishIdea(database, 'orphaned-organization-project', now);
+    const verificationId = database.createOrganizationVerification(
+      organization.id, soleOwner.id, 'example.org', 'well_known_https', 'a'.repeat(64), now + 2,
+    );
+    expect(database.setOrganizationVerificationStatus(
+      verificationId, 'verified', 'well_known_match', now + 3,
+    )).toBe(true);
+    const claim = database.createProjectClaim(
+      idea.id, organization.id, soleOwner.id, now + 4,
+    )!;
+    expect(database.setProjectClaimStatus(
+      claim.id, 'verified', 'well_known_match', 'system', soleOwner.id,
+      'well_known_https', now + 5,
+    )?.status).toBe('verified');
+    const appeal = database.createModerationAppeal(
+      'claim', claim.id, soleOwner.id, 'control_dispute', now + 6,
+    );
+    expect(database.listIdeas()[0].trust.claim).toBe('verified_organization');
+
+    const deletion = database.deleteActorData(soleOwner.id, now + 7);
+
+    expect(deletion.revokedClaims).toBe(1);
+    expect(database.getOrganizationVerification(verificationId)).toMatchObject({
+      status: 'revoked', decisionCode: 'accountable_owner_deleted',
+    });
+    expect(database.getProjectClaim(claim.id)).toMatchObject({
+      claimantActorId: organization.id,
+      status: 'revoked',
+      decisionCode: 'account_deleted',
+    });
+    expect(database.getModerationAppeal(appeal.id)).toMatchObject({
+      status: 'pending', appellantActorId: null,
+    });
+    expect(database.listIdeas()[0].trust.claim).toBe('revoked');
+
+    const firstOwner = createMember(database, 'first-co-owner', now + 10);
+    const secondOwner = createMember(database, 'second-co-owner', now + 10);
+    const sharedOrganization = database.createOrganization(
+      firstOwner.id, 'Shared Owner Org', now + 11,
+    );
+    database.addOrganizationMember(
+      sharedOrganization.id, secondOwner.id, 'owner', firstOwner.id, now + 12,
+    );
+    const sharedVerificationId = database.createOrganizationVerification(
+      sharedOrganization.id, firstOwner.id, 'shared.example.org',
+      'well_known_https', 'b'.repeat(64), now + 13,
+    );
+    database.setOrganizationVerificationStatus(
+      sharedVerificationId, 'verified', 'well_known_match', now + 14,
+    );
+
+    database.deleteActorData(firstOwner.id, now + 15);
+
+    expect(database.getOrganizationVerification(sharedVerificationId)?.status).toBe('verified');
+    expect(database.listOrganizationsForMember(secondOwner.id)).toHaveLength(1);
+
+    const orphanOwner = createMember(database, 'empty-organization-owner', now + 16);
+    const emptyOrganization = database.createOrganization(
+      orphanOwner.id, 'Empty Organization', now + 17,
+    );
+    database.deleteActorData(orphanOwner.id, now + 18);
+    expect(database.raw.prepare('SELECT 1 FROM actors WHERE id = ?').get(emptyOrganization.id))
+      .toBeDefined();
+    const retention = database.applyRetention({
+      rejectedSubmissionDays: 30, eventDays: 30, reportDays: 90,
+    }, now + 19);
+    expect(retention.deletedOrphanedOrganizations).toBe(1);
+    expect(database.raw.prepare('SELECT 1 FROM actors WHERE id = ?').get(emptyOrganization.id))
+      .toBeUndefined();
+    database.close();
+  });
+
   it('keeps only a scrubbed pseudonymous tombstone when an active hold blocks full deletion', () => {
     const now = Date.UTC(2026, 7, 8, 13);
     const database = new IdeaDatabase(':memory:', false);
@@ -242,7 +319,7 @@ describe('V2.1 trust data foundation', () => {
     const submission = database.createSubmissionForActor(
       'https://example.org/held-project', 'example.org', 'held-network', actor.id, now + 1,
     );
-    database.createPrivacyHold(
+    const holdId = database.createPrivacyHold(
       'actor', actor.id, 'active_dispute', now + DAY, now + 30 * DAY, now + 2,
     );
 
@@ -267,6 +344,14 @@ describe('V2.1 trust data foundation', () => {
     `).get(actor.id)).toEqual({ count: 0 });
     expect(database.submissionActorId(submission.id)).toBe(actor.id);
     expect(database.getSubmissionRow(submission.id)?.status).toBe('failed');
+
+    expect(database.releasePrivacyHold(holdId, now + 4)).toBe(true);
+    const retention = database.applyRetention({
+      rejectedSubmissionDays: 30, eventDays: 30, reportDays: 90,
+    }, now + 5);
+    expect(retention.purgedHeldActorTombstones).toBe(1);
+    expect(database.raw.prepare('SELECT 1 FROM actors WHERE id = ?').get(actor.id)).toBeUndefined();
+    expect(database.submissionActorId(submission.id)).toBeNull();
     database.close();
   });
 

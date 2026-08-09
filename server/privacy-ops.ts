@@ -1,18 +1,31 @@
 import { IdeaDatabase } from './database.js';
 import { loadConfig } from './config.js';
 import { runTrustOperatorCommand, TRUST_OPERATOR_USAGE } from './operator-commands.js';
+import { applyRightsReplay, prepareRightsReplay, previewRightsReplay } from './rights-replay.js';
+import { latestSchemaVersion } from './migrations.js';
 
 const config = loadConfig();
-const database = new IdeaDatabase(config.dbPath, false);
-const [command, first, second] = process.argv.slice(2);
+const [command, first, second, third] = process.argv.slice(2);
+let database: IdeaDatabase | null = null;
 
 function finish(value: unknown, exitCode = 0): never {
-  database.close();
+  database?.close();
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
   process.exit(exitCode);
 }
 
 try {
+  if (command === 'replay-rights' && first && second) {
+    if (third && third !== '--apply') throw new Error('Use --apply to execute a validated rights replay');
+    const prepared = prepareRightsReplay(first, second, config.dbPath);
+    if (prepared.snapshotSchemaVersion !== latestSchemaVersion) {
+      throw new Error('Rights replay requires an application matching the restored schema');
+    }
+    if (third !== '--apply') finish(previewRightsReplay(prepared));
+    database = new IdeaDatabase(config.dbPath, false);
+    finish({ mode: 'applied', ...applyRightsReplay(database, prepared) });
+  }
+  database = new IdeaDatabase(config.dbPath, false);
   if (command === 'list-reports') {
     finish({ reports: database.listPendingIdeaReports() });
   }
@@ -28,13 +41,24 @@ try {
   if (command === 'delete-actor' && first) {
     finish({ actorId: first, ...database.deleteActorData(first) });
   }
+  const retentionPolicy = {
+    rejectedSubmissionDays: config.rejectedSubmissionRetentionDays,
+    eventDays: config.eventRetentionDays,
+    reportDays: config.reportRetentionDays,
+  };
+  if (command === 'preview-retention') {
+    finish({ mode: 'preview', result: database.previewRetention(retentionPolicy) });
+  }
+  if (command === 'run-retention') {
+    finish({ mode: 'applied', result: database.applyRetention(retentionPolicy) });
+  }
   const trustResult = runTrustOperatorCommand(database, process.argv.slice(2));
   if (trustResult) finish(trustResult);
   finish({
-    error: `Usage: list-reports | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | ${TRUST_OPERATOR_USAGE}`,
+    error: `Usage: list-reports | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | preview-retention | run-retention | replay-rights <manifest.json> <journal.jsonl> [--apply] | ${TRUST_OPERATOR_USAGE}`,
   }, 2);
 } catch (error) {
-  database.close();
+  database?.close();
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exit(1);
 }

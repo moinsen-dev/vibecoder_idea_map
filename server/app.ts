@@ -59,13 +59,15 @@ const claimTransferSchema = z.object({ targetActorId: z.string().uuid() }).stric
 const claimAppealSchema = z.object({
   reason: z.enum(['decision_incorrect', 'new_evidence', 'control_restored', 'other']),
 }).strict();
+const accountAppealSchema = z.object({
+  reason: z.enum(['decision_incorrect', 'new_evidence', 'account_secured', 'other']),
+}).strict();
 const organizationSchema = z.object({ displayName: z.string().trim().min(1).max(120) }).strict();
 const organizationMemberSchema = z.object({
   memberActorId: z.string().uuid(),
   role: z.enum(['owner', 'admin']),
 }).strict();
 const organizationVerificationSchema = z.object({ domain: z.string().trim().min(3).max(253) }).strict();
-const testerIntentSchema = z.object({ intent: z.literal('test').default('test') }).strict();
 const ideaReportSchema = z.object({
   kind: z.enum(['personal_data', 'incorrect', 'rights', 'illegal', 'other']),
   details: z.string().trim().max(1000).optional(),
@@ -242,6 +244,40 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   };
   app.get('/api/account/session', getAccountSession);
   app.get('/api/account/me', getAccountSession);
+
+  app.get('/api/account/appeals', async (request, response, next) => {
+    try {
+      const { identity, actor } = await accountContext(request);
+      members.session(actor, identity);
+      response.json({ appeals: database.listModerationAppealsForActor(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/appeals', async (request, response, next) => {
+    try {
+      const body = accountAppealSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Select a bounded appeal reason.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      const session = members.session(actor, identity);
+      if (session.account.status !== 'suspended') {
+        throw new AppError('APPEAL_NOT_ALLOWED', 'This account has no appealable restriction.', 409);
+      }
+      let appeal;
+      try {
+        appeal = database.createModerationAppeal(
+          'account', actor.id, actor.id, body.data.reason,
+        );
+      } catch (error) {
+        trustActionFailed(error, 'APPEAL_NOT_ALLOWED', 'This account restriction cannot be appealed.');
+      }
+      response.status(202).json({ appeal });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.post('/api/account/activation', async (request, response, next) => {
     try {
@@ -549,21 +585,6 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
         trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be cancelled by the current account.');
       }
       response.status(204).end();
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  app.post('/api/account/ideas/:id/connections', async (request, response, next) => {
-    try {
-      const body = testerIntentSchema.safeParse(request.body ?? {});
-      if (!body.success) throw new AppError('INVALID_INPUT', 'Invalid connection intent.', 400);
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
-      members.requirePublishable(actor, identity);
-      const connection = database.createConnectionIntent(request.params.id, actor.id);
-      if (!connection) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
-      response.status(202).json({ connection });
     } catch (error) {
       next(error);
     }

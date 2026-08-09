@@ -1,10 +1,13 @@
 # Idea Map — Architecture
 
 Status: implemented V1/schema-3 production runtime plus a local, non-live
-schema-7 V2.1 T1/T2 candidate. Verified-member session, activation,
-publication, private status, deletion, and public trust metadata exist locally.
-Their browser/legal/OTP/deployment gates and all proof-based ownership,
-matching, distribution, and house-promotion work remain open.
+schema-7 V2.1 T1-through-technical-T4 candidate. Verified-member publication,
+revocable project and organization proof, transfer, private appeal, bounded
+operator controls, deletion, retention, and restore-safe rights replay exist
+locally. T2 browser acceptance and automated T3/recovery evidence are green;
+controlled real-domain proof, qualified legal review, full V2.1 release
+acceptance, deployment, and public verification remain open. Matching,
+distribution, and house promotion remain absent.
 
 ## Stack
 
@@ -57,13 +60,16 @@ Reporter email and details are optional and never returned by the public API.
 Reports are protected by Turnstile, a separate three-per-hour pseudonymous
 network limit, and a 24-hour duplicate check per idea.
 
-Schema versions 4–6 add the V2.1 private trust data foundation: member lifecycle and
-policy events, private submission attribution and member limits, organization
-control, project claims/challenges/evidence/transfers/events, moderation
-appeals, and scoped privacy holds. T2 uses the member/policy/attribution tables
-for `/api/account/session`, activation, protected submission/status, and
-account deletion. The old anonymous POST returns `AUTH_REQUIRED` before side
-effects; legacy claim writes remain mirrored into `project_claims_v2` until T3.
+Schema versions 4–6 add the V2.1 private trust data foundation: member lifecycle
+and policy events, private submission attribution and member limits,
+organization control, project claims/challenges/evidence/transfers/events,
+moderation appeals, and scoped privacy holds. The runtime uses these tables for
+session, activation, protected publication, project/organization proof,
+transfer, appeal, operator review, and account deletion. The old anonymous POST
+returns `AUTH_REQUIRED` before side effects. Schema-2 claims are imported with
+stable IDs; current reads and writes use `project_claims_v2`. The legacy
+`connection_intents` foundation has no V2.1 HTTP mutation route.
+
 Schema 7 adds a non-identifying, durable verified-member-gate marker so account
 deletion can detach the actor without relabelling the publication as legacy.
 
@@ -104,6 +110,11 @@ The model output contains:
 AI classification never overrides hard URL policy, duplicate detection, schema
 validation, rate limits, or global inference limits.
 
+Project and organization proof acquisition reuses the same validated-address,
+DNS/rebinding, redirect, HTTPS, MIME, timeout, and byte boundaries. A proof
+token is returned once to the claimant and only its SHA-256 digest is stored.
+Proof acquisition cannot enable a general production network bypass.
+
 ## Live view
 
 Publication inserts an event in the same transaction as the ideas. `/api/events`
@@ -132,12 +143,18 @@ and resumes after an idle delay. Reduced-motion disables both behaviors.
   existing 32-day expiry. Published submissions lose their HMAC client key
   after 32 days without deleting the public idea or its immutable revisions.
 - Trust-foundation retention expires member counters and challenges, minimizes
-  resolved evidence, and removes terminal claims, appeals, and account actions
-  after their documented windows unless a scoped active hold applies.
+  resolved evidence, and removes terminal claims, transfers, organization
+  verifications/memberships, appeals, and account actions after their documented
+  windows. A scoped hold can delay only its supported actor, claim, or appeal
+  target; released/expired actor tombstones and unreferenced organizations are
+  purged automatically.
 - Allow an authenticated actor operation to cancel unpublished work, remove
   private identity/attribution, and revoke claim-management rights while
-  preserving published ideas and immutable revisions. T2 exposes this only on
+  preserving published ideas and immutable revisions. This is exposed only on
   authenticated `DELETE /api/account/me`.
+- Keep appeal reasons, claimant identity, proof material, organization
+  membership, and operator decisions out of public DTOs. Public trust output is
+  a bounded allowlist of submission, AI-interpretation, and claim states.
 
 ## Operations
 
@@ -145,11 +162,15 @@ and resumes after an idle delay. Reduced-motion disables both behaviors.
   readiness.
 - Docker healthchecks cover the app and Ollama.
 - The SQLite volume survives application recreation.
-- A documented read-only backup command copies the database using SQLite's
-  backup mechanism or a quiesced volume copy.
+- A documented backup command uses SQLite's backup mechanism and emits a
+  mode-restricted manifest with schema/table counts, integrity result, SHA-256,
+  and the snapshot-start replay boundary.
 - Production backups use a checked 35-day rolling window. Retention pruning
   only targets exact `idea-map-YYYYMMDDTHHMMSSZ.sqlite` snapshots inside the
   configured backup directory.
+- Restore operations bind the input to its schema-7 manifest and SHA-256, then
+  preview and atomically replay the bounded post-snapshot JSONL rights journal.
+  A second replay is required to prove idempotence before traffic reopens.
 - Model download is an explicit one-time local operation, not a paid service.
 
 ## Dependency and performance budgets

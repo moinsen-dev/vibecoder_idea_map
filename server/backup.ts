@@ -17,6 +17,7 @@ mkdirSync(backupDir, { recursive: true });
 const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 const backupName = `idea-map-${timestamp}.sqlite`;
 const backupPath = join(backupDir, backupName);
+const snapshotStartedAt = new Date().toISOString();
 
 const source = new Database(databasePath, { readonly: true, fileMustExist: true });
 await source.backup(backupPath);
@@ -74,6 +75,7 @@ const sha256 = createHash('sha256').update(readFileSync(backupPath)).digest('hex
 const manifest = {
   format: 'idea-map-sqlite-backup-v1',
   createdAt: new Date().toISOString(),
+  snapshotStartedAt,
   databaseFile: basename(backupPath),
   sha256,
   schemaVersion,

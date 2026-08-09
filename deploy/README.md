@@ -109,9 +109,11 @@ docker compose --env-file .env.production -f compose.production.yaml exec app \
 
 For an account erasure request, first locate the actor and then delete it. The
 delete cancels queued/processing member submissions, removes private submitter
-attribution, and cascades through identities, claims, and connection intents.
+attribution, deidentifies personal claims and appeals, and invalidates the
+verification and claims of an organization that loses its sole active owner.
 Published ideas and immutable revisions remain unless separately archived or
-removed through the rights process:
+removed through the rights process. Record the corresponding rights-replay
+journal entry before executing the mutation:
 
 ```bash
 docker compose --env-file .env.production -f compose.production.yaml exec app \
@@ -120,7 +122,77 @@ docker compose --env-file .env.production -f compose.production.yaml exec app \
   node dist-server/privacy-ops.js delete-actor ACTOR_ID
 ```
 
-Before restoring a backup, retain the monitored privacy mailbox and the list of
-requests received after the snapshot timestamp. After restore, reapply every
-archive, correction, objection, and account deletion before reopening public
-traffic.
+Trust and moderation operations use opaque IDs, bounded reason codes, HTTPS
+evidence URLs, and SHA-256 digests. Raw proof tokens, email addresses, free-form
+evidence, and reporter details must not enter command history or shared logs:
+
+```bash
+node dist-server/privacy-ops.js list-claims pending
+node dist-server/privacy-ops.js revoke-claim CLAIM_ID control_lost
+node dist-server/privacy-ops.js list-appeals pending
+node dist-server/privacy-ops.js resolve-appeal APPEAL_ID resolved decision_changed
+node dist-server/privacy-ops.js list-organization-verifications pending
+node dist-server/privacy-ops.js resolve-organization-verification VERIFICATION_ID revoked domain_control_lost
+node dist-server/privacy-ops.js suspend-member ACTOR_ID risk_review 2026-08-20T12:00:00Z
+node dist-server/privacy-ops.js reinstate-member ACTOR_ID review_complete
+node dist-server/privacy-ops.js create-hold claim CLAIM_ID active_dispute 2026-08-20T12:00:00Z 2026-09-20T12:00:00Z HOLD_ID
+node dist-server/privacy-ops.js list-holds active
+node dist-server/privacy-ops.js release-hold HOLD_ID
+node dist-server/privacy-ops.js preview-retention
+node dist-server/privacy-ops.js run-retention
+```
+
+Always compare `preview-retention` with the expected policy classes before
+running retention. A hold must name only the necessary actor, claim, or appeal,
+use an independently journalled hold ID, and have both review and expiry dates.
+
+## Post-restore rights replay
+
+Maintain an access-controlled, append-only JSONL rights journal outside the
+SQLite database, repository, web root, and snapshot directory. Record the
+request before executing its live mutation. Each line contains only a unique
+opaque request ID, an ISO timestamp, an allowlisted action and opaque target
+IDs/bounded reason codes. Supported action shapes are:
+
+```json
+{"version":1,"requestId":"REQ-001","occurredAt":"2026-08-09T12:00:00Z","action":"archive_idea","ideaId":"IDEA_ID"}
+{"version":1,"requestId":"REQ-002","occurredAt":"2026-08-09T12:01:00Z","action":"delete_actor","actorId":"ACTOR_ID"}
+{"version":1,"requestId":"REQ-003","occurredAt":"2026-08-09T12:02:00Z","action":"resolve_report","reportId":"REPORT_ID","status":"resolved"}
+{"version":1,"requestId":"REQ-004","occurredAt":"2026-08-09T12:03:00Z","action":"set_claim_status","claimId":"CLAIM_ID","status":"revoked","decisionCode":"control_lost"}
+{"version":1,"requestId":"REQ-005","occurredAt":"2026-08-09T12:04:00Z","action":"resolve_appeal","appealId":"APPEAL_ID","status":"resolved","decisionCode":"decision_changed"}
+{"version":1,"requestId":"REQ-006","occurredAt":"2026-08-09T12:05:00Z","action":"set_organization_verification_status","verificationId":"VERIFICATION_ID","status":"revoked","decisionCode":"domain_control_lost"}
+{"version":1,"requestId":"REQ-007","occurredAt":"2026-08-09T12:06:00Z","action":"suspend_member","actorId":"ACTOR_ID","reasonCode":"risk_review","reviewAt":"2026-08-20T12:00:00Z"}
+{"version":1,"requestId":"REQ-008","occurredAt":"2026-08-09T12:07:00Z","action":"reinstate_member","actorId":"ACTOR_ID","reasonCode":"review_complete"}
+{"version":1,"requestId":"REQ-009","occurredAt":"2026-08-09T12:08:00Z","action":"create_privacy_hold","holdId":"HOLD_ID","targetKind":"claim","targetId":"CLAIM_ID","reasonCode":"active_dispute","reviewAt":"2026-08-20T12:00:00Z","expiresAt":"2026-09-20T12:00:00Z"}
+{"version":1,"requestId":"REQ-010","occurredAt":"2026-08-09T12:09:00Z","action":"release_privacy_hold","holdId":"HOLD_ID"}
+```
+
+During recovery, keep public traffic and all mutations closed. Restore the
+snapshot bytes and matching manifest without starting the application. Export
+from the authoritative journal every entry newer than the manifest's
+`snapshotStartedAt`; including an action already captured by the online backup
+is safe because replay is idempotent. Preview first:
+
+```bash
+node dist-server/privacy-ops.js replay-rights \
+  /secure/idea-map-SNAPSHOT.sqlite.manifest.json \
+  /secure/rights-after-snapshot.jsonl
+```
+
+The preview fails closed unless the database bytes match the manifest SHA-256,
+the snapshot is schema 7 with `integrity=ok`, and every line, timestamp and
+request ID is valid. Apply only after comparing its action counts to the
+privacy mailbox, then immediately run the same command a second time:
+
+```bash
+node dist-server/privacy-ops.js replay-rights \
+  /secure/idea-map-SNAPSHOT.sqlite.manifest.json \
+  /secure/rights-after-snapshot.jsonl --apply
+```
+
+The first apply is one database transaction and ends with
+`integrity_check=ok`. The second must report zero newly applied actions. Verify
+the expected archived content, deleted identities, revoked claims,
+organization state, reports, appeals and suspensions by opaque ID before
+reopening traffic. A hash mismatch, missing target, state conflict, invalid
+line, partial journal export or non-idempotent second run blocks recovery.

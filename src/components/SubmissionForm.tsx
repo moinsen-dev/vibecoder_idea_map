@@ -16,9 +16,12 @@ interface SubmissionFormProps {
 export function SubmissionForm({ state, url, onUrlChange, onSubmit, turnstileResetKey, account, onAccount }: SubmissionFormProps) {
   const busy = state.kind === 'processing';
   const canPublish = account.kind === 'member' && account.session.canPublish;
+  const suspended = account.kind === 'member' && account.session.account.status === 'suspended';
   const actionLabel = account.kind === 'loading'
     ? 'Checking account'
-    : account.kind === 'member' && !account.session.canPublish
+    : suspended
+      ? 'Account paused'
+      : account.kind === 'member' && !account.session.canPublish
       ? 'Complete setup'
       : account.kind === 'member'
         ? 'Discover'
@@ -52,7 +55,11 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, turnstileRes
       </form>
       {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={turnstileResetKey} onToken={receiveToken} /> : null}
       <p className="submission-trust">
-        {canPublish ? 'Verified member submission · AI interpretation' : 'Verified account required · Browsing stays public'}
+        {canPublish
+          ? 'Verified member submission · AI interpretation'
+          : suspended
+            ? 'Account paused · Browsing and rights reports stay public'
+            : 'Verified account required · Browsing stays public'}
       </p>
       <p className={`submission-message ${state.kind}`} role="status" aria-live="polite">
         {state.message}

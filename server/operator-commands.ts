@@ -10,6 +10,7 @@ const ORGANIZATION_STATUSES = new Set<OrganizationVerificationRecord['status']>(
 const APPEAL_STATUSES = new Set<ModerationAppeal['status']>([
   'pending', 'resolved', 'rejected', 'withdrawn',
 ]);
+const BOUNDED_CODE = /^[a-z0-9][a-z0-9_:-]{0,63}$/;
 
 export const TRUST_OPERATOR_USAGE = [
   'list-claims [status]',
@@ -21,11 +22,16 @@ export const TRUST_OPERATOR_USAGE = [
   'list-organization-verifications [status]',
   'manual-verify-organization <verification-id> <sha256> <decision-code>',
   'resolve-organization-verification <verification-id> <rejected|revoked> <decision-code>',
+  'suspend-member <actor-id> <reason-code> <review-at-iso>',
+  'reinstate-member <actor-id> <reason-code>',
+  'list-holds [active|all]',
+  'create-hold <actor|claim|appeal> <target-id> <reason-code> <review-at-iso> <expires-at-iso> [hold-id]',
+  'release-hold <hold-id>',
 ].join(' | ');
 
 export function runTrustOperatorCommand(
   database: IdeaDatabase,
-  [command, first, second, third, fourth]: string[],
+  [command, first, second, third, fourth, fifth, sixth]: string[],
 ): Record<string, unknown> | null {
   if (command === 'list-claims') {
     if (first && !CLAIM_STATUSES.has(first as ProjectClaimStatus)) {
@@ -82,6 +88,45 @@ export function runTrustOperatorCommand(
       status: second,
       updated: database.setOrganizationVerificationStatus(first, second, third),
     };
+  }
+  if (command === 'suspend-member' && first && second && third) {
+    const reviewAt = Date.parse(third);
+    if (!BOUNDED_CODE.test(second) || !Number.isFinite(reviewAt)) {
+      throw new Error('Bounded suspension reason and ISO review date required');
+    }
+    return {
+      actorId: first,
+      status: 'suspended',
+      updated: database.suspendMember(first, second, reviewAt),
+    };
+  }
+  if (command === 'reinstate-member' && first && second) {
+    if (!BOUNDED_CODE.test(second)) throw new Error('Bounded reinstatement reason required');
+    return {
+      actorId: first,
+      status: 'reinstated',
+      updated: database.reinstateMember(first, second),
+    };
+  }
+  if (command === 'list-holds') {
+    if (first && first !== 'active' && first !== 'all') throw new Error('Invalid privacy hold filter');
+    return { holds: database.listPrivacyHolds(first !== 'all') };
+  }
+  if (command === 'create-hold'
+    && (first === 'actor' || first === 'claim' || first === 'appeal')
+    && second && third && fourth && fifth) {
+    const reviewAt = Date.parse(fourth);
+    const expiresAt = Date.parse(fifth);
+    if (!BOUNDED_CODE.test(third) || !Number.isFinite(reviewAt) || !Number.isFinite(expiresAt)) {
+      throw new Error('Bounded hold reason, review date, and expiry required');
+    }
+    const holdId = database.createPrivacyHold(
+      first, second, third, reviewAt, expiresAt, Date.now(), sixth,
+    );
+    return { hold: database.listPrivacyHolds(false).find((hold) => hold.id === holdId) };
+  }
+  if (command === 'release-hold' && first) {
+    return { holdId: first, released: database.releasePrivacyHold(first) };
   }
   return null;
 }

@@ -74,6 +74,7 @@ export function extractAccountSession(value: unknown): AccountSession | null {
       actorId: text(account.actorId),
       status: status as AccountSession['account']['status'],
       limitTier: limitTier as AccountSession['account']['limitTier'],
+      suspensionReasonCode: text(account.suspensionReasonCode) || null,
     },
     policies: {
       terms: policies.terms === true,

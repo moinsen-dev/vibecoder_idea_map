@@ -29,11 +29,25 @@ export interface AccountSession {
     actorId: string;
     status: 'pending' | 'active' | 'suspended';
     limitTier: 'new' | 'standard' | 'restricted';
+    suspensionReasonCode: string | null;
   };
   policies: { terms: boolean; privacy: boolean; adult: boolean };
   policyVersions: { terms: string; privacy: string; adult: string };
   canPublish: boolean;
   csrfToken: string;
+}
+
+export interface PrivateModerationAppeal {
+  id: string;
+  targetKind: 'account' | 'claim' | 'content';
+  targetId: string;
+  appellantActorId: string | null;
+  reasonCode: string;
+  status: 'pending' | 'resolved' | 'rejected' | 'withdrawn';
+  decisionCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
 }
 
 export interface PrivateProjectClaim {

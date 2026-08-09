@@ -2,7 +2,7 @@ import { CheckCircle2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ACCOUNT_SIGN_IN_HREF } from '../account-navigation';
 import { extractAccountSession, messageFrom, readJson } from '../api';
-import type { AccountState, AccountSession, Idea } from '../types';
+import type { AccountState, AccountSession, Idea, PrivateModerationAppeal } from '../types';
 import { useModalFocusTrap } from './useModalFocusTrap';
 import { TrustWorkspace } from './TrustWorkspace';
 
@@ -34,6 +34,7 @@ export function AccountPanel({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState('');
+  const [appeals, setAppeals] = useState<PrivateModerationAppeal[]>([]);
 
   useEffect(() => {
     setTerms(session?.policies.terms ?? false);
@@ -41,7 +42,19 @@ export function AccountPanel({
     setAdult(session?.policies.adult ?? false);
     setConfirmDelete(false);
     setMessage('');
+    setAppeals([]);
   }, [session?.actor.id, session?.policyVersions.adult, session?.policyVersions.privacy, session?.policyVersions.terms]);
+
+  useEffect(() => {
+    if (!open || !session) return;
+    void fetch('/api/account/appeals', { credentials: 'same-origin' })
+      .then(readJson)
+      .then((value) => {
+        const body = value && typeof value === 'object' ? value as Record<string, unknown> : null;
+        setAppeals(Array.isArray(body?.appeals) ? body.appeals as PrivateModerationAppeal[] : []);
+      })
+      .catch(() => setAppeals([]));
+  }, [open, session?.actor.id]);
 
   useModalFocusTrap({ open, dialogRef: dialog, initialFocusRef: closeButton, onClose });
 
@@ -102,6 +115,30 @@ export function AccountPanel({
     }
   };
 
+  const appealAccount = async () => {
+    if (!session) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const value = await fetch('/api/account/appeals', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'content-type': 'application/json',
+          'x-idea-map-csrf': session.csrfToken,
+        },
+        body: JSON.stringify({ reason: 'decision_incorrect' }),
+      }).then(readJson) as { appeal?: PrivateModerationAppeal };
+      if (value.appeal) setAppeals((current) => [value.appeal!, ...current.filter((item) => item.id !== value.appeal!.id)]);
+      setMessage('Account appeal recorded for private operator review.');
+    } catch (error) {
+      const details = error as Error & { body?: unknown };
+      setMessage(messageFrom(details.body, details.message || 'The account appeal could not be recorded.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="account-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
@@ -119,7 +156,7 @@ export function AccountPanel({
 
         {account.kind === 'signed-out' ? (
           <div className="account-copy">
-            <p>Browsing the map stays public. A verified email account is required only to submit, claim, or connect around an idea.</p>
+            <p>Browsing the map stays public. A verified email account is required only to submit or claim a project.</p>
             <a className="account-primary" href={ACCOUNT_SIGN_IN_HREF}>Continue to sign in</a>
           </div>
         ) : null}
@@ -140,7 +177,7 @@ export function AccountPanel({
 
             {session.account.status === 'pending' ? (
               <form className="activation-form" onSubmit={activate}>
-                <p>Complete this one-time setup before publishing. Consent is versioned and recorded separately.</p>
+                <p>Complete this one-time setup before publishing. Each confirmation is versioned and recorded separately.</p>
                 <label><input type="checkbox" checked={terms} onChange={(event) => setTerms(event.target.checked)} />
                   <span>I accept the <a href="/nutzungsbedingungen">terms of use</a>.</span>
                 </label>
@@ -170,7 +207,13 @@ export function AccountPanel({
             ) : null}
 
             {session.account.status === 'suspended' ? (
-              <p className="account-warning">Publishing is paused for this account. Public browsing and rights reports remain available.</p>
+              <div className="account-warning">
+                <p>Publishing is paused for this account. Public browsing and rights reports remain available.</p>
+                {session.account.suspensionReasonCode ? <p>Reason: {session.account.suspensionReasonCode.replaceAll('_', ' ')}</p> : null}
+                {appeals.some((appeal) => appeal.targetKind === 'account' && appeal.status === 'pending')
+                  ? <p>Your appeal is pending private operator review.</p>
+                  : <button type="button" disabled={busy} onClick={() => void appealAccount()}>Appeal account restriction</button>}
+              </div>
             ) : null}
 
             <div className="account-danger">
@@ -178,7 +221,7 @@ export function AccountPanel({
                 <button type="button" onClick={() => setConfirmDelete(true)}><Trash2 aria-hidden="true" />Delete account data</button>
               ) : (
                 <div>
-                  <p>This removes private identity links and cancels open account actions. Published ideas and immutable public revision history remain.</p>
+                  <p>This removes private identity links and cancels open account actions, except for a narrowly scoped active legal hold. Published ideas and immutable public revision history remain.</p>
                   <span>
                     <button type="button" onClick={() => setConfirmDelete(false)}>Cancel</button>
                     <button className="danger-confirm" type="button" disabled={busy} onClick={() => void deleteAccount()}>

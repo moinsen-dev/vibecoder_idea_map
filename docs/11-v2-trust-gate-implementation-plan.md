@@ -1,7 +1,8 @@
 # Idea Map V2.1 — Trust Gate Implementation and Migration Plan
 
-Status: T1 persistence foundation implemented locally; no V2 route/UI cutover,
-legal release, deployment, or public verification  
+Status: T1/T2 and the automated T3 plus technical T4 slice are implemented
+locally; controlled proof, qualified legal review, full release acceptance,
+deployment, and public verification remain open
 Plan date: 2026-08-08  
 Product authority: `docs/10-v2-product-contract.md`  
 Current-state authority: `STATE.md`
@@ -47,11 +48,22 @@ apply all missing migrations in order, but production must first receive
 and verify the already prepared schema-3 privacy release as its own operator
 gate. V2 must not use a schema-2-to-V2 jump as a shortcut around that gate.
 
-Implementation checkpoint, 2026-08-08: migrations 4–7, typed transactional
-database operations, retention, deletion/job cancellation, V1-claim mirroring,
-version-aware backup manifests, and disposable 0→7, 2→7, and 3→7 migration
-tests are present locally. The T2 account/publication read/write cutover is
-implemented; its browser gate is open. The proof fetcher remains T3 work.
+Initial implementation checkpoint, 2026-08-08: migrations 4–7, typed
+transactional database operations, retention, deletion/job cancellation,
+V1-claim mirroring, version-aware backup manifests, and disposable 0→7, 2→7,
+and 3→7 migration tests are present locally. The T2 account/publication
+read/write cutover is implemented.
+
+Implementation checkpoint, 2026-08-09: T2 browser acceptance is green. The
+local runtime now uses `project_claims_v2`, performs bounded project and
+organization proof, resolves conflict/withdrawal/revocation/transfer states,
+provides private management and appeal UI, and exposes bounded operator
+commands. Account deletion and organization revocation remove dependent rights.
+Retention covers every active schema-7 trust class, and a SHA-bound,
+transactional, idempotent JSONL replay can reapply post-snapshot rights actions.
+The connection-intent foundation is dormant and has no V2.1 HTTP write route.
+Controlled proof on a real test domain, qualified legal review, full T5
+acceptance, deployment, and public exercise remain open.
 
 ## Locked implementation decisions
 
@@ -464,6 +476,13 @@ account deletion cancels unpublished work and removes private attribution.
 
 Depends on: T1 and T2.
 
+Local checkpoint, 2026-08-09: steps 1–6 are implemented and covered by unit,
+API, operator, and desktop/mobile browser evidence. Automated unsafe-address,
+DNS/rebinding, redirect, MIME, byte, timeout, digest, expiry, replay, conflict,
+transfer, revocation, suspension, deletion, and public/private DTO cases fail
+closed. The human controlled-proof case on a real test domain remains open, so
+the T3 exit gate is not yet complete.
+
 1. Implement the well-known proof fetcher with no generic network bypass.
 2. Implement creator claim issue, verify, conflict, withdraw, revoke, and
    appeal states.
@@ -482,6 +501,14 @@ appeals remain actionable after a disposable restore.
 ### T4 — Privacy, legal, moderation, and recovery completion
 
 Depends on: T2 and T3 behavior frozen.
+
+Local checkpoint, 2026-08-09: steps 1–3 are implemented in the local candidate.
+Public/privacy/operator text matches the current V2.1 boundary; marketing,
+matching, contact handoff, analytics, and promotion remain absent. Retention,
+deletion, backup manifests, holds, appeals, operator commands, and atomic
+post-restore rights replay cover schema 7 with disposable-data tests. Step 4,
+qualified legal review, remains an explicit release gate. Full public/private
+field and browser acceptance are repeated in T5 rather than inferred here.
 
 1. Update `docs/09-privacy-compliance.md`, the public privacy page, terms, AI
    transparency text, account notices, reason codes, appeal text, and operator
@@ -597,8 +624,10 @@ may change only when the same boundaries and tests remain explicit:
 - `server/claim-service.ts`: claim, organization, transfer, revocation, and
   appeal state transitions;
 - `server/app.ts`: new account routes and disabled anonymous mutation;
-- `server/privacy-ops.ts`: moderation, appeal, hold, deletion, and retention
-  operations;
+- `server/privacy-ops.ts`: moderation, appeal, hold, deletion, retention, and
+  rights-replay operations;
+- `server/rights-replay.ts`: manifest/SHA-bound, schema-validated, atomic,
+  idempotent replay of post-snapshot rights actions;
 - `src/App.tsx` plus focused account/claim components and API helpers;
 - `src/components/IdeaDetail.tsx`: trust states and authorized claim actions;
 - unit/API/migration/retention and Playwright browser tests;

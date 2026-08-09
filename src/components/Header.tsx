@@ -1,4 +1,4 @@
-import { BarChart3, CircleUserRound, Compass, Radio, ShieldCheck } from 'lucide-react';
+import { BarChart3, CircleUserRound, Compass, Radio, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Brand } from './Brand';
 import type { AccountState, AppView } from '../types';
 
@@ -17,6 +17,7 @@ const navItems: Array<{ id: AppView; label: string; Icon: typeof Radio }> = [
 
 export function Header({ active, onNavigate, account, onAccount }: HeaderProps) {
   const member = account.kind === 'member' ? account.session : null;
+  const suspended = member?.account.status === 'suspended';
   return (
     <>
       <header className="site-header">
@@ -28,9 +29,9 @@ export function Header({ active, onNavigate, account, onAccount }: HeaderProps) 
         </nav>
         <div className="header-actions">
           <span className="live-status"><i aria-hidden="true" /> Live</span>
-          <button className={`account-button ${member?.canPublish ? 'verified' : ''}`} type="button" onClick={onAccount}>
-            {member?.canPublish ? <ShieldCheck aria-hidden="true" /> : <CircleUserRound aria-hidden="true" />}
-            <span>{member ? member.canPublish ? 'Verified' : 'Set up' : 'Sign in'}</span>
+          <button className={`account-button ${member?.canPublish ? 'verified' : suspended ? 'paused' : ''}`} type="button" onClick={onAccount}>
+            {member?.canPublish ? <ShieldCheck aria-hidden="true" /> : suspended ? <ShieldAlert aria-hidden="true" /> : <CircleUserRound aria-hidden="true" />}
+            <span>{member ? member.canPublish ? 'Verified' : suspended ? 'Paused' : 'Set up' : 'Sign in'}</span>
           </button>
         </div>
       </header>

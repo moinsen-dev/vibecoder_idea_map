@@ -121,6 +121,61 @@ test('returns from sign in to the private account panel instead of raw JSON', as
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('shows a suspended member the bounded reason and private appeal action', async ({ page }, testInfo) => {
+  const active = await page.request.get('/api/account/session').then((response) => response.json()) as {
+    session: Record<string, unknown> & {
+      actor: { id: string; email: string };
+      account: Record<string, unknown>;
+    };
+  };
+  const suspendedSession = {
+    ...active.session,
+    account: {
+      ...active.session.account,
+      status: 'suspended',
+      suspensionReasonCode: 'risk_review',
+    },
+    canPublish: false,
+  };
+  let appeals: Array<Record<string, unknown>> = [];
+  await page.route('**/api/account/session', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ session: suspendedSession }),
+  }));
+  await page.route('**/api/account/appeals', (route) => {
+    if (route.request().method() === 'POST') {
+      const appeal = {
+        id: 'visual-account-appeal',
+        targetKind: 'account',
+        targetId: active.session.actor.id,
+        appellantActorId: active.session.actor.id,
+        reasonCode: 'decision_incorrect',
+        status: 'pending',
+        decisionCode: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        resolvedAt: null,
+      };
+      appeals = [appeal];
+      return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ appeal }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ appeals }) });
+  });
+
+  await gotoApp(page);
+  await page.getByRole('button', { name: 'Paused', exact: true }).dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await expect(dialog.getByText('Reason: risk review')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Appeal account restriction' }).dispatchEvent('click');
+  await expect(dialog.getByText('Your appeal is pending private operator review.')).toBeVisible();
+  await expect(dialog.getByText('Account appeal recorded for private operator review.')).toBeVisible();
+  await dialog.locator('.account-identity b').evaluate((element) => {
+    element.textContent = 'Test identity hidden in visual evidence';
+  });
+  await page.screenshot({ path: `output/t4-account-appeal-${testInfo.project.name}.png` });
+});
+
 test('starts a private source-control claim without exposing claimant identity', async ({ page }, testInfo) => {
   const privateSession = await page.request.get('/api/account/session').then((response) => response.json()) as {
     session: { actor: { id: string; email: string } };
@@ -174,6 +229,9 @@ test('activates a new verified account with current policies', async ({ page }, 
     await checkbox.dispatchEvent('click');
     await expect(checkbox).toBeChecked();
   }
+  await dialog.locator('.account-identity b').evaluate((element) => {
+    element.textContent = 'Test identity hidden in visual evidence';
+  });
   await page.screenshot({
     path: `output/t2-account-activation-${testInfo.project.name}.png`,
     fullPage: true,
@@ -371,7 +429,7 @@ test('provides real Explore and Stats views and opens interpretation before the 
   await expect(page.getByRole('heading', { name: 'Location signals' })).toBeVisible();
 });
 
-test('provides directly addressable legal pages and persistent legal navigation', async ({ page }) => {
+test('provides directly addressable legal pages and persistent legal navigation', async ({ page }, testInfo) => {
   await gotoApp(page, '/impressum');
   await expect(page).toHaveTitle('Impressum · Idea Map');
   await expect(page.getByRole('heading', { name: 'Impressum', exact: true })).toBeVisible();
@@ -382,6 +440,11 @@ test('provides directly addressable legal pages and persistent legal navigation'
   await expect(page).toHaveURL(/\/datenschutz$/);
   await expect(page.getByRole('heading', { name: 'Datenschutzerklärung' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '6. Cloudflare Turnstile' })).toBeVisible();
+  const accountPrivacyHeading = page.getByRole('heading', { name: '8. Mitgliedskonto und geschützter Bereich' });
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
+  await accountPrivacyHeading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await expect(accountPrivacyHeading).toBeInViewport();
+  await page.screenshot({ path: `output/t4-privacy-${testInfo.project.name}.png` });
 
   await page.getByRole('link', { name: 'Nutzungsbedingungen' }).click();
   await expect(page).toHaveURL(/\/nutzungsbedingungen$/);
