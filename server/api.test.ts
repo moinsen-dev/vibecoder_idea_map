@@ -534,6 +534,103 @@ describe('Idea Map HTTP API', () => {
     expect(outsiderTransfers.body.transfers).toEqual([]);
   });
 
+  it('requires accountable membership and domain proof before an organization can claim a project', async () => {
+    const config = loadConfig({
+      NODE_ENV: 'test', IDEA_MAP_FIXTURES: '1', IDEA_MAP_SEED: '0', AUTH_MODE: 'fixture',
+      CLIENT_HASH_SECRET: 'test-client-hash-secret-at-least-32', DATABASE_PATH: ':memory:',
+      HOURLY_LIMIT: '50', DAILY_LIMIT: '100', PUBLIC_ORIGIN: ORIGIN,
+    });
+    const database = new IdeaDatabase(':memory:', false);
+    const runtime = createIdeaMap({
+      config,
+      database,
+      claimProofAcquirer: {
+        acquire: async (proofUrl) => {
+          const claimChallenge = database.raw.prepare(`
+            SELECT token_digest AS digest FROM claim_challenges WHERE status = 'pending' LIMIT 1
+          `).get() as { digest: string } | undefined;
+          const organizationChallenge = database.raw.prepare(`
+            SELECT proof_digest AS digest FROM organization_verifications
+            WHERE status = 'pending' AND proof_digest IS NOT NULL
+            ORDER BY created_at DESC LIMIT 1
+          `).get() as { digest: string } | undefined;
+          const challenge = claimChallenge ?? organizationChallenge;
+          if (!challenge) throw new Error('Expected a pending organization or project challenge');
+          return { digest: challenge.digest, finalUrl: proofUrl.toString() };
+        },
+      },
+    });
+    runtimes.push(runtime);
+    const owner = await activate(runtime, 'organization-owner');
+    const admin = await activate(runtime, 'organization-admin');
+    const outsider = await activate(runtime, 'organization-outsider');
+    const accepted = await request(runtime.app).post('/api/account/submissions')
+      .set(mutationHeaders(owner, 'organization-owner'))
+      .send({ url: 'https://fixture.ideamap.local/family-recipes' }).expect(202);
+    await runtime.processor.idle();
+    const publication = await request(runtime.app)
+      .get(`/api/account/submissions/${accepted.body.submission.id}`)
+      .set(identityHeaders('organization-owner')).expect(200);
+    const ideaId = publication.body.submission.ideas[0].id as string;
+
+    const created = await request(runtime.app).post('/api/account/organizations')
+      .set(mutationHeaders(owner, 'organization-owner'))
+      .send({ displayName: 'Fixture Cooperative' }).expect(201);
+    const organizationId = created.body.organization.id as string;
+    await request(runtime.app).post(`/api/account/organizations/${organizationId}/members`)
+      .set(mutationHeaders(owner, 'organization-owner'))
+      .send({ memberActorId: admin.actor.id, role: 'admin' }).expect(204);
+    const adminOrganizations = await request(runtime.app).get('/api/account/organizations')
+      .set(identityHeaders('organization-admin')).expect(200);
+    expect(adminOrganizations.body.organizations).toContainEqual(expect.objectContaining({
+      id: organizationId, displayName: 'Fixture Cooperative', role: 'admin', verification: null,
+    }));
+
+    await request(runtime.app).post(`/api/account/ideas/${ideaId}/claims`)
+      .set(mutationHeaders(owner, 'organization-owner'))
+      .send({ claimantActorId: organizationId })
+      .expect(409)
+      .expect(({ body }) => expect(body.error.code).toBe('CLAIM_ACTION_NOT_ALLOWED'));
+    const challenge = await request(runtime.app)
+      .post(`/api/account/organizations/${organizationId}/verifications`)
+      .set(mutationHeaders(owner, 'organization-owner'))
+      .send({ domain: 'example.org' }).expect(201);
+    expect(challenge.body.token).toMatch(/^idea-map-organization-verification=[A-Za-z0-9_-]{43}$/);
+    const stored = database.raw.prepare(`
+      SELECT proof_digest, status FROM organization_verifications WHERE id = ?
+    `).get(challenge.body.verification.id);
+    expect(JSON.stringify(stored)).not.toContain(challenge.body.token);
+    await request(runtime.app)
+      .post(`/api/account/organization-verifications/${challenge.body.verification.id}/verify`)
+      .set(mutationHeaders(admin, 'organization-admin')).send({}).expect(200);
+
+    const claim = await request(runtime.app).post(`/api/account/ideas/${ideaId}/claims`)
+      .set(mutationHeaders(admin, 'organization-admin'))
+      .send({ claimantActorId: organizationId }).expect(202);
+    const projectChallenge = await request(runtime.app)
+      .post(`/api/account/claims/${claim.body.claim.id}/challenge`)
+      .set(mutationHeaders(admin, 'organization-admin')).send({}).expect(201);
+    await request(runtime.app).post(`/api/account/claims/${claim.body.claim.id}/verify`)
+      .set(mutationHeaders(admin, 'organization-admin')).send({}).expect(200);
+    const publicIdeas = (await request(runtime.app).get('/api/ideas').expect(200)).body.ideas as Array<{
+      id: string;
+      trust: { claim: string };
+    }>;
+    expect(publicIdeas.find((idea) => idea.id === ideaId)?.trust.claim).toBe('verified_organization');
+    expect(JSON.stringify(publicIdeas)).not.toContain(organizationId);
+    const privateOrganizations = await request(runtime.app).get('/api/account/organizations')
+      .set(identityHeaders('organization-owner')).expect(200);
+    expect(JSON.stringify(privateOrganizations.body)).not.toContain(challenge.body.token);
+    expect(JSON.stringify(privateOrganizations.body)).not.toContain(projectChallenge.body.token);
+    expect(JSON.stringify(privateOrganizations.body)).not.toContain('proof_digest');
+
+    await request(runtime.app).post(`/api/account/organizations/${organizationId}/members`)
+      .set(mutationHeaders(outsider, 'organization-outsider'))
+      .send({ memberActorId: outsider.actor.id, role: 'admin' })
+      .expect(409)
+      .expect(({ body }) => expect(body.error.code).toBe('ORGANIZATION_ACTION_NOT_ALLOWED'));
+  });
+
   it('accepts bounded public idea reports without exposing reporter data', async () => {
     const runtime = fixtureRuntime();
     const published = await submitAndFinish(runtime, 'https://fixture.ideamap.local/family-recipes');

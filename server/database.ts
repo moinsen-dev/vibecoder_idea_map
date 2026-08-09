@@ -164,6 +164,32 @@ export type ClaimChallengeCompletion = {
   claim: ProjectClaim;
 };
 
+export type OrganizationVerificationRecord = {
+  id: string;
+  organizationActorId: string;
+  domain: string;
+  method: 'well_known_https' | 'manual_official_url';
+  status: 'pending' | 'verified' | 'rejected' | 'revoked';
+  decisionCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  verifiedAt: string | null;
+  revokedAt: string | null;
+};
+
+export type OrganizationProofContext = {
+  verification: OrganizationVerificationRecord;
+  proofDigest: string;
+  createdAt: number;
+};
+
+export type MemberOrganization = {
+  id: string;
+  displayName: string;
+  role: 'owner' | 'admin';
+  verification: OrganizationVerificationRecord | null;
+};
+
 export type RetentionResult = {
   deletedSubmissions: number;
   anonymizedPublishedSubmissions: number;
@@ -272,6 +298,32 @@ function toClaimTransfer(row: {
     acceptedAt: iso(row.accepted_at),
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
+function toOrganizationVerification(row: {
+  id: string;
+  organization_actor_id: string;
+  domain: string;
+  method: OrganizationVerificationRecord['method'];
+  status: OrganizationVerificationRecord['status'];
+  decision_code: string | null;
+  created_at: number;
+  updated_at: number;
+  verified_at: number | null;
+  revoked_at: number | null;
+}): OrganizationVerificationRecord {
+  return {
+    id: row.id,
+    organizationActorId: row.organization_actor_id,
+    domain: row.domain,
+    method: row.method,
+    status: row.status,
+    decisionCode: row.decision_code,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+    verifiedAt: iso(row.verified_at),
+    revokedAt: iso(row.revoked_at),
   };
 }
 
@@ -960,6 +1012,37 @@ export class IdeaDatabase {
     })();
   }
 
+  listOrganizationsForMember(memberActorId: string): MemberOrganization[] {
+    const rows = this.raw.prepare(`
+      SELECT a.id, a.display_name, m.role
+      FROM organization_memberships m
+      JOIN actors a ON a.id = m.organization_actor_id AND a.actor_type = 'organization'
+      WHERE m.member_actor_id = ? AND m.status = 'active'
+      ORDER BY lower(a.display_name), a.id
+    `).all(memberActorId) as Array<{
+      id: string;
+      display_name: string;
+      role: MemberOrganization['role'];
+    }>;
+    return rows.map((row) => {
+      const verificationRow = this.raw.prepare(`
+        SELECT id, organization_actor_id, domain, method, status, decision_code,
+               created_at, updated_at, verified_at, revoked_at
+        FROM organization_verifications
+        WHERE organization_actor_id = ?
+        ORDER BY CASE status WHEN 'verified' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+                 updated_at DESC
+        LIMIT 1
+      `).get(row.id) as Parameters<typeof toOrganizationVerification>[0] | undefined;
+      return {
+        id: row.id,
+        displayName: row.display_name,
+        role: row.role,
+        verification: verificationRow ? toOrganizationVerification(verificationRow) : null,
+      };
+    });
+  }
+
   addOrganizationMember(
     organizationActorId: string,
     memberActorId: string,
@@ -1033,6 +1116,17 @@ export class IdeaDatabase {
       if (actor?.actor_type !== 'organization' || !membership) {
         throw new Error('Organization administrator required');
       }
+      const verified = this.raw.prepare(`
+        SELECT 1 FROM organization_verifications
+        WHERE organization_actor_id = ? AND lower(domain) = lower(?) AND status = 'verified'
+      `).get(organizationActorId, normalizedDomain);
+      if (verified) throw new Error('Organization domain is already verified');
+      this.raw.prepare(`
+        UPDATE organization_verifications
+        SET status = 'rejected', decision_code = 'challenge_replaced',
+            evidence_delete_after = ?, updated_at = ?
+        WHERE organization_actor_id = ? AND lower(domain) = lower(?) AND status = 'pending'
+      `).run(now + 30 * 24 * 60 * 60 * 1000, now, organizationActorId, normalizedDomain);
       const id = randomUUID();
       this.raw.prepare(`
         INSERT INTO organization_verifications
@@ -1042,6 +1136,79 @@ export class IdeaDatabase {
       `).run(id, organizationActorId, normalizedDomain, method, proofDigest, now, now);
       return id;
     })();
+  }
+
+  getOrganizationVerification(id: string): OrganizationVerificationRecord | null {
+    const row = this.raw.prepare(`
+      SELECT id, organization_actor_id, domain, method, status, decision_code,
+             created_at, updated_at, verified_at, revoked_at
+      FROM organization_verifications WHERE id = ?
+    `).get(id) as Parameters<typeof toOrganizationVerification>[0] | undefined;
+    return row ? toOrganizationVerification(row) : null;
+  }
+
+  getOrganizationProofContext(
+    verificationId: string,
+    requestedByActorId: string,
+  ): OrganizationProofContext | null {
+    const row = this.raw.prepare(`
+      SELECT v.id, v.organization_actor_id, v.domain, v.method, v.status,
+             v.decision_code, v.proof_digest, v.created_at, v.updated_at,
+             v.verified_at, v.revoked_at
+      FROM organization_verifications v
+      JOIN organization_memberships m
+        ON m.organization_actor_id = v.organization_actor_id
+       AND m.member_actor_id = ?
+       AND m.role IN ('owner', 'admin')
+       AND m.status = 'active'
+      WHERE v.id = ? AND v.status = 'pending' AND v.proof_digest IS NOT NULL
+    `).get(requestedByActorId, verificationId) as (
+      Parameters<typeof toOrganizationVerification>[0] & { proof_digest: string }
+    ) | undefined;
+    return row ? {
+      verification: toOrganizationVerification(row),
+      proofDigest: row.proof_digest,
+      createdAt: row.created_at,
+    } : null;
+  }
+
+  expireOrganizationVerification(id: string, now = Date.now()): boolean {
+    return this.raw.prepare(`
+      UPDATE organization_verifications
+      SET status = 'rejected', decision_code = 'challenge_expired',
+          evidence_delete_after = ?, updated_at = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(now + 30 * 24 * 60 * 60 * 1000, now, id).changes === 1;
+  }
+
+  completeOrganizationVerification(
+    verificationId: string,
+    requestedByActorId: string,
+    proofDigest: string,
+    now = Date.now(),
+  ): OrganizationVerificationRecord {
+    if (!/^[a-f0-9]{64}$/.test(proofDigest)) throw new Error('SHA-256 organization proof digest required');
+    let expired = false;
+    const result = this.raw.transaction((): OrganizationVerificationRecord | null => {
+      const context = this.getOrganizationProofContext(verificationId, requestedByActorId);
+      if (!context) throw new Error('Pending organization verification required');
+      if (context.createdAt + 24 * 60 * 60 * 1000 < now) {
+        this.expireOrganizationVerification(verificationId, now);
+        expired = true;
+        return null;
+      }
+      if (context.proofDigest !== proofDigest) throw new Error('Organization proof digest mismatch');
+      const changed = this.raw.prepare(`
+        UPDATE organization_verifications
+        SET status = 'verified', decision_code = 'well_known_match',
+            verified_at = ?, evidence_delete_after = ?, updated_at = ?
+        WHERE id = ? AND status = 'pending' AND proof_digest = ?
+      `).run(now, now + 30 * 24 * 60 * 60 * 1000, now, verificationId, proofDigest).changes;
+      if (changed !== 1) throw new Error('Organization verification was already resolved');
+      return this.getOrganizationVerification(verificationId)!;
+    })();
+    if (expired) throw new Error('Organization verification challenge expired');
+    return result!;
   }
 
   setOrganizationVerificationStatus(

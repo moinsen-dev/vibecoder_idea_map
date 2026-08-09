@@ -21,6 +21,7 @@ import {
   ClaimProofService,
   type ClaimProofAcquirer,
 } from './claim-proof.js';
+import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
 import { TurnstileVerifier, type HumanVerifier } from './turnstile.js';
 
@@ -58,6 +59,12 @@ const claimTransferSchema = z.object({ targetActorId: z.string().uuid() }).stric
 const claimAppealSchema = z.object({
   reason: z.enum(['decision_incorrect', 'new_evidence', 'control_restored', 'other']),
 }).strict();
+const organizationSchema = z.object({ displayName: z.string().trim().min(1).max(120) }).strict();
+const organizationMemberSchema = z.object({
+  memberActorId: z.string().uuid(),
+  role: z.enum(['owner', 'admin']),
+}).strict();
+const organizationVerificationSchema = z.object({ domain: z.string().trim().min(3).max(253) }).strict();
 const testerIntentSchema = z.object({ intent: z.literal('test').default('test') }).strict();
 const ideaReportSchema = z.object({
   kind: z.enum(['personal_data', 'incorrect', 'rights', 'illegal', 'other']),
@@ -100,10 +107,9 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const events = new EventStream(database);
   const processor = new SubmissionProcessor(database, acquirer, ai, events, abuse, config);
   const members = new MemberService(database, abuse, config);
-  const claimProofs = new ClaimProofService(
-    database,
-    dependencies.claimProofAcquirer ?? new BoundedClaimProofFetcher(config),
-  );
+  const proofAcquirer = dependencies.claimProofAcquirer ?? new BoundedClaimProofFetcher(config);
+  const claimProofs = new ClaimProofService(database, proofAcquirer);
+  const organizationProofs = new OrganizationProofService(database, proofAcquirer);
   const app = express();
 
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -214,7 +220,8 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   const trustActionFailed = (
     error: unknown,
-    code: 'CLAIM_ACTION_NOT_ALLOWED' | 'CLAIM_TRANSFER_NOT_ALLOWED' | 'APPEAL_NOT_ALLOWED',
+    code: 'CLAIM_ACTION_NOT_ALLOWED' | 'CLAIM_TRANSFER_NOT_ALLOWED' | 'APPEAL_NOT_ALLOWED'
+      | 'ORGANIZATION_ACTION_NOT_ALLOWED',
     message: string,
   ): never => {
     if (error instanceof AppError) throw error;
@@ -255,6 +262,85 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       csrf.assertMutation(request, identity);
       database.deleteActorData(actor.id);
       response.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/organizations', async (request, response, next) => {
+    try {
+      const { identity, actor } = await accountContext(request);
+      members.session(actor, identity);
+      response.json({ organizations: database.listOrganizationsForMember(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/organizations', async (request, response, next) => {
+    try {
+      const body = organizationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide an organization name.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      let organization;
+      try {
+        organization = database.createOrganization(actor.id, body.data.displayName);
+      } catch (error) {
+        trustActionFailed(error, 'ORGANIZATION_ACTION_NOT_ALLOWED', 'The organization cannot be created.');
+      }
+      response.status(201).json({ organization });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/organizations/:id/members', async (request, response, next) => {
+    try {
+      const body = organizationMemberSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide an active member and organization role.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      try {
+        database.addOrganizationMember(
+          request.params.id,
+          body.data.memberActorId,
+          body.data.role,
+          actor.id,
+        );
+      } catch (error) {
+        trustActionFailed(error, 'ORGANIZATION_ACTION_NOT_ALLOWED', 'The organization membership cannot be changed.');
+      }
+      response.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/organizations/:id/verifications', async (request, response, next) => {
+    try {
+      const body = organizationVerificationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide a valid organization domain.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      response.status(201).json(organizationProofs.issue(request.params.id, actor.id, body.data.domain));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/organization-verifications/:id/verify', async (request, response, next) => {
+    try {
+      const body = emptyMutationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Organization verification does not accept fields.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      const verification = await organizationProofs.verify(request.params.id, actor.id);
+      response.json({ verification });
     } catch (error) {
       next(error);
     }
