@@ -142,6 +142,10 @@ describe('V2.1 trust data foundation', () => {
     )).toThrow();
     expect(database.getProjectClaim(secondClaim.id)?.status).toBe('pending');
 
+    const recipientPendingClaim = database.createProjectClaim(
+      idea.id, recipient.id, recipient.id, now + 4,
+    )!;
+
     const transfer = database.createClaimTransfer(
       firstClaim.id, recipient.id, first.id, now + 7 * DAY, now + 5,
     );
@@ -149,6 +153,7 @@ describe('V2.1 trust data foundation', () => {
       transfer.id, recipient.id, recipient.id, now + 6,
     );
     expect(transferred).toMatchObject({
+      id: recipientPendingClaim.id,
       ideaId: idea.id,
       claimantActorId: recipient.id,
       status: 'verified',

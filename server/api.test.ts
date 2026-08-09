@@ -416,6 +416,124 @@ describe('Idea Map HTTP API', () => {
     expect(JSON.stringify(publicFeed.body)).not.toContain('creator@example.org');
   });
 
+  it('keeps claim withdrawal, double-opt-in transfer, revocation, and appeal private and bounded', async () => {
+    const runtime = fixtureRuntime();
+    const owner = await activate(runtime, 'claim-owner');
+    const recipient = await activate(runtime, 'claim-recipient');
+    const outsider = await activate(runtime, 'claim-outsider');
+    const accepted = await request(runtime.app).post('/api/account/submissions')
+      .set(mutationHeaders(owner, 'claim-owner'))
+      .send({ url: 'https://fixture.ideamap.local/family-recipes' }).expect(202);
+    await runtime.processor.idle();
+    const publication = await request(runtime.app)
+      .get(`/api/account/submissions/${accepted.body.submission.id}`)
+      .set(identityHeaders('claim-owner')).expect(200);
+    const [transferIdea, withdrawalIdea] = publication.body.submission.ideas as Array<{ id: string }>;
+
+    const source = await request(runtime.app).post(`/api/account/ideas/${transferIdea!.id}/claims`)
+      .set(mutationHeaders(owner, 'claim-owner')).send({}).expect(202);
+    runtime.database.setProjectClaimStatus(
+      source.body.claim.id,
+      'verified',
+      'operator_fixture',
+      'operator',
+      null,
+      'manual_official_url',
+    );
+    const pending = await request(runtime.app).post(`/api/account/ideas/${transferIdea!.id}/claims`)
+      .set(mutationHeaders(recipient, 'claim-recipient')).send({}).expect(202);
+    const transfer = await request(runtime.app).post(`/api/account/claims/${source.body.claim.id}/transfers`)
+      .set(mutationHeaders(owner, 'claim-owner'))
+      .send({ targetActorId: recipient.actor.id }).expect(202);
+
+    const recipientTransfers = await request(runtime.app).get('/api/account/claim-transfers')
+      .set(identityHeaders('claim-recipient')).expect(200);
+    expect(recipientTransfers.body.transfers).toContainEqual(expect.objectContaining({
+      id: transfer.body.transfer.id,
+      sourceClaimId: source.body.claim.id,
+      targetActorId: recipient.actor.id,
+      status: 'pending',
+    }));
+    await request(runtime.app).post(`/api/account/claim-transfers/${transfer.body.transfer.id}/accept`)
+      .set(mutationHeaders(outsider, 'claim-outsider'))
+      .send({ targetActorId: recipient.actor.id })
+      .expect(409)
+      .expect(({ body }) => expect(body.error.code).toBe('CLAIM_TRANSFER_NOT_ALLOWED'));
+    const acceptedTransfer = await request(runtime.app)
+      .post(`/api/account/claim-transfers/${transfer.body.transfer.id}/accept`)
+      .set(mutationHeaders(recipient, 'claim-recipient'))
+      .send({ targetActorId: recipient.actor.id }).expect(200);
+    expect(acceptedTransfer.body.claim).toMatchObject({
+      id: pending.body.claim.id,
+      claimantActorId: recipient.actor.id,
+      status: 'verified',
+      method: 'transfer',
+    });
+    expect(runtime.database.getProjectClaim(source.body.claim.id)).toMatchObject({
+      status: 'revoked', decisionCode: 'transferred',
+    });
+    const verifiedIdeas = (await request(runtime.app).get('/api/ideas').expect(200)).body.ideas as Array<{
+      id: string;
+      trust: { claim: string };
+    }>;
+    expect(verifiedIdeas.find((idea) => idea.id === transferIdea!.id)?.trust.claim).toBe('verified_creator');
+
+    const revoked = await request(runtime.app).delete(`/api/account/claims/${pending.body.claim.id}`)
+      .set(mutationHeaders(recipient, 'claim-recipient')).send({}).expect(200);
+    expect(revoked.body).toMatchObject({ action: 'revoked', claim: { status: 'revoked' } });
+    const appeal = await request(runtime.app).post(`/api/account/claims/${pending.body.claim.id}/appeals`)
+      .set(mutationHeaders(recipient, 'claim-recipient'))
+      .send({ reason: 'new_evidence' }).expect(202);
+    expect(appeal.body.appeal).toMatchObject({
+      targetKind: 'claim', targetId: pending.body.claim.id, reasonCode: 'new_evidence', status: 'pending',
+    });
+    const publicAfterRevocation = await request(runtime.app).get('/api/ideas').expect(200);
+    expect(JSON.stringify(publicAfterRevocation.body)).not.toContain(recipient.actor.id);
+
+    const pendingWithdrawal = await request(runtime.app)
+      .post(`/api/account/ideas/${withdrawalIdea!.id}/claims`)
+      .set(mutationHeaders(owner, 'claim-owner')).send({}).expect(202);
+    const withdrawn = await request(runtime.app).delete(`/api/account/claims/${pendingWithdrawal.body.claim.id}`)
+      .set(mutationHeaders(owner, 'claim-owner')).send({}).expect(200);
+    expect(withdrawn.body).toMatchObject({ action: 'withdrawn', claim: { status: 'withdrawn' } });
+    await request(runtime.app).post(`/api/account/claims/${pendingWithdrawal.body.claim.id}/appeals`)
+      .set(mutationHeaders(owner, 'claim-owner')).send({ reason: 'other' })
+      .expect(409)
+      .expect(({ body }) => expect(body.error.code).toBe('APPEAL_NOT_ALLOWED'));
+
+    const replacement = await request(runtime.app)
+      .post(`/api/account/ideas/${withdrawalIdea!.id}/claims`)
+      .set(mutationHeaders(owner, 'claim-owner')).send({}).expect(202);
+    runtime.database.setProjectClaimStatus(
+      replacement.body.claim.id,
+      'verified',
+      'operator_fixture',
+      'operator',
+      null,
+      'manual_official_url',
+    );
+    const declinedTransfer = await request(runtime.app)
+      .post(`/api/account/claims/${replacement.body.claim.id}/transfers`)
+      .set(mutationHeaders(owner, 'claim-owner'))
+      .send({ targetActorId: recipient.actor.id }).expect(202);
+    await request(runtime.app)
+      .post(`/api/account/claim-transfers/${declinedTransfer.body.transfer.id}/decline`)
+      .set(mutationHeaders(recipient, 'claim-recipient'))
+      .send({ targetActorId: recipient.actor.id }).expect(204);
+    expect(runtime.database.getClaimTransfer(declinedTransfer.body.transfer.id)?.status).toBe('declined');
+
+    const cancelledTransfer = await request(runtime.app)
+      .post(`/api/account/claims/${replacement.body.claim.id}/transfers`)
+      .set(mutationHeaders(owner, 'claim-owner'))
+      .send({ targetActorId: recipient.actor.id }).expect(202);
+    await request(runtime.app).delete(`/api/account/claim-transfers/${cancelledTransfer.body.transfer.id}`)
+      .set(mutationHeaders(owner, 'claim-owner')).send({}).expect(204);
+    expect(runtime.database.getClaimTransfer(cancelledTransfer.body.transfer.id)?.status).toBe('cancelled');
+    const outsiderTransfers = await request(runtime.app).get('/api/account/claim-transfers')
+      .set(identityHeaders('claim-outsider')).expect(200);
+    expect(outsiderTransfers.body.transfers).toEqual([]);
+  });
+
   it('accepts bounded public idea reports without exposing reporter data', async () => {
     const runtime = fixtureRuntime();
     const published = await submitAndFinish(runtime, 'https://fixture.ideamap.local/family-recipes');

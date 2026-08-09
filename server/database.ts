@@ -253,6 +253,28 @@ function toProjectClaim(row: {
   };
 }
 
+function toClaimTransfer(row: {
+  id: string;
+  source_claim_id: string;
+  target_actor_id: string | null;
+  status: ClaimTransfer['status'];
+  expires_at: number;
+  accepted_at: number | null;
+  created_at: number;
+  updated_at: number;
+}): ClaimTransfer {
+  return {
+    id: row.id,
+    sourceClaimId: row.source_claim_id,
+    targetActorId: row.target_actor_id,
+    status: row.status,
+    expiresAt: new Date(row.expires_at).toISOString(),
+    acceptedAt: iso(row.accepted_at),
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString(),
+  };
+}
+
 export class IdeaDatabase {
   readonly raw: Database.Database;
   private readonly includeDemoData: boolean;
@@ -1477,17 +1499,40 @@ export class IdeaDatabase {
           (id, source_claim_id, target_actor_id, status, expires_at, created_at, updated_at)
         VALUES (?, ?, ?, 'pending', ?, ?, ?)
       `).run(id, sourceClaimId, targetActorId, expiresAt, now, now);
-      return {
-        id,
-        sourceClaimId,
-        targetActorId,
-        status: 'pending' as const,
-        expiresAt: new Date(expiresAt).toISOString(),
-        acceptedAt: null,
-        createdAt: new Date(now).toISOString(),
-        updatedAt: new Date(now).toISOString(),
-      };
+      return this.getClaimTransfer(id)!;
     })();
+  }
+
+  getClaimTransfer(id: string): ClaimTransfer | null {
+    const row = this.raw.prepare(`
+      SELECT id, source_claim_id, target_actor_id, status, expires_at,
+             accepted_at, created_at, updated_at
+      FROM claim_transfers WHERE id = ?
+    `).get(id) as Parameters<typeof toClaimTransfer>[0] | undefined;
+    return row ? toClaimTransfer(row) : null;
+  }
+
+  listClaimTransfersForActor(actorId: string): ClaimTransfer[] {
+    const rows = this.raw.prepare(`
+      SELECT DISTINCT t.id, t.source_claim_id, t.target_actor_id, t.status,
+             t.expires_at, t.accepted_at, t.created_at, t.updated_at
+      FROM claim_transfers t
+      JOIN project_claims_v2 source ON source.id = t.source_claim_id
+      LEFT JOIN organization_memberships source_membership
+        ON source_membership.organization_actor_id = source.claimant_actor_id
+       AND source_membership.member_actor_id = ?
+       AND source_membership.status = 'active'
+      LEFT JOIN organization_memberships target_membership
+        ON target_membership.organization_actor_id = t.target_actor_id
+       AND target_membership.member_actor_id = ?
+       AND target_membership.status = 'active'
+      WHERE source.claimant_actor_id = ?
+         OR source_membership.member_actor_id = ?
+         OR t.target_actor_id = ?
+         OR target_membership.member_actor_id = ?
+      ORDER BY t.updated_at DESC, t.id
+    `).all(actorId, actorId, actorId, actorId, actorId, actorId) as Array<Parameters<typeof toClaimTransfer>[0]>;
+    return rows.map(toClaimTransfer);
   }
 
   acceptClaimTransfer(
@@ -1550,19 +1595,37 @@ export class IdeaDatabase {
           (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
         VALUES (?, ?, ?, 'member', 'verified', 'revoked', 'transferred', ?)
       `).run(randomUUID(), source.id, acceptedByActorId, now);
-      const claimId = randomUUID();
       const claimKind = target.actor_type === 'organization' ? 'organization' : 'creator';
-      this.raw.prepare(`
-        INSERT INTO project_claims_v2
-          (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
-           method, decision_code, created_at, updated_at, verified_at)
-        VALUES (?, ?, ?, ?, ?, 'verified', 'transfer', 'transfer_accepted', ?, ?, ?)
-      `).run(claimId, source.ideaId, targetActorId, target.actor_type, claimKind, now, now, now);
+      const existingTargetClaim = this.raw.prepare(`
+        SELECT id, status FROM project_claims_v2
+        WHERE idea_id = ? AND claimant_actor_id = ? AND claim_kind = ?
+          AND status IN ('pending', 'needs_reverification')
+        LIMIT 1
+      `).get(source.ideaId, targetActorId, claimKind) as {
+        id: string;
+        status: ProjectClaimStatus;
+      } | undefined;
+      const claimId = existingTargetClaim?.id ?? randomUUID();
+      if (existingTargetClaim) {
+        this.raw.prepare(`
+          UPDATE project_claims_v2
+          SET status = 'verified', method = 'transfer', decision_code = 'transfer_accepted',
+              verified_at = ?, updated_at = ?
+          WHERE id = ? AND status IN ('pending', 'needs_reverification')
+        `).run(now, now, claimId);
+      } else {
+        this.raw.prepare(`
+          INSERT INTO project_claims_v2
+            (id, idea_id, claimant_actor_id, claimant_kind, claim_kind, status,
+             method, decision_code, created_at, updated_at, verified_at)
+          VALUES (?, ?, ?, ?, ?, 'verified', 'transfer', 'transfer_accepted', ?, ?, ?)
+        `).run(claimId, source.ideaId, targetActorId, target.actor_type, claimKind, now, now, now);
+      }
       this.raw.prepare(`
         INSERT INTO claim_events
           (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
-        VALUES (?, ?, ?, 'member', NULL, 'verified', 'transfer_accepted', ?)
-      `).run(randomUUID(), claimId, acceptedByActorId, now);
+        VALUES (?, ?, ?, 'member', ?, 'verified', 'transfer_accepted', ?)
+      `).run(randomUUID(), claimId, acceptedByActorId, existingTargetClaim?.status ?? null, now);
       this.raw.prepare(`
         UPDATE claim_transfers
         SET status = 'accepted', accepted_at = ?, updated_at = ? WHERE id = ?
@@ -1571,6 +1634,55 @@ export class IdeaDatabase {
     })();
     if (expired) throw new Error('Claim transfer expired');
     return result!;
+  }
+
+  declineClaimTransfer(
+    transferId: string,
+    targetActorId: string,
+    declinedByActorId: string,
+    now = Date.now(),
+  ): boolean {
+    return this.raw.transaction(() => {
+      const transfer = this.getClaimTransfer(transferId);
+      if (!transfer || transfer.status !== 'pending' || transfer.targetActorId !== targetActorId) {
+        throw new Error('Pending transfer for target required');
+      }
+      const target = this.raw.prepare(`SELECT actor_type FROM actors WHERE id = ?`)
+        .get(targetActorId) as { actor_type: 'person' | 'organization' } | undefined;
+      const authorized = target?.actor_type === 'person'
+        ? targetActorId === declinedByActorId
+        : target?.actor_type === 'organization' && Boolean(this.raw.prepare(`
+          SELECT 1 FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id = ?
+            AND role IN ('owner', 'admin') AND status = 'active'
+        `).get(targetActorId, declinedByActorId));
+      if (!authorized) throw new Error('Transfer target controller required');
+      return this.raw.prepare(`
+        UPDATE claim_transfers SET status = 'declined', updated_at = ?
+        WHERE id = ? AND status = 'pending'
+      `).run(now, transferId).changes === 1;
+    })();
+  }
+
+  cancelClaimTransfer(transferId: string, cancelledByActorId: string, now = Date.now()): boolean {
+    return this.raw.transaction(() => {
+      const transfer = this.getClaimTransfer(transferId);
+      if (!transfer || transfer.status !== 'pending') throw new Error('Pending transfer required');
+      const source = this.getProjectClaim(transfer.sourceClaimId);
+      if (!source || !source.claimantActorId) throw new Error('Transfer source claim required');
+      const authorized = source.claimantKind === 'person'
+        ? source.claimantActorId === cancelledByActorId
+        : Boolean(this.raw.prepare(`
+          SELECT 1 FROM organization_memberships
+          WHERE organization_actor_id = ? AND member_actor_id = ?
+            AND role IN ('owner', 'admin') AND status = 'active'
+        `).get(source.claimantActorId, cancelledByActorId));
+      if (!authorized) throw new Error('Claim controller required');
+      return this.raw.prepare(`
+        UPDATE claim_transfers SET status = 'cancelled', updated_at = ?
+        WHERE id = ? AND status = 'pending'
+      `).run(now, transferId).changes === 1;
+    })();
   }
 
   createModerationAppeal(

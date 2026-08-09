@@ -54,6 +54,10 @@ const creatorClaimSchema = z.object({
   claimantActorId: z.string().uuid().optional(),
 }).strict();
 const emptyMutationSchema = z.object({}).strict();
+const claimTransferSchema = z.object({ targetActorId: z.string().uuid() }).strict();
+const claimAppealSchema = z.object({
+  reason: z.enum(['decision_incorrect', 'new_evidence', 'control_restored', 'other']),
+}).strict();
 const testerIntentSchema = z.object({ intent: z.literal('test').default('test') }).strict();
 const ideaReportSchema = z.object({
   kind: z.enum(['personal_data', 'incorrect', 'rights', 'illegal', 'other']),
@@ -202,6 +206,21 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     },
   });
 
+  const privateClaim = (claimId: string, actorId: string) => {
+    const claim = database.listProjectClaimsForActor(actorId).find((candidate) => candidate.id === claimId);
+    if (!claim) throw new AppError('NOT_FOUND', 'Claim not found.', 404);
+    return claim;
+  };
+
+  const trustActionFailed = (
+    error: unknown,
+    code: 'CLAIM_ACTION_NOT_ALLOWED' | 'CLAIM_TRANSFER_NOT_ALLOWED' | 'APPEAL_NOT_ALLOWED',
+    message: string,
+  ): never => {
+    if (error instanceof AppError) throw error;
+    throw new AppError(code, message, 409);
+  };
+
   const getAccountSession: express.RequestHandler = async (request, response, next) => {
     try {
       const { identity, actor } = await accountContext(request);
@@ -248,11 +267,16 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      const claim = database.createProjectClaim(
-        request.params.id,
-        body.data.claimantActorId ?? actor.id,
-        actor.id,
-      );
+      let claim;
+      try {
+        claim = database.createProjectClaim(
+          request.params.id,
+          body.data.claimantActorId ?? actor.id,
+          actor.id,
+        );
+      } catch (error) {
+        trustActionFailed(error, 'CLAIM_ACTION_NOT_ALLOWED', 'This claim cannot be created for the selected controller.');
+      }
       if (!claim) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
       response.status(202).json({ claim });
     } catch (error) {
@@ -292,6 +316,153 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       members.requirePublishable(actor, identity);
       const result = await claimProofs.verify(request.params.id, actor.id);
       response.status(result.outcome === 'verified' ? 200 : 202).json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/account/claims/:id', async (request, response, next) => {
+    try {
+      const body = emptyMutationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Claim withdrawal does not accept fields.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.session(actor, identity);
+      const current = privateClaim(request.params.id, actor.id);
+      const status = current.status === 'verified'
+        ? 'revoked' as const
+        : ['pending', 'needs_reverification'].includes(current.status)
+          ? 'withdrawn' as const
+          : null;
+      if (!status) throw new AppError('CLAIM_ACTION_NOT_ALLOWED', 'Only an active or pending claim can be withdrawn.', 409);
+      let claim;
+      try {
+        claim = database.setProjectClaimStatus(
+          current.id,
+          status,
+          status === 'revoked' ? 'controller_revoked' : 'controller_withdrew',
+          'member',
+          actor.id,
+        );
+      } catch (error) {
+        trustActionFailed(error, 'CLAIM_ACTION_NOT_ALLOWED', 'The claim can no longer be withdrawn.');
+      }
+      response.json({ action: status, claim });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/claims/:id/appeals', async (request, response, next) => {
+    try {
+      const body = claimAppealSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Select a bounded appeal reason.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.session(actor, identity);
+      const claim = privateClaim(request.params.id, actor.id);
+      if (!['rejected', 'revoked', 'needs_reverification'].includes(claim.status)) {
+        throw new AppError('APPEAL_NOT_ALLOWED', 'This claim has no appealable decision.', 409);
+      }
+      let appeal;
+      try {
+        appeal = database.createModerationAppeal('claim', claim.id, actor.id, body.data.reason);
+      } catch (error) {
+        trustActionFailed(error, 'APPEAL_NOT_ALLOWED', 'The claim decision cannot be appealed by this account.');
+      }
+      response.status(202).json({ appeal });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/claim-transfers', async (request, response, next) => {
+    try {
+      const { identity, actor } = await accountContext(request);
+      members.session(actor, identity);
+      response.json({ transfers: database.listClaimTransfersForActor(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/claims/:id/transfers', async (request, response, next) => {
+    try {
+      const body = claimTransferSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'A valid transfer target is required.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      const claim = privateClaim(request.params.id, actor.id);
+      let transfer;
+      try {
+        const now = Date.now();
+        transfer = database.createClaimTransfer(
+          claim.id,
+          body.data.targetActorId,
+          actor.id,
+          now + 7 * 24 * 60 * 60 * 1000,
+          now,
+        );
+      } catch (error) {
+        trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This verified claim cannot be transferred to that account.');
+      }
+      response.status(202).json({ transfer });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/claim-transfers/:id/accept', async (request, response, next) => {
+    try {
+      const body = claimTransferSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'A valid transfer target is required.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      let claim;
+      try {
+        claim = database.acceptClaimTransfer(request.params.id, body.data.targetActorId, actor.id);
+      } catch (error) {
+        trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be accepted by the current account.');
+      }
+      response.json({ claim });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/claim-transfers/:id/decline', async (request, response, next) => {
+    try {
+      const body = claimTransferSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'A valid transfer target is required.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.session(actor, identity);
+      try {
+        database.declineClaimTransfer(request.params.id, body.data.targetActorId, actor.id);
+      } catch (error) {
+        trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be declined by the current account.');
+      }
+      response.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/account/claim-transfers/:id', async (request, response, next) => {
+    try {
+      const body = emptyMutationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Transfer cancellation does not accept fields.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.session(actor, identity);
+      try {
+        database.cancelClaimTransfer(request.params.id, actor.id);
+      } catch (error) {
+        trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be cancelled by the current account.');
+      }
+      response.status(204).end();
     } catch (error) {
       next(error);
     }
