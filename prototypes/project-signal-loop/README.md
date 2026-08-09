@@ -33,6 +33,18 @@ Use the floating picker, number keys `1`–`3`, or left/right arrows to switch.
 Press `R` to replay the selected direction. The selected variant persists in
 the `?v=` URL parameter.
 
+For moderated sessions, use the locked, neutral harness:
+
+```text
+http://127.0.0.1:5173/prototypes/project-signal-loop/?v=orbit&mode=session
+```
+
+Session mode hides the variant picker, disables number/arrow variant switching,
+and states that the local prototype stores no responses. `R` still resets the
+current treatment. The moderator protocol and empty scorecard are in
+`docs/15-project-signal-loop-moderated-test.md` and
+`output/product-shaping/project-signal-loop-session-scorecard.csv`.
+
 Verification artifacts are stored under `output/playwright/` with
 `project-signal-loop-` filenames. The next product gate is to choose one
 direction and run five moderated comprehension sessions; synthetic prototype

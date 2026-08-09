@@ -454,6 +454,24 @@ test('provides directly addressable legal pages and persistent legal navigation'
   await expect(page.getByRole('button', { name: 'Discover' })).toBeVisible();
 });
 
+test('locks the Project Signal Loop treatment for a privacy-minimal moderated session', async ({ page }, testInfo) => {
+  await page.goto('/prototypes/project-signal-loop/?v=orbit&mode=session');
+  await expect(page.getByRole('heading', { name: 'Welche Projekte liegen inhaltlich nah?' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Prototype variants' })).toHaveCount(0);
+  await expect(page.getByLabel('Research prototype boundary')).toContainText('no responses are stored');
+
+  await page.keyboard.press('2');
+  await expect(page.getByRole('heading', { name: 'Welche Projekte liegen inhaltlich nah?' })).toBeVisible();
+  await expect(page.getByText('Was wissen wir wirklich?')).toHaveCount(0);
+  await page.keyboard.press('R');
+  await expect(page).toHaveURL(/v=orbit&mode=session/);
+  await page.screenshot({
+    path: `output/project-signal-loop-session-${testInfo.project.name}.png`,
+    fullPage: true,
+    animations: 'disabled',
+  });
+});
+
 test('lets a visitor submit a correction request from an idea', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': 'anonymous' });

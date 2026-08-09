@@ -1031,6 +1031,21 @@ a { color: inherit; }
   font-size: 14px;
 }
 
+.proto-session-boundary {
+  position: fixed;
+  z-index: 900;
+  right: 14px;
+  bottom: 12px;
+  max-width: min(360px, calc(100vw - 28px));
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(3, 7, 13, .92);
+  color: var(--dim);
+  font: 8px/1.35 var(--mono);
+  pointer-events: none;
+}
+
 .proto-picker[data-position="top"] {
   bottom: auto;
   top: 24px;

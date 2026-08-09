@@ -10,19 +10,27 @@ import { OrbitVariant } from './variants/OrbitVariant';
 import { SignalDeskVariant } from './variants/SignalDeskVariant';
 
 const variants = [
-  { name: 'Orbit', Component: OrbitVariant },
-  { name: 'Signal Desk', Component: SignalDeskVariant },
-  { name: 'Guided Match', Component: GuidedMatchVariant },
+  { name: 'Orbit', slug: 'orbit', Component: OrbitVariant },
+  { name: 'Signal Desk', slug: 'signal-desk', Component: SignalDeskVariant },
+  { name: 'Guided Match', slug: 'guided-match', Component: GuidedMatchVariant },
 ];
 
 function initialVariant(): number {
-  const value = Number.parseInt(new URLSearchParams(window.location.search).get('v') ?? '1', 10) - 1;
+  const requested = new URLSearchParams(window.location.search).get('v') ?? '1';
+  const named = variants.findIndex((variant) => variant.slug === requested.toLowerCase());
+  if (named >= 0) return named;
+  const value = Number.parseInt(requested, 10) - 1;
   return Number.isInteger(value) && value >= 0 && value < variants.length ? value : 0;
+}
+
+function isSessionMode(): boolean {
+  return new URLSearchParams(window.location.search).get('mode') === 'session';
 }
 
 function PrototypeHarness() {
   const [current, setCurrent] = useState(initialVariant);
   const [replay, setReplay] = useState(0);
+  const sessionMode = isSessionMode();
   const pickerRef = useRef<HTMLElement>(null);
   const highlightRef = useRef<HTMLSpanElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -68,36 +76,42 @@ function PrototypeHarness() {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const number = Number.parseInt(event.key, 10);
-      if (number >= 1 && number <= variants.length) setActive(number - 1);
-      else if (event.key === 'ArrowRight') setActive((current + 1) % variants.length);
-      else if (event.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
-      else if (event.key === 'r' || event.key === 'R') setReplay((value) => value + 1);
+      if (event.key === 'r' || event.key === 'R') setReplay((value) => value + 1);
+      else if (!sessionMode && number >= 1 && number <= variants.length) setActive(number - 1);
+      else if (!sessionMode && event.key === 'ArrowRight') setActive((current + 1) % variants.length);
+      else if (!sessionMode && event.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [current, setActive]);
+  }, [current, sessionMode, setActive]);
 
   return (
     <>
       <div id="stage"><ActiveVariant key={current + '-' + replay} /></div>
-      <nav ref={pickerRef} className="proto-picker" aria-label="Prototype variants">
-        <span ref={highlightRef} className="proto-picker-highlight" aria-hidden="true"></span>
-        {variants.map((variant, index) => (
-          <button
-            ref={(element) => { itemRefs.current[index] = element; }}
-            className="proto-picker-item"
-            data-active={current === index ? '' : undefined}
-            aria-current={current === index ? 'true' : undefined}
-            type="button"
-            key={variant.name}
-            onClick={() => setActive(index)}
-          >
-            {variant.name}
-          </button>
-        ))}
-        <span className="proto-picker-divider" aria-hidden="true"></span>
-        <button className="proto-picker-item proto-picker-replay" type="button" aria-label="Replay animation (R)" onClick={() => setReplay((value) => value + 1)}>↻</button>
-      </nav>
+      {sessionMode ? (
+        <aside className="proto-session-boundary" aria-label="Research prototype boundary">
+          Local research prototype · no responses are stored
+        </aside>
+      ) : (
+        <nav ref={pickerRef} className="proto-picker" aria-label="Prototype variants">
+          <span ref={highlightRef} className="proto-picker-highlight" aria-hidden="true"></span>
+          {variants.map((variant, index) => (
+            <button
+              ref={(element) => { itemRefs.current[index] = element; }}
+              className="proto-picker-item"
+              data-active={current === index ? '' : undefined}
+              aria-current={current === index ? 'true' : undefined}
+              type="button"
+              key={variant.name}
+              onClick={() => setActive(index)}
+            >
+              {variant.name}
+            </button>
+          ))}
+          <span className="proto-picker-divider" aria-hidden="true"></span>
+          <button className="proto-picker-item proto-picker-replay" type="button" aria-label="Replay animation (R)" onClick={() => setReplay((value) => value + 1)}>↻</button>
+        </nav>
+      )}
     </>
   );
 }
