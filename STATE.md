@@ -4,19 +4,29 @@ Last updated: 2026-08-09, Europe/Berlin.
 
 ## Executive state
 
-The `develop` runtime targets local schema 7 and contains the non-live V2.1 T1
-trust foundation plus the T2 verified-member publication slice. T2 browser
-acceptance is now complete: stale browser locators were corrected and the
-agentic audit's confirmed modal-focus escape was fixed for the account and idea
-dialogs. Commit `a9569ca` also closes the raw-JSON sign-in UX gap locally: the
-account sign-in link returns through a validated relative URL, the app consumes
-the one-time return marker, and the private account panel opens automatically.
-None of schema 3–7, the legal/report UI, or T2 has been deployed.
+The `develop` runtime targets local schema 7 and now contains the non-live V2.1
+T1/T2 foundation, the automated T3 creator/organization claim slice, and the
+technical T4 privacy, moderation, retention, and recovery slice. T2 browser
+acceptance remains complete. T3 adds bounded source-control proof, conflicts,
+revocation, double-opt-in claim transfer, organization control, operator
+commands, and private claim management. Commit `3c55ee8` adds account appeals,
+hold-safe deletion, complete trust-record retention, public/private legal-text
+alignment, and SHA-bound atomic post-snapshot rights replay. Controlled proof
+on a real test domain, qualified legal review, the real local-model T5 case,
+deployment, and public verification remain open. None of schema 3–7, the
+legal/report UI, or any V2.1 behavior has been deployed.
+
+Commit `8d6106e` prepares the separate Project Signal Loop comprehension gate:
+Orbit is locked as the consistent first treatment, session mode stores no
+responses, the five-session protocol and privacy-minimal scorecard are ready,
+and desktop/mobile captures were visually inspected. Human evidence remains
+`0/5`; this commit does not authorize or implement a functional V2.2 alpha.
 
 A separate `release/schema3-v1` branch isolates the V1/schema-3 release from
-the V2.1 runtime. Its code commit is `703ba8d`, its evidence update is
-`87b9d4a`, and the annotated tag is
-`schema3-release-candidate-20260808`. The locally pinned image is
+the V2.1 runtime. Its app candidate is `703ba8d`, its tagged evidence update is
+`87b9d4a`, its off-host backup update is `862dc4e`, and its current legal-gate
+head is `72bbf74`. The annotated tag remains
+`schema3-release-candidate-20260808`. The locally pinned app image is
 `idea-map-schema3:20260808-rc03` with digest
 `sha256:fc084d0a50a97caf6af2176ea8c17933e2e955c511e555950af433fa9be6398e`.
 That image has passed a disposable schema-2 backup, schema-2-to-3 migration,
@@ -65,10 +75,14 @@ end-to-end proof.
 
 ## Git and release boundary
 
-- `develop`: local schema-7 T1/T2 code and completed local browser acceptance.
-- Local account-return refinement: `a9569ca`.
+- `develop`: latest implementation commit `8d6106e`; schema-7 T1 through
+  technical T4 runtime code ends at `3c55ee8`, followed only by the isolated
+  moderated-test harness and evidence.
+- T2 account return/browser acceptance: `a9569ca` and `78892e6`.
+- T3 claim lifecycle/UI commits: `b9561c5` through `dcea776`.
 - `release/schema3-v1`: frozen schema-3 V1 release candidate and recovery
-  evidence; this is the only branch eligible for the first production release.
+  evidence at `72bbf74`; this is the only branch eligible for the first
+  production release.
 - Local baseline: `19092e0`, tagged `baseline-schema7-t2-20260808`.
 - No Git remote is configured. Nothing was pushed and no container image was
   published to a registry.
@@ -80,11 +94,11 @@ end-to-end proof.
 
 ### `develop` / schema 7
 
-- `npm run check`: both TypeScript projects, 17 Vitest files, 100/100 tests, and
+- `npm run check`: both TypeScript projects, 20 Vitest files, 116/116 tests, and
   both builds passed. The existing Vite map-bundle size warning remains
   non-blocking.
-- `npm run test:e2e`: 32 passed across desktop/mobile with two intentional
-  project-specific skips.
+- `npm run test:e2e`: 38 passed across desktop/mobile with two intentional
+  viewport-specific skips.
 - The protected session redirect now returns to the app and opens the private
   `Your Idea Map account` dialog. It removes the transient query marker instead
   of rendering a raw API response. Its focused desktop/mobile Playwright test
@@ -103,7 +117,35 @@ end-to-end proof.
   findings. Both audit runs passed their project guards.
 - The desktop and mobile account activation captures are stored under
   `output/t2-account-activation-desktop.png` and
-  `output/t2-account-activation-mobile.png` and were visually inspected.
+  `output/t2-account-activation-mobile.png`; fixture identity is now removed
+  before capture.
+- T3 creator-claim management, one-time proof handling, and public/private
+  trust separation passed API and desktop/mobile browser cases. Sanitized
+  captures are `output/t3-claim-controls-desktop.png` and
+  `output/t3-claim-controls-mobile.png`. Controlled proof against a real test
+  domain remains a human/operator gate.
+- T4 account restriction/appeal and updated privacy pages passed desktop/mobile
+  browser cases. The four sanitized captures under `output/t4-*` were visually
+  inspected; no email or raw proof token is present.
+- The locked Orbit session harness passed 2/2 focused and full-suite
+  desktop/mobile browser cases. Number/arrow switching is disabled, replay
+  preserves the treatment URL, no responses are stored, and the stable captures
+  `output/project-signal-loop-session-{desktop,mobile}.png` were visually
+  inspected. The moderated result is still `0/5`, not a product-validation
+  pass.
+- Schema-7 backup/restore tests populate all trust tables, verify the manifest
+  SHA-256 and snapshot-start boundary, replay 11 newer rights actions in one
+  transaction, preserve public revisions, pass `integrity_check`, and produce
+  zero mutations on the second replay. A mismatched snapshot and a partially
+  invalid journal fail closed and roll back atomically.
+- Retention preview rolls back without mutation. Applied retention expires
+  transfers/evidence, removes every terminal trust class, purges a held actor
+  tombstone after hold release/expiry, and removes unreferenced organizations
+  without deleting published ideas or revisions.
+- Normal, macOS, and production Compose expansion passed with process-local
+  syntax-only values. No env file or production secret was changed.
+- The real local-model T5 case was intentionally skipped because no Ollama
+  service was reachable at `127.0.0.1:11434` during this check.
 - The Mac off-host puller passed two focused regression cases: it verifies a
   fresh manifest/hash/database including idea revisions, recovers an abandoned
   lock, prunes only an expired strictly named snapshot, preserves an unrelated
@@ -134,12 +176,14 @@ end-to-end proof.
 | Core map/feed, Explore, Stats | tested on both branches | deployed and healthy |
 | Legal pages/footer | implemented and browser-tested | old bundle; not deployed |
 | Correction/removal reporting | implemented and browser-tested | not deployed |
-| Retention/privacy CLI | implemented and tested | not deployed |
-| Backup/recovery | schema-2/3 container drill green; Mac puller regression-tested | timer active; five on-host snapshots; fresh schema-2 copy independently verified on the FileVault Mac; hourly catch-up LaunchAgent exit 0 |
+| Retention/privacy CLI | schema-7 preview/apply retention, holds, moderation, and rights replay implemented and tested | not deployed |
+| Backup/recovery | schema-2/3 container drill green; schema-7 manifest/replay drill green; Mac puller regression-tested | timer active; five on-host snapshots; fresh schema-2 copy independently verified on the FileVault Mac; hourly catch-up LaunchAgent exit 0 |
 | Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale and real Email OTP/protected-origin request green |
 | V2 verified publishing | T2 locally complete through browser acceptance, including post-login account return | absent |
-| V2 proof claims/matching/distribution | persistence foundation only; runtime gates open | absent |
+| V2 proof claims | automated T3 lifecycle and UI implemented/tested; controlled real-domain proof remains open | absent |
+| V2 matching/distribution/promotion | isolated shaping/prototypes only; runtime absent | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
+| Project Signal Loop validation | locked Orbit session harness and five-session protocol ready; `0/5` human sessions | absent |
 
 ## Approved product direction
 
@@ -151,18 +195,20 @@ contextual Moinsen promotion. Open messaging, comments, votes, behavioral
 tracking, third-party ads, payments, fundraising, and investment transactions
 remain outside scope.
 
-T1/T2 do not implement the whole V2 contract. Claim proof acquisition and
-claim-control actions are T3; reviewed V2 legal text, recovery rehearsal,
-deployment, and public verification remain later gates. Matching,
-distribution, marketing, and house promotion are outside the V2.1 trust-gate
-implementation boundary.
+The local V2.1 candidate does not implement the whole V2 contract. Automated
+claim proof and claim-control actions exist, but controlled real-domain proof
+is still open. Candidate V2.1 legal text and recovery mechanics exist locally;
+qualified review, real local-model acceptance, release rehearsal, deployment,
+and public verification remain later gates. Matching, distribution, marketing,
+and house promotion are outside the V2.1 runtime boundary.
 
 The Project Signal Loop shaping work and the three Orbit, Signal Desk, and
 Guided Match prototypes remain isolated under
 `prototypes/project-signal-loop/`. They are comprehension prototypes, not
 field validation or production runtime. Orbit is the current aesthetic
-favorite, but no variant has passed the five moderated sessions required for
-selection.
+favorite and is now the consistent first treatment in the moderated protocol,
+but it has passed `0/5` human sessions. Signal Desk and Guided Match are only
+post-task diagnostics. No variant is selected for a functional alpha.
 
 ## Open production gates
 
@@ -175,10 +221,18 @@ selection.
 3. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
    legal/report/Turnstile flows at desktop/mobile, prove restart persistence,
    and retain the tested schema-2 rollback snapshot.
+4. Before any later V2.1 release, complete controlled real-domain proof,
+   qualified review of the V2.1 privacy/terms/DSA/AI/retention candidate, the
+   real Ollama path, disposable production-shaped schema-3→7 rehearsal, and
+   explicit V2.1 deploy authorization.
 
 ## Next exact action
 
 Complete and record the bounded legal/operator decisions in
 `docs/14-schema3-legal-release-review.md`. The technical off-host and restore
 gate is green. Continue the deployable release from `release/schema3-v1`; do
-not deploy `develop` or schemas 4–7.
+not deploy `develop` or schemas 4–7. In parallel, the next product-validation
+action is to recruit `P01`, open the locked Orbit URL, and run the protocol in
+`docs/15-project-signal-loop-moderated-test.md`. Complete and synthesize all
+five sessions before choosing or building a functional alpha; the prototypes
+alone are not evidence.
