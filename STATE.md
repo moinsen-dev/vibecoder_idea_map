@@ -35,10 +35,21 @@ fresh read-only origin inspection confirmed the expected production host and
 `/opt/idea-map`, three running services, healthy app and Ollama containers,
 loopback-only app publication, schema 2 with `integrity_check=ok`, one
 submission/idea/revision, initially zero actors, and no `idea_reports` table.
-The daily backup timer is enabled and active. Four on-host schema-2 snapshots
-exist; the latest was created at `2026-08-08T14:20:51.835Z`, has integrity
-`ok`, a 64-character SHA-256, matching counts, and mode `0600` for snapshot
-and manifest. An unattended encrypted off-host copy is still absent.
+The daily backup timer is enabled and active. On 2026-08-09 a fresh fifth
+on-host schema-2 snapshot, `idea-map-20260809T093242Z.sqlite`, was created
+without changing application code, schema, or public content. Its manifest has
+integrity `ok`, SHA-256
+`b9273da68c8b47abb224ef45a9095df5de810ab52ce58116ad886e9e67545f9d`,
+matching counts, and mode `0600` for snapshot and manifest.
+
+The FileVault-protected operator Mac is now the selected zero-new-spend
+off-host destination. The fresh snapshot was pulled over Tailscale SSH, opened
+read/write in isolation, and independently verified for SHA-256, manifest
+counts, schema 2, `integrity_check=ok`, one idea, and one immutable revision.
+LaunchAgent `dev.moinsen.idea-map-offhost-backup` runs hourly catch-up pulls,
+last exited `0`, retains only strictly named Idea Map snapshots for 35 days,
+and leaves unrelated files outside its pruning set. This is unattended while
+the Mac is online, not a 24/7 copy while it is powered off.
 
 The Cloudflare API confirms one self-hosted Access application scoped exactly
 to `ideamap.moinsen.dev/api/account/*`, a 24-hour session, one allowed
@@ -69,7 +80,7 @@ end-to-end proof.
 
 ### `develop` / schema 7
 
-- `npm run check`: both TypeScript projects, 16 Vitest files, 98/98 tests, and
+- `npm run check`: both TypeScript projects, 17 Vitest files, 100/100 tests, and
   both builds passed. The existing Vite map-bundle size warning remains
   non-blocking.
 - `npm run test:e2e`: 32 passed across desktop/mobile with two intentional
@@ -93,6 +104,10 @@ end-to-end proof.
 - The desktop and mobile account activation captures are stored under
   `output/t2-account-activation-desktop.png` and
   `output/t2-account-activation-mobile.png` and were visually inspected.
+- The Mac off-host puller passed two focused regression cases: it verifies a
+  fresh manifest/hash/database including idea revisions, recovers an abandoned
+  lock, prunes only an expired strictly named snapshot, preserves an unrelated
+  file, and fails closed before installation on a bad hash.
 
 ### `release/schema3-v1` / schema 3
 
@@ -120,7 +135,7 @@ end-to-end proof.
 | Legal pages/footer | implemented and browser-tested | old bundle; not deployed |
 | Correction/removal reporting | implemented and browser-tested | not deployed |
 | Retention/privacy CLI | implemented and tested | not deployed |
-| Backup/recovery | schema-2/3 container drill green | timer active; four verified on-host snapshots; encrypted off-host target missing |
+| Backup/recovery | schema-2/3 container drill green; Mac puller regression-tested | timer active; five on-host snapshots; fresh schema-2 copy independently verified on the FileVault Mac; hourly catch-up LaunchAgent exit 0 |
 | Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale and real Email OTP/protected-origin request green |
 | V2 verified publishing | T2 locally complete through browser acceptance, including post-login account return | absent |
 | V2 proof claims/matching/distribution | persistence foundation only; runtime gates open | absent |
@@ -151,21 +166,19 @@ selection.
 
 ## Open production gates
 
-1. Choose and configure an unattended encrypted off-host backup destination.
-   FileVault is enabled on this Mac, so a zero-new-spend Mac pull is possible
-   when the Mac is online; a 24/7 managed target needs separate spend and
-   credential approval.
-2. From the authenticated production host, take a fresh schema-2 snapshot,
-   copy it off-host, open it read/write in isolation, require
-   `integrity_check=ok`, and compare manifest counts/hash.
-3. Review the public schema-3 legal text and current controller/processor
-   records. Implementation tests do not certify legal compliance.
-4. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
+1. Complete the legal/operator decisions in
+   `docs/14-schema3-legal-release-review.md`, including the Article 13/14,
+   DSA-classification, AI Act, provider-fact, and processor-record gates.
+   Implementation tests do not certify legal compliance.
+2. Apply any resulting text/data/workflow corrections additively and build a
+   new frozen schema-3 release candidate if the executable release changes.
+3. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
    legal/report/Turnstile flows at desktop/mobile, prove restart persistence,
    and retain the tested schema-2 rollback snapshot.
 
 ## Next exact action
 
-Choose the off-host destination and run the fresh schema-2 backup/restore
-drill, then complete the legal/operator review. Continue from
-`release/schema3-v1`; do not deploy `develop` or schemas 4–7.
+Complete and record the bounded legal/operator decisions in
+`docs/14-schema3-legal-release-review.md`. The technical off-host and restore
+gate is green. Continue the deployable release from `release/schema3-v1`; do
+not deploy `develop` or schemas 4–7.
