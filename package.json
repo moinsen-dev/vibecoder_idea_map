@@ -15,6 +15,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "ai:eval": "tsx server/ai-corpus.ts",
+    "ai:publication": "tsx server/ai-publication-smoke.ts",
+    "release:rehearse-v2": "tsx server/v2-release-rehearsal.ts",
     "backup:dev": "tsx server/backup.ts",
     "backup": "node dist-server/backup.js",
     "privacy:dev": "tsx server/privacy-ops.ts",
