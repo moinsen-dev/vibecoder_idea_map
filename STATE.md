@@ -31,19 +31,23 @@ On 2026-08-09 the operator completed the Tailscale SSH additional check. A
 fresh read-only origin inspection confirmed the expected production host and
 `/opt/idea-map`, three running services, healthy app and Ollama containers,
 loopback-only app publication, schema 2 with `integrity_check=ok`, one
-submission/idea/revision, zero actors, and no `idea_reports` table. The daily
-backup timer is enabled and active. Four on-host schema-2 snapshots exist; the
-latest was created at `2026-08-08T14:20:51.835Z`, has integrity `ok`, a
-64-character SHA-256, matching counts, and mode `0600` for snapshot and
-manifest. An unattended encrypted off-host copy is still absent.
+submission/idea/revision, initially zero actors, and no `idea_reports` table.
+The daily backup timer is enabled and active. Four on-host schema-2 snapshots
+exist; the latest was created at `2026-08-08T14:20:51.835Z`, has integrity
+`ok`, a 64-character SHA-256, matching counts, and mode `0600` for snapshot
+and manifest. An unattended encrypted off-host copy is still absent.
 
 The Cloudflare API confirms one self-hosted Access application scoped exactly
 to `ideamap.moinsen.dev/api/account/*`, a 24-hour session, one allowed
 `onetimepin` identity provider, and one precedence-1 allow policy for verified
-users. The real Email OTP browser flow was opened twice and the operator
-reported completing it, but the sanitized Access authentication log contains
-no Idea Map login and the protected request has not reached the origin;
-production still has zero actors and identities.
+users. On a third, operator-timed attempt with the required browser window
+active, the real Email OTP flow and protected `GET /api/account/me` request
+reached the origin. The expected minimal private actor and authentication
+identity were created. A read-only post-login probe confirmed schema 2,
+`integrity_check=ok`, one unchanged idea/revision, one actor, and one identity.
+The sanitized Access authentication API had not yet ingested the event when it
+was queried immediately afterward; the origin write is the successful
+end-to-end proof.
 
 ## Git and release boundary
 
@@ -53,8 +57,9 @@ production still has zero actors and identities.
 - Local baseline: `19092e0`, tagged `baseline-schema7-t2-20260808`.
 - No Git remote is configured. Nothing was pushed and no container image was
   published to a registry.
-- No production host, Cloudflare resource, public bundle, or public database
-  was changed during this run.
+- No production code, schema, Cloudflare configuration, or public content was
+  changed during this run. The successful OTP proof created the expected
+  minimal private actor and authentication identity in production.
 
 ## Fresh local verification
 
@@ -103,7 +108,7 @@ production still has zero actors and identities.
 | Correction/removal reporting | implemented and browser-tested | not deployed |
 | Retention/privacy CLI | implemented and tested | not deployed |
 | Backup/recovery | schema-2/3 container drill green | timer active; four verified on-host snapshots; encrypted off-host target missing |
-| Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale auth green; real Email OTP completion open |
+| Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale and real Email OTP/protected-origin request green |
 | V2 verified publishing | T2 locally complete through browser acceptance | absent |
 | V2 proof claims/matching/distribution | persistence foundation only; runtime gates open | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
@@ -140,17 +145,14 @@ selection.
 2. From the authenticated production host, take a fresh schema-2 snapshot,
    copy it off-host, open it read/write in isolation, require
    `integrity_check=ok`, and compare manifest counts/hash.
-3. Resolve the visible result of the already opened Cloudflare Access Email OTP
-   flow, then exercise one protected `/api/account/*` request.
-4. Review the public schema-3 legal text and current controller/processor
+3. Review the public schema-3 legal text and current controller/processor
    records. Implementation tests do not certify legal compliance.
-5. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
+4. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
    legal/report/Turnstile flows at desktop/mobile, prove restart persistence,
    and retain the tested schema-2 rollback snapshot.
 
 ## Next exact action
 
-Identify the visible Cloudflare Email OTP result and finish the protected
-origin request, then choose the off-host destination and run the fresh
-schema-2 backup/restore drill. Continue from `release/schema3-v1`; do not deploy
-`develop` or schemas 4–7.
+Choose the off-host destination and run the fresh schema-2 backup/restore
+drill, then complete the legal/operator review. Continue from
+`release/schema3-v1`; do not deploy `develop` or schemas 4–7.
