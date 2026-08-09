@@ -138,6 +138,32 @@ export type PendingIdeaReport = IdeaReport & {
   email: string | null;
 };
 
+export type ClaimProofContext = {
+  claim: ProjectClaim;
+  sourceUrl: string;
+  sourceDomain: string;
+};
+
+export type PendingClaimChallengeRecord = {
+  id: string;
+  claimId: string;
+  method: ClaimChallenge['method'];
+  proofUrl: string;
+  tokenDigest: string;
+  expiresAt: number;
+  attempts: number;
+};
+
+export type ClaimChallengeFailure = {
+  status: 'pending' | 'failed' | 'expired';
+  attempts: number;
+};
+
+export type ClaimChallengeCompletion = {
+  outcome: 'verified' | 'conflict';
+  claim: ProjectClaim;
+};
+
 export type RetentionResult = {
   deletedSubmissions: number;
   anonymizedPublishedSubmissions: number;
@@ -1030,6 +1056,76 @@ export class IdeaDatabase {
     return row ? toProjectClaim(row) : null;
   }
 
+  listProjectClaimsForActor(actorId: string): ProjectClaim[] {
+    const rows = this.raw.prepare(`
+      SELECT DISTINCT c.id, c.idea_id, c.claimant_actor_id, c.claimant_kind,
+             c.claim_kind, c.status, c.method, c.decision_code, c.created_at,
+             c.updated_at, c.verified_at, c.revoked_at
+      FROM project_claims_v2 c
+      LEFT JOIN organization_memberships m
+        ON m.organization_actor_id = c.claimant_actor_id
+       AND m.member_actor_id = ? AND m.status = 'active'
+      WHERE c.claimant_actor_id = ? OR m.member_actor_id = ?
+      ORDER BY c.updated_at DESC, c.id
+    `).all(actorId, actorId, actorId) as Array<Parameters<typeof toProjectClaim>[0]>;
+    return rows.map(toProjectClaim);
+  }
+
+  getClaimProofContext(claimId: string, actorId: string): ClaimProofContext | null {
+    const claim = this.getProjectClaim(claimId);
+    if (!claim || !['pending', 'needs_reverification'].includes(claim.status)) return null;
+    const personAuthorized = claim.claimantKind === 'person'
+      && claim.claimantActorId === actorId;
+    const organizationAuthorized = claim.claimantKind === 'organization'
+      && Boolean(this.raw.prepare(`
+        SELECT 1 FROM organization_memberships
+        WHERE organization_actor_id = ? AND member_actor_id = ?
+          AND role IN ('owner', 'admin') AND status = 'active'
+      `).get(claim.claimantActorId, actorId));
+    if (!personAuthorized && !organizationAuthorized) return null;
+    const idea = this.raw.prepare(`
+      SELECT source_url, source_domain FROM ideas
+      WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+    `).get(claim.ideaId) as { source_url: string; source_domain: string } | undefined;
+    return idea ? { claim, sourceUrl: idea.source_url, sourceDomain: idea.source_domain } : null;
+  }
+
+  getPendingClaimChallenge(
+    claimId: string,
+    actorId: string,
+    now = Date.now(),
+  ): PendingClaimChallengeRecord | null {
+    return this.raw.transaction(() => {
+      if (!this.getClaimProofContext(claimId, actorId)) return null;
+      this.raw.prepare(`
+        UPDATE claim_challenges SET status = 'expired'
+        WHERE claim_id = ? AND status = 'pending' AND expires_at < ?
+      `).run(claimId, now);
+      const row = this.raw.prepare(`
+        SELECT id, claim_id, method, proof_url, token_digest, expires_at, attempts
+        FROM claim_challenges
+        WHERE claim_id = ? AND status = 'pending'
+      `).get(claimId) as {
+        id: string;
+        claim_id: string;
+        method: ClaimChallenge['method'];
+        proof_url: string;
+        token_digest: string;
+        expires_at: number;
+        attempts: number;
+      } | undefined;
+      return row ? {
+        id: row.id,
+        claimId: row.claim_id,
+        method: row.method,
+        proofUrl: row.proof_url,
+        tokenDigest: row.token_digest,
+        expiresAt: row.expires_at,
+        attempts: row.attempts,
+      } : null;
+    })();
+  }
+
   createProjectClaim(
     ideaId: string,
     claimantActorId: string,
@@ -1210,6 +1306,111 @@ export class IdeaDatabase {
             consumed_at = CASE WHEN ? = 'consumed' THEN ? ELSE consumed_at END
         WHERE id = ? AND status = 'pending'
       `).run(status, status, now, id).changes === 1;
+    })();
+  }
+
+  failClaimChallengeAttempt(id: string, now = Date.now()): ClaimChallengeFailure | null {
+    return this.raw.transaction(() => {
+      const challenge = this.raw.prepare(`
+        SELECT status, expires_at, attempts FROM claim_challenges WHERE id = ?
+      `).get(id) as {
+        status: ClaimChallenge['status'];
+        expires_at: number;
+        attempts: number;
+      } | undefined;
+      if (!challenge || challenge.status !== 'pending') return null;
+      if (challenge.expires_at < now) {
+        this.raw.prepare(`
+          UPDATE claim_challenges SET status = 'expired' WHERE id = ? AND status = 'pending'
+        `).run(id);
+        return { status: 'expired' as const, attempts: challenge.attempts };
+      }
+      const attempts = challenge.attempts + 1;
+      const status = attempts >= 3 ? 'failed' as const : 'pending' as const;
+      this.raw.prepare(`
+        UPDATE claim_challenges SET status = ?, attempts = ?
+        WHERE id = ? AND status = 'pending'
+      `).run(status, attempts, id);
+      return { status, attempts };
+    })();
+  }
+
+  completeClaimChallenge(
+    claimId: string,
+    challengeId: string,
+    actorId: string,
+    evidenceDigest: string,
+    now = Date.now(),
+  ): ClaimChallengeCompletion {
+    if (!/^[a-f0-9]{64}$/.test(evidenceDigest)) throw new Error('SHA-256 evidence digest required');
+    return this.raw.transaction(() => {
+      const context = this.getClaimProofContext(claimId, actorId);
+      if (!context) throw new Error('Pending claim controller required');
+      const challenge = this.raw.prepare(`
+        SELECT id, method, proof_url, token_digest, status, expires_at
+        FROM claim_challenges WHERE id = ? AND claim_id = ?
+      `).get(challengeId, claimId) as {
+        id: string;
+        method: ClaimChallenge['method'];
+        proof_url: string;
+        token_digest: string;
+        status: ClaimChallenge['status'];
+        expires_at: number;
+      } | undefined;
+      if (!challenge || challenge.status !== 'pending' || challenge.expires_at < now) {
+        throw new Error('Pending unexpired challenge required');
+      }
+      if (challenge.token_digest !== evidenceDigest) throw new Error('Claim proof digest mismatch');
+      const consumed = this.raw.prepare(`
+        UPDATE claim_challenges
+        SET status = 'consumed', attempts = attempts + 1, consumed_at = ?
+        WHERE id = ? AND status = 'pending'
+      `).run(now, challengeId).changes;
+      if (consumed !== 1) throw new Error('Claim challenge was already consumed');
+
+      const conflict = this.raw.prepare(`
+        SELECT id FROM project_claims_v2
+        WHERE idea_id = ? AND status = 'verified' AND id <> ?
+        LIMIT 1
+      `).get(context.claim.ideaId, claimId);
+      const outcome = conflict ? 'conflict' as const : 'verified' as const;
+      const decisionCode = conflict ? 'well_known_control_conflict' : 'well_known_match';
+      this.raw.prepare(`
+        INSERT INTO claim_evidence
+          (id, claim_id, method, evidence_url, evidence_digest, decision_code,
+           resolved_at, delete_after, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        randomUUID(), claimId, challenge.method, challenge.proof_url, evidenceDigest,
+        decisionCode, now, now + 30 * 24 * 60 * 60 * 1000, now,
+      );
+      if (conflict) {
+        this.raw.prepare(`
+          UPDATE project_claims_v2
+          SET method = ?, decision_code = ?, updated_at = ? WHERE id = ?
+        `).run(challenge.method, decisionCode, now, claimId);
+        this.raw.prepare(`
+          INSERT INTO claim_events
+            (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+          VALUES (?, ?, ?, 'system', ?, ?, ?, ?)
+        `).run(
+          randomUUID(), claimId, actorId, context.claim.status, context.claim.status,
+          decisionCode, now,
+        );
+      } else {
+        this.raw.prepare(`
+          UPDATE project_claims_v2
+          SET status = 'verified', method = ?, decision_code = ?,
+              verified_at = ?, updated_at = ?
+          WHERE id = ? AND status IN ('pending', 'needs_reverification')
+        `).run(challenge.method, decisionCode, now, now, claimId);
+        this.raw.prepare(`
+          INSERT INTO claim_events
+            (id, claim_id, actor_id, source, from_status, to_status, reason_code, created_at)
+          VALUES (?, ?, ?, 'system', ?, 'verified', ?, ?)
+        `).run(randomUUID(), claimId, actorId, context.claim.status, decisionCode, now);
+      }
+      return { outcome, claim: this.getProjectClaim(claimId)! };
     })();
   }
 

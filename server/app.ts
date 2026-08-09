@@ -16,6 +16,11 @@ import { SubmissionProcessor } from './processor.js';
 import { normalizePublicUrl } from './url-policy.js';
 import { createIdentityAuthenticator, type AccessIdentity, type IdentityAuthenticator } from './auth.js';
 import { CsrfService } from './csrf.js';
+import {
+  BoundedClaimProofFetcher,
+  ClaimProofService,
+  type ClaimProofAcquirer,
+} from './claim-proof.js';
 import { MemberService } from './member-service.js';
 import { TurnstileVerifier, type HumanVerifier } from './turnstile.js';
 
@@ -26,6 +31,7 @@ export type AppDependencies = {
   ai?: AiProvider;
   authenticator?: IdentityAuthenticator;
   humanVerifier?: HumanVerifier;
+  claimProofAcquirer?: ClaimProofAcquirer;
   startProcessor?: boolean;
 };
 
@@ -43,7 +49,11 @@ const activationBodySchema = z.object({
     adult: z.string().trim().min(1).max(120),
   }).strict(),
 }).strict();
-const creatorClaimSchema = z.object({ role: z.literal('creator').default('creator') }).strict();
+const creatorClaimSchema = z.object({
+  role: z.literal('creator').optional(),
+  claimantActorId: z.string().uuid().optional(),
+}).strict();
+const emptyMutationSchema = z.object({}).strict();
 const testerIntentSchema = z.object({ intent: z.literal('test').default('test') }).strict();
 const ideaReportSchema = z.object({
   kind: z.enum(['personal_data', 'incorrect', 'rights', 'illegal', 'other']),
@@ -86,6 +96,10 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const events = new EventStream(database);
   const processor = new SubmissionProcessor(database, acquirer, ai, events, abuse, config);
   const members = new MemberService(database, abuse, config);
+  const claimProofs = new ClaimProofService(
+    database,
+    dependencies.claimProofAcquirer ?? new BoundedClaimProofFetcher(config),
+  );
   const app = express();
 
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -234,9 +248,50 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      const claim = database.createIdeaClaim(request.params.id, actor.id);
+      const claim = database.createProjectClaim(
+        request.params.id,
+        body.data.claimantActorId ?? actor.id,
+        actor.id,
+      );
       if (!claim) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
       response.status(202).json({ claim });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/claims', async (request, response, next) => {
+    try {
+      const { identity, actor } = await accountContext(request);
+      members.requirePublishable(actor, identity);
+      response.json({ claims: database.listProjectClaimsForActor(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/claims/:id/challenge', async (request, response, next) => {
+    try {
+      const body = emptyMutationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Claim challenge does not accept fields.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      response.status(201).json(claimProofs.issue(request.params.id, actor.id));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/claims/:id/verify', async (request, response, next) => {
+    try {
+      const body = emptyMutationSchema.safeParse(request.body ?? {});
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Claim verification does not accept fields.', 400);
+      const { identity, actor } = await accountContext(request);
+      csrf.assertMutation(request, identity);
+      members.requirePublishable(actor, identity);
+      const result = await claimProofs.verify(request.params.id, actor.id);
+      response.status(result.outcome === 'verified' ? 200 : 202).json(result);
     } catch (error) {
       next(error);
     }

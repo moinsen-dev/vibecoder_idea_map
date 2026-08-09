@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createIdeaMap } from './app.js';
 import { loadConfig } from './config.js';
+import { IdeaDatabase } from './database.js';
 import { AppError } from './errors.js';
 
 type Runtime = ReturnType<typeof createIdeaMap>;
@@ -332,8 +333,19 @@ describe('Idea Map HTTP API', () => {
       CLIENT_HASH_SECRET: 'test-client-hash-secret-at-least-32', DATABASE_PATH: ':memory:',
       HOURLY_LIMIT: '50', DAILY_LIMIT: '100', PUBLIC_ORIGIN: ORIGIN,
     });
+    const database = new IdeaDatabase(':memory:', false);
     const runtime = createIdeaMap({
       config,
+      database,
+      claimProofAcquirer: {
+        acquire: async (proofUrl) => {
+          const pendingChallenge = database.raw.prepare(`
+            SELECT token_digest FROM claim_challenges WHERE status = 'pending'
+          `).get() as { token_digest: string } | undefined;
+          if (!pendingChallenge) throw new Error('Expected a pending claim challenge');
+          return { digest: pendingChallenge.token_digest, finalUrl: proofUrl.toString() };
+        },
+      },
       authenticator: {
         enabled: true,
         authenticate: async () => ({
@@ -357,14 +369,37 @@ describe('Idea Map HTTP API', () => {
     const me = await request(runtime.app).get('/api/account/me').expect(200);
     const claim = await request(runtime.app).post(`/api/account/ideas/${ideaId}/claims`)
       .set(mutationHeaders(session)).send({ role: 'creator' }).expect(202);
+    const challenge = await request(runtime.app).post(`/api/account/claims/${claim.body.claim.id}/challenge`)
+      .set(mutationHeaders(session)).send({}).expect(201);
+    expect(challenge.body.token).toMatch(/^idea-map-verification=[A-Za-z0-9_-]{43}$/);
+    const storedChallenge = runtime.database.raw.prepare(`
+      SELECT token_digest, proof_url, status FROM claim_challenges WHERE id = ?
+    `).get(challenge.body.challenge.id);
+    expect(JSON.stringify(storedChallenge)).not.toContain(challenge.body.token);
+    const verified = await request(runtime.app).post(`/api/account/claims/${claim.body.claim.id}/verify`)
+      .set(mutationHeaders(session)).send({}).expect(200);
+    expect(verified.body).toMatchObject({
+      outcome: 'verified',
+      claim: { id: claim.body.claim.id, status: 'verified', method: 'well_known_https' },
+    });
+    const claims = await request(runtime.app).get('/api/account/claims').expect(200);
+    expect(claims.body.claims).toContainEqual(expect.objectContaining({
+      id: claim.body.claim.id,
+      claimantActorId: me.body.session.actor.id,
+      status: 'verified',
+    }));
     const connection = await request(runtime.app).post(`/api/account/ideas/${ideaId}/connections`)
       .set(mutationHeaders(session)).send({ intent: 'test' }).expect(202);
-    expect(claim.body.claim).toMatchObject({ ideaId, actorId: me.body.session.actor.id, status: 'pending' });
+    expect(claim.body.claim).toMatchObject({
+      ideaId, claimantActorId: me.body.session.actor.id, claimantKind: 'person', status: 'pending',
+    });
     expect(connection.body.connection).toMatchObject({ ideaId, actorId: me.body.session.actor.id, consentStatus: 'granted' });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM actors').get()).toEqual({ count: 1 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM auth_identities').get()).toEqual({ count: 1 });
     expect(runtime.database.raw.prepare(`SELECT id, status, method FROM project_claims_v2 WHERE id = ?`).get(claim.body.claim.id))
-      .toEqual({ id: claim.body.claim.id, status: 'pending', method: 'legacy_bridge' });
+      .toEqual({ id: claim.body.claim.id, status: 'verified', method: 'well_known_https' });
+    const verifiedFeed = await request(runtime.app).get('/api/ideas').expect(200);
+    expect(verifiedFeed.body.ideas[0].trust.claim).toBe('verified_creator');
     await request(runtime.app).delete('/api/account/me').set(mutationHeaders(session)).send({}).expect(204);
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM actors').get()).toEqual({ count: 0 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM auth_identities').get()).toEqual({ count: 0 });
@@ -373,10 +408,11 @@ describe('Idea Map HTTP API', () => {
     expect(runtime.database.raw.prepare(`
       SELECT claimant_actor_id, status, decision_code FROM project_claims_v2 WHERE id = ?
     `).get(claim.body.claim.id)).toEqual({
-      claimant_actor_id: null, status: 'withdrawn', decision_code: 'account_deleted',
+      claimant_actor_id: null, status: 'revoked', decision_code: 'account_deleted',
     });
     const publicFeed = await request(runtime.app).get('/api/ideas').expect(200);
     expect(publicFeed.body.ideas[0].trust.submission).toBe('verified_member_submitter');
+    expect(publicFeed.body.ideas[0].trust.claim).toBe('revoked');
     expect(JSON.stringify(publicFeed.body)).not.toContain('creator@example.org');
   });
 

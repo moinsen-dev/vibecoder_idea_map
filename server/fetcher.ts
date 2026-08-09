@@ -58,6 +58,16 @@ type FetchPolicy = Pick<
   | 'contactEmail'
 >;
 
+export type FetchConstraints = {
+  assertInitialUrl?: (url: URL) => void;
+  assertRedirect?: (from: URL, to: URL) => void;
+  allowedContentTypes?: ReadonlySet<string>;
+  acceptHeader?: string;
+  maxRawBytes?: number;
+  maxDecodedBytes?: number;
+  maxRedirects?: number;
+};
+
 function decodedStream(response: IncomingMessage): NodeJS.ReadableStream {
   const encoding = String(response.headers['content-encoding'] ?? '').toLowerCase().trim();
   if (!encoding || encoding === 'identity') return response;
@@ -72,10 +82,13 @@ export class BoundedPublicFetcher implements SourceAcquirer {
     private readonly policy: FetchPolicy,
     private readonly resolve: AddressResolver = defaultResolver,
     private readonly createRequest: RequestFactory = defaultRequestFactory,
+    private readonly constraints: FetchConstraints = {},
   ) {}
 
   async acquire(url: URL): Promise<AcquiredSource> {
-    return this.request(normalizePublicUrl(url.toString()), 0);
+    const normalized = normalizePublicUrl(url.toString());
+    this.constraints.assertInitialUrl?.(normalized);
+    return this.request(normalized, 0);
   }
 
   private async request(url: URL, redirects: number): Promise<AcquiredSource> {
@@ -103,7 +116,8 @@ export class BoundedPublicFetcher implements SourceAcquirer {
       const request = this.createRequest(url, {
         method: 'GET',
         headers: {
-          Accept: 'text/html,application/xhtml+xml,text/plain;q=0.8',
+          Accept: this.constraints.acceptHeader
+            ?? 'text/html,application/xhtml+xml,text/plain;q=0.8',
           'Accept-Encoding': 'gzip, deflate, br',
           'User-Agent': `IdeaMapBot/0.1 (+mailto:${this.policy.contactEmail})`,
         },
@@ -114,7 +128,11 @@ export class BoundedPublicFetcher implements SourceAcquirer {
         const location = response.headers.location;
         if (status >= 300 && status < 400 && location) {
           response.resume();
-          if (redirects >= this.policy.fetchMaxRedirects) {
+          const maxRedirects = Math.min(
+            this.policy.fetchMaxRedirects,
+            this.constraints.maxRedirects ?? this.policy.fetchMaxRedirects,
+          );
+          if (redirects >= maxRedirects) {
             finishReject(new AppError('UNREADABLE_SOURCE', 'The source redirected too many times.', 422));
             return;
           }
@@ -122,6 +140,7 @@ export class BoundedPublicFetcher implements SourceAcquirer {
           try {
             target = normalizePublicUrl(new URL(location, url).toString());
             assertSafeRedirect(url, target);
+            this.constraints.assertRedirect?.(url, target);
           } catch (error) {
             finishReject(error);
             return;
@@ -138,14 +157,23 @@ export class BoundedPublicFetcher implements SourceAcquirer {
         }
 
         const contentType = String(response.headers['content-type'] ?? '').split(';', 1)[0]!.trim().toLowerCase();
-        const allowed = new Set(['text/html', 'application/xhtml+xml', 'text/plain']);
+        const allowed = this.constraints.allowedContentTypes
+          ?? new Set(['text/html', 'application/xhtml+xml', 'text/plain']);
         if (!allowed.has(contentType)) {
           response.resume();
           finishReject(new AppError('UNSUPPORTED_CONTENT_TYPE', 'The source is not readable HTML or text.', 422));
           return;
         }
         const contentLength = Number(response.headers['content-length'] ?? 0);
-        if (Number.isFinite(contentLength) && contentLength > this.policy.fetchMaxRawBytes) {
+        const maxRawBytes = Math.min(
+          this.policy.fetchMaxRawBytes,
+          this.constraints.maxRawBytes ?? this.policy.fetchMaxRawBytes,
+        );
+        const maxDecodedBytes = Math.min(
+          this.policy.fetchMaxDecodedBytes,
+          this.constraints.maxDecodedBytes ?? this.policy.fetchMaxDecodedBytes,
+        );
+        if (Number.isFinite(contentLength) && contentLength > maxRawBytes) {
           response.resume();
           finishReject(new AppError('SOURCE_TOO_LARGE', 'The source is larger than the allowed limit.', 422));
           return;
@@ -154,7 +182,7 @@ export class BoundedPublicFetcher implements SourceAcquirer {
         let rawBytes = 0;
         response.on('data', (chunk: Buffer) => {
           rawBytes += chunk.length;
-          if (rawBytes > this.policy.fetchMaxRawBytes) {
+          if (rawBytes > maxRawBytes) {
             request.destroy();
             finishReject(new AppError('SOURCE_TOO_LARGE', 'The compressed source exceeds the allowed limit.', 422));
           }
@@ -172,7 +200,7 @@ export class BoundedPublicFetcher implements SourceAcquirer {
         stream.on('data', (chunk: Buffer | string) => {
           const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
           decodedBytes += buffer.length;
-          if (decodedBytes > this.policy.fetchMaxDecodedBytes) {
+          if (decodedBytes > maxDecodedBytes) {
             request.destroy();
             finishReject(new AppError('SOURCE_TOO_LARGE', 'The decoded source exceeds the allowed limit.', 422));
             return;
