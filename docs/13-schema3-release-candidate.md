@@ -1,9 +1,15 @@
 # Schema-3 release candidate
 
-Date: 2026-08-08  
+Date: 2026-08-09
 Branch: `release/schema3-v1`  
 Source baseline: `19092e0`  
 Public deployment changed: no
+
+RC03 evidence below applies to commit `87b9d4a` and tag
+`schema3-release-candidate-20260808`. Current branch commit `862dc4e` adds only
+the verified Mac off-host puller and its test. A fresh application image must
+be built and pinned after the legal/operator gate; do not treat the older
+digest as evidence for the current branch.
 
 ## Purpose and boundary
 
@@ -37,7 +43,7 @@ reused.
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| Static/unit/build | pass | `npm run check`: 11 files, 71/71 tests, both TypeScript projects and builds green |
+| Static/unit/build | pass | current branch `npm run check`: 12 files, 73/73 tests, both TypeScript projects and builds green |
 | Browser | pass | `npm run test:e2e`: 24 passed, 2 intentional viewport-specific skips across desktop/mobile; modal focus stays contained and returns to its trigger |
 | Visual | pass | inspected `output/schema3-release-desktop.png` and `output/schema3-release-mobile.png` |
 | Compose | pass | normal, macOS overlay, and production config expansion with process-local syntax-only values |
@@ -75,11 +81,10 @@ warning.
 
 ## Remaining operator and human gates
 
-- no unattended encrypted off-host destination is currently proven;
-- Tailscale reaches the production peer but requires a human reauthentication;
-  no production shell was opened from this workspace;
-- real Email OTP completion requires a human with access to the permitted
-  mailbox;
-- public legal text and the controller's processor records still require an
-  actual release review; these tests do not certify legal compliance;
+- FileVault Mac off-host copy, hourly catch-up LaunchAgent, Tailscale SSH, and
+  real Email OTP/protected-origin proof are green as of 2026-08-09;
+- public legal text, service classification, and controller/processor records
+  still require the bounded decisions in
+  `docs/14-schema3-legal-release-review.md`; tests do not certify compliance;
+- current branch tests and a fresh pinned image are required after that gate;
 - no commit was pushed and no image was published to a registry.

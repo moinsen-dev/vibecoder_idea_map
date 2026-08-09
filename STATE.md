@@ -1,6 +1,6 @@
 # Idea Map Project State — Schema-3 release branch
 
-Last updated: 2026-08-08, Europe/Berlin.
+Last updated: 2026-08-09, Europe/Berlin.
 
 ## Executive state
 
@@ -11,13 +11,15 @@ not contain the schema-4-through-7 V2.1 account/publication runtime from
 tool safe to run against the last verified live schema-2 database before the
 additive schema-3 migration.
 
-The release candidate is locally green and container-tested. Production has
+RC03 is locally green and container-tested. The current branch additionally
+contains the branch-neutral Mac off-host puller, but no post-change application
+image has been pinned. Production has
 not changed. The last verified public database remains schema 2 with one
 published idea and one immutable revision; public legal pages, reporting, and
 the schema-3 retention/privacy operations are therefore not yet publicly
 verified.
 
-The local `develop` branch is separately at `78892e6` with the non-live
+The local `develop` branch is separately at `d38d1ca` with the non-live
 schema-7 V2.1 T2 implementation and its completed browser acceptance. That
 code is intentionally excluded from this release candidate so schema 3 can be
 deployed and rolled back independently.
@@ -30,6 +32,15 @@ currently served `index-DqNq8vlo.js` bundle contains none of the
 `Report or correct` markers. This confirms that the schema-3 legal/report UI
 has not been deployed; a 200 shell response is not release evidence.
 
+On 2026-08-09, Tailscale SSH and the real Access Email OTP/protected-origin
+request passed. A fresh production snapshot
+`idea-map-20260809T093242Z.sqlite` was created without changing code, schema, or
+public content. The FileVault Mac pulled and independently verified it for
+SHA-256, manifest counts, schema 2, `integrity_check=ok`, one idea, and one
+immutable revision. Hourly LaunchAgent
+`dev.moinsen.idea-map-offhost-backup` last exited `0` and implements 35-day
+catch-up retention while the Mac is online.
+
 ## Local versus live
 
 | Area | Schema-3 release candidate | Last verified public deployment |
@@ -41,14 +52,14 @@ has not been deployed; a 200 shell response is not release evidence.
 | Legal routes and footer | implemented and browser-verified | not verified live |
 | Correction/removal reports | implemented and browser-verified | not verified live |
 | Retention and privacy CLI | implemented and unit-tested | not verified live |
-| Backup | schema-2 and schema-3 compatible; local restore proof green | local host timer documented; unattended encrypted off-host destination still missing |
-| Optional Access account routes | origin JWT validation implemented | real Email OTP completion still a human gate |
+| Backup | schema-2 and schema-3 compatible; local restore proof green; Mac puller regression-tested | fresh schema-2 copy independently verified on FileVault Mac; hourly catch-up job exit 0 |
+| Optional Access account routes | origin JWT validation implemented | real Email OTP and protected-origin request green |
 | V2.1 verified publishing | deliberately absent | absent |
 
 ## Fresh release evidence
 
-- `npm run check`: TypeScript client/server checks passed, 11 Vitest files and
-  71 tests passed, and both builds passed. Vite emitted only the known
+- `npm run check`: TypeScript client/server checks passed, 12 Vitest files and
+  73 tests passed, and both builds passed. Vite emitted only the known
   non-blocking large-bundle warning.
 - `npm run test:e2e`: 24 tests passed across desktop and mobile; two
   viewport-specific tests were intentionally skipped by project design.
@@ -73,32 +84,27 @@ has not been deployed; a 200 shell response is not release evidence.
   `integrity_check=ok`, one idea, one revision, and an empty report table.
 - Restoring the checked snapshot produced schema 2 again with the idea and
   revision intact and a byte hash matching the manifest.
+- The added Mac off-host puller passed two focused cases for hash/database/
+  revision verification, abandoned-lock recovery, pruning isolation, and
+  fail-closed behavior on a bad hash.
 
 Detailed evidence and the exact release boundary are in
 `docs/13-schema3-release-candidate.md`.
 
 ## Open production gates
 
-1. Configure and prove an unattended encrypted off-host backup destination.
-   The existing on-host timer and an earlier manual Mac copy do not satisfy
-   this recovery gate.
-2. Complete the Tailscale SSH reauthentication needed for operator access to
-   `/opt/idea-map`, take a fresh schema-2 backup, copy it off-host, open the
-   copy, and compare its manifest before changing the stack. The host resolves
-   and requests the expected additional check, but no shell was opened.
-3. Complete a real Cloudflare Access Email OTP sign-in and exercise one
-   protected `/api/account/*` request. Automated JWT tests do not prove the
-   live identity-provider flow.
-4. Have the public legal text and controller/processor records reviewed for
-   the actual schema-3 release. The implementation is not legal advice and a
-   green test suite is not a legal-compliance certification.
-5. Deploy only after gates 1–4, then verify health, schema 3, preserved public
+1. Complete the bounded decisions in
+   `docs/14-schema3-legal-release-review.md`. The implementation is not legal
+   advice and green tests are not a compliance certificate.
+2. Apply any required changes and build/pin a fresh candidate; RC03 predates
+   the current branch-level operations additions.
+3. Deploy only after gates 1–2, then verify health, schema 3, preserved public
    content, legal pages, Turnstile submission/reporting, privacy operations,
    restart persistence, and rollback readiness from the public origin.
 
 ## Next exact action
 
-Establish the encrypted off-host destination and production shell path, then
-run the documented pre-deploy backup/restore drill. Do not deploy the schema-3
-image, change Cloudflare, or advance production to schemas 4–7 before those
-operator gates pass.
+Complete the legal/operator decisions in
+`docs/14-schema3-legal-release-review.md`, then build a fresh pinned candidate.
+Do not deploy, change Cloudflare, or advance production to schemas 4–7 before
+that gate passes.
