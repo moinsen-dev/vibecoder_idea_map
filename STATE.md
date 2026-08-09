@@ -8,7 +8,10 @@ The `develop` runtime targets local schema 7 and contains the non-live V2.1 T1
 trust foundation plus the T2 verified-member publication slice. T2 browser
 acceptance is now complete: stale browser locators were corrected and the
 agentic audit's confirmed modal-focus escape was fixed for the account and idea
-dialogs. None of schema 3–7, the legal/report UI, or T2 has been deployed.
+dialogs. Commit `a9569ca` also closes the raw-JSON sign-in UX gap locally: the
+account sign-in link returns through a validated relative URL, the app consumes
+the one-time return marker, and the private account panel opens automatically.
+None of schema 3–7, the legal/report UI, or T2 has been deployed.
 
 A separate `release/schema3-v1` branch isolates the V1/schema-3 release from
 the V2.1 runtime. Its code commit is `703ba8d`, its evidence update is
@@ -52,6 +55,7 @@ end-to-end proof.
 ## Git and release boundary
 
 - `develop`: local schema-7 T1/T2 code and completed local browser acceptance.
+- Local account-return refinement: `a9569ca`.
 - `release/schema3-v1`: frozen schema-3 V1 release candidate and recovery
   evidence; this is the only branch eligible for the first production release.
 - Local baseline: `19092e0`, tagged `baseline-schema7-t2-20260808`.
@@ -65,11 +69,20 @@ end-to-end proof.
 
 ### `develop` / schema 7
 
-- `npm run check`: both TypeScript projects, 15 Vitest files, 95/95 tests, and
+- `npm run check`: both TypeScript projects, 16 Vitest files, 98/98 tests, and
   both builds passed. The existing Vite map-bundle size warning remains
   non-blocking.
-- `npm run test:e2e`: 30 passed across desktop/mobile with two intentional
+- `npm run test:e2e`: 32 passed across desktop/mobile with two intentional
   project-specific skips.
+- The protected session redirect now returns to the app and opens the private
+  `Your Idea Map account` dialog. It removes the transient query marker instead
+  of rendering a raw API response. Its focused desktop/mobile Playwright test
+  passed 2/2.
+- The Browser plugin exposed no connected browser instance, so the
+  repository-authorized Playwright fallback captured and visually verified the
+  pending account panel at 1586×992 and 390×844. Desktop emitted only headless
+  WebGL `ReadPixels` performance warnings; no application console error was
+  observed.
 - Agentic audit `docs/agentic-testing/20260808T143411Z-rc01` confirmed one
   major accessibility defect: modal keyboard focus could escape to background
   controls.
@@ -109,7 +122,7 @@ end-to-end proof.
 | Retention/privacy CLI | implemented and tested | not deployed |
 | Backup/recovery | schema-2/3 container drill green | timer active; four verified on-host snapshots; encrypted off-host target missing |
 | Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale and real Email OTP/protected-origin request green |
-| V2 verified publishing | T2 locally complete through browser acceptance | absent |
+| V2 verified publishing | T2 locally complete through browser acceptance, including post-login account return | absent |
 | V2 proof claims/matching/distribution | persistence foundation only; runtime gates open | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
 
