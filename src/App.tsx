@@ -11,6 +11,7 @@ import { ExploreView } from './components/ExploreView';
 import { StatsView } from './components/StatsView';
 import { LegalPage } from './components/LegalPage';
 import { SiteFooter, type LegalPageId } from './components/SiteFooter';
+import { accountPanelRequested, pathWithoutAccountRequest } from './account-navigation';
 import { extractAccountSession, extractIdeas, extractMetrics, idFrom, messageFrom, readJson, statusFrom } from './api';
 import type { AccountSession, AccountState, AppView, Idea, Metrics as MetricsType, SubmissionState } from './types';
 
@@ -70,7 +71,7 @@ function App() {
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [account, setAccount] = useState<AccountState>({ kind: 'loading' });
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(() => accountPanelRequested(window.location.search));
   const pollTimer = useRef<number | null>(null);
   const isProductPage = legalPage === null;
 
@@ -124,6 +125,11 @@ function App() {
   useEffect(() => {
     void refreshAccount();
   }, [refreshAccount]);
+
+  useEffect(() => {
+    const nextPath = pathWithoutAccountRequest(window.location.href);
+    if (nextPath) window.history.replaceState({}, '', nextPath);
+  }, []);
 
   useEffect(() => {
     if (!isProductPage) return;

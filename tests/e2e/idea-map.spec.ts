@@ -105,10 +105,20 @@ test('keeps browsing public while anonymous publishing fails closed', async ({ p
   await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Verified account required · Browsing stays public')).toBeVisible();
   await page.getByRole('button', { name: 'Sign in', exact: true }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Publish with accountability' });
+  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Continue to sign in' }))
-    .toHaveAttribute('href', '/api/account/session?returnTo=/');
+    .toHaveAttribute('href', '/api/account/session?returnTo=%2F%3Faccount%3D1');
+});
+
+test('returns from sign in to the private account panel instead of raw JSON', async ({ page }) => {
+  await gotoApp(page, '/api/account/session?returnTo=%2F%3Faccount%3D1');
+
+  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Verified email · active/)).toBeVisible();
+  await expect(dialog.getByText('Publishing')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('activates a new verified account with current policies', async ({ page }, testInfo) => {
@@ -118,7 +128,7 @@ test('activates a new verified account with current policies', async ({ page }, 
 
   await expect(page.getByRole('button', { name: 'Complete setup' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Complete setup' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Publish with accountability' });
+  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
   await expect(dialog.getByText(`${actor}@example.test`)).toBeVisible();
   for (const checkbox of await dialog.getByRole('checkbox').all()) {
     await checkbox.dispatchEvent('click');
@@ -138,7 +148,7 @@ test('deletes private account data through a deliberate two-step action', async 
   await gotoApp(page);
   await expect(page.getByRole('button', { name: 'Verified' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Verified' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Publish with accountability' });
+  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
   await dialog.getByRole('button', { name: 'Delete account data' }).dispatchEvent('click');
   await expect(dialog.getByText(/removes private identity links/i)).toBeVisible();
   await dialog.getByRole('button', { name: 'Permanently delete' }).dispatchEvent('click');
@@ -247,7 +257,7 @@ test('keeps keyboard focus inside account and idea dialogs', async ({ page }) =>
   await expect(accountTrigger).toBeVisible({ timeout: 15_000 });
   await accountTrigger.focus();
   await page.keyboard.press('Enter');
-  const accountDialog = page.getByRole('dialog', { name: 'Publish with accountability' });
+  const accountDialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
   await expect(accountDialog.getByRole('button', { name: 'Close account panel' })).toBeFocused();
   for (let index = 0; index < 8; index += 1) {
     await page.keyboard.press('Tab');

@@ -1,5 +1,6 @@
 import { CheckCircle2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ACCOUNT_SIGN_IN_HREF } from '../account-navigation';
 import { extractAccountSession, messageFrom, readJson } from '../api';
 import type { AccountState, AccountSession } from '../types';
 import { useModalFocusTrap } from './useModalFocusTrap';
@@ -98,7 +99,7 @@ export function AccountPanel({ account, open, onClose, onSession, onDeleted }: A
         <header>
           <div>
             <span><ShieldCheck aria-hidden="true" />Verified account</span>
-            <h2 id="account-heading">Publish with accountability</h2>
+            <h2 id="account-heading">Your Idea Map account</h2>
           </div>
           <button ref={closeButton} type="button" onClick={onClose} aria-label="Close account panel"><X aria-hidden="true" /></button>
         </header>
@@ -108,7 +109,7 @@ export function AccountPanel({ account, open, onClose, onSession, onDeleted }: A
         {account.kind === 'signed-out' ? (
           <div className="account-copy">
             <p>Browsing the map stays public. A verified email account is required only to submit, claim, or connect around an idea.</p>
-            <a className="account-primary" href="/api/account/session?returnTo=/">Continue to sign in</a>
+            <a className="account-primary" href={ACCOUNT_SIGN_IN_HREF}>Continue to sign in</a>
           </div>
         ) : null}
 
