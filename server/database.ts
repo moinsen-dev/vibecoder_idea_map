@@ -1147,6 +1147,60 @@ export class IdeaDatabase {
     return row ? toOrganizationVerification(row) : null;
   }
 
+  listOrganizationVerificationsForOperator(
+    status?: OrganizationVerificationRecord['status'],
+  ): OrganizationVerificationRecord[] {
+    const rows = (status
+      ? this.raw.prepare(`
+          SELECT id, organization_actor_id, domain, method, status, decision_code,
+                 created_at, updated_at, verified_at, revoked_at
+          FROM organization_verifications WHERE status = ?
+          ORDER BY updated_at DESC, id
+        `).all(status)
+      : this.raw.prepare(`
+          SELECT id, organization_actor_id, domain, method, status, decision_code,
+                 created_at, updated_at, verified_at, revoked_at
+          FROM organization_verifications
+          ORDER BY updated_at DESC, id
+        `).all()) as Array<Parameters<typeof toOrganizationVerification>[0]>;
+    return rows.map(toOrganizationVerification);
+  }
+
+  manuallyVerifyOrganization(
+    verificationId: string,
+    evidenceDigest: string,
+    decisionCode: string,
+    now = Date.now(),
+  ): OrganizationVerificationRecord {
+    if (!/^[a-f0-9]{64}$/.test(evidenceDigest)) {
+      throw new Error('SHA-256 organization proof digest required');
+    }
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(decisionCode)) {
+      throw new Error('Bounded organization decision code required');
+    }
+    return this.raw.transaction(() => {
+      const current = this.getOrganizationVerification(verificationId);
+      if (!current || current.status !== 'pending') {
+        throw new Error('Pending organization verification required');
+      }
+      const changed = this.raw.prepare(`
+        UPDATE organization_verifications
+        SET method = 'manual_official_url', status = 'verified', proof_digest = ?,
+            decision_code = ?, verified_at = ?, evidence_delete_after = ?, updated_at = ?
+        WHERE id = ? AND status = 'pending'
+      `).run(
+        evidenceDigest,
+        decisionCode,
+        now,
+        now + 30 * 24 * 60 * 60 * 1000,
+        now,
+        verificationId,
+      ).changes;
+      if (changed !== 1) throw new Error('Organization verification was already resolved');
+      return this.getOrganizationVerification(verificationId)!;
+    })();
+  }
+
   getOrganizationProofContext(
     verificationId: string,
     requestedByActorId: string,
@@ -1217,7 +1271,9 @@ export class IdeaDatabase {
     decisionCode: string,
     now = Date.now(),
   ): boolean {
-    if (!decisionCode.trim()) throw new Error('Organization decision code is required');
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(decisionCode)) {
+      throw new Error('Bounded organization decision code required');
+    }
     return this.raw.transaction(() => {
       const changed = this.raw.prepare(`
         UPDATE organization_verifications
@@ -1243,6 +1299,25 @@ export class IdeaDatabase {
       FROM project_claims_v2 WHERE id = ?
     `).get(id) as Parameters<typeof toProjectClaim>[0] | undefined;
     return row ? toProjectClaim(row) : null;
+  }
+
+  listProjectClaimsForOperator(status?: ProjectClaimStatus): ProjectClaim[] {
+    const rows = (status
+      ? this.raw.prepare(`
+          SELECT id, idea_id, claimant_actor_id, claimant_kind, claim_kind,
+                 status, method, decision_code, created_at, updated_at,
+                 verified_at, revoked_at
+          FROM project_claims_v2 WHERE status = ?
+          ORDER BY updated_at DESC, id
+        `).all(status)
+      : this.raw.prepare(`
+          SELECT id, idea_id, claimant_actor_id, claimant_kind, claim_kind,
+                 status, method, decision_code, created_at, updated_at,
+                 verified_at, revoked_at
+          FROM project_claims_v2
+          ORDER BY updated_at DESC, id
+        `).all()) as Array<Parameters<typeof toProjectClaim>[0]>;
+    return rows.map(toProjectClaim);
   }
 
   listProjectClaimsForActor(actorId: string): ProjectClaim[] {
@@ -1380,7 +1455,9 @@ export class IdeaDatabase {
     method: string | null = null,
     now = Date.now(),
   ): ProjectClaim | null {
-    if (!decisionCode.trim()) throw new Error('Claim decision code is required');
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(decisionCode)) {
+      throw new Error('Bounded claim decision code required');
+    }
     return this.raw.transaction(() => {
       const current = this.getProjectClaim(claimId);
       if (!current) return null;
@@ -1629,6 +1706,39 @@ export class IdeaDatabase {
     return id;
   }
 
+  manuallyVerifyProjectClaim(
+    claimId: string,
+    evidenceUrl: string,
+    evidenceDigest: string,
+    decisionCode: string,
+    now = Date.now(),
+  ): ProjectClaim {
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(decisionCode)) {
+      throw new Error('Bounded claim decision code required');
+    }
+    return this.raw.transaction(() => {
+      const claim = this.getProjectClaim(claimId);
+      if (!claim || !['pending', 'needs_reverification'].includes(claim.status)) {
+        throw new Error('Pending claim required for manual verification');
+      }
+      this.recordClaimEvidence(claimId, {
+        method: 'manual_official_url',
+        evidenceUrl,
+        evidenceDigest,
+        decisionCode,
+      }, now);
+      return this.setProjectClaimStatus(
+        claimId,
+        'verified',
+        decisionCode,
+        'operator',
+        null,
+        'manual_official_url',
+        now,
+      )!;
+    })();
+  }
+
   createClaimTransfer(
     sourceClaimId: string,
     targetActorId: string,
@@ -1859,7 +1969,9 @@ export class IdeaDatabase {
     reasonCode: string,
     now = Date.now(),
   ): ModerationAppeal {
-    if (!targetId.trim() || !reasonCode.trim()) throw new Error('Appeal target and reason are required');
+    if (!targetId.trim() || !/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(reasonCode)) {
+      throw new Error('Appeal target and bounded reason are required');
+    }
     return this.raw.transaction(() => {
       const actor = this.raw.prepare(`SELECT 1 FROM actors WHERE id = ?`).get(appellantActorId);
       if (!actor) throw new Error('Appellant not found');
@@ -1942,13 +2054,26 @@ export class IdeaDatabase {
     } : null;
   }
 
+  listModerationAppealsForOperator(status?: ModerationAppeal['status']): ModerationAppeal[] {
+    const rows = (status
+      ? this.raw.prepare(`
+          SELECT id FROM moderation_appeals WHERE status = ? ORDER BY updated_at DESC, id
+        `).all(status)
+      : this.raw.prepare(`
+          SELECT id FROM moderation_appeals ORDER BY updated_at DESC, id
+        `).all()) as Array<{ id: string }>;
+    return rows.map((row) => this.getModerationAppeal(row.id)!);
+  }
+
   resolveModerationAppeal(
     id: string,
     status: 'resolved' | 'rejected',
     decisionCode: string,
     now = Date.now(),
   ): boolean {
-    if (!decisionCode.trim()) throw new Error('Appeal decision code is required');
+    if (!/^[a-z0-9][a-z0-9_:-]{0,63}$/.test(decisionCode)) {
+      throw new Error('Bounded appeal decision code required');
+    }
     return this.raw.prepare(`
       UPDATE moderation_appeals
       SET status = ?, decision_code = ?, resolved_at = ?, updated_at = ?

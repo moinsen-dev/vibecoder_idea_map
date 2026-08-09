@@ -1,5 +1,6 @@
 import { IdeaDatabase } from './database.js';
 import { loadConfig } from './config.js';
+import { runTrustOperatorCommand, TRUST_OPERATOR_USAGE } from './operator-commands.js';
 
 const config = loadConfig();
 const database = new IdeaDatabase(config.dbPath, false);
@@ -27,8 +28,10 @@ try {
   if (command === 'delete-actor' && first) {
     finish({ actorId: first, ...database.deleteActorData(first) });
   }
+  const trustResult = runTrustOperatorCommand(database, process.argv.slice(2));
+  if (trustResult) finish(trustResult);
   finish({
-    error: 'Usage: list-reports | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id>',
+    error: `Usage: list-reports | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | ${TRUST_OPERATOR_USAGE}`,
   }, 2);
 } catch (error) {
   database.close();
