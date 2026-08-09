@@ -1,6 +1,6 @@
 # Idea Map Project State
 
-Last updated: 2026-08-08, Europe/Berlin.
+Last updated: 2026-08-09, Europe/Berlin.
 
 ## Executive state
 
@@ -26,6 +26,24 @@ return the generic HTTP 200 SPA shell, but the served `index-DqNq8vlo.js`
 bundle lacks the `Impressum`, `Datenschutzerklärung`,
 `Nutzungsbedingungen`, and `Report or correct` markers. The last verified
 database version remains schema 2.
+
+On 2026-08-09 the operator completed the Tailscale SSH additional check. A
+fresh read-only origin inspection confirmed the expected production host and
+`/opt/idea-map`, three running services, healthy app and Ollama containers,
+loopback-only app publication, schema 2 with `integrity_check=ok`, one
+submission/idea/revision, zero actors, and no `idea_reports` table. The daily
+backup timer is enabled and active. Four on-host schema-2 snapshots exist; the
+latest was created at `2026-08-08T14:20:51.835Z`, has integrity `ok`, a
+64-character SHA-256, matching counts, and mode `0600` for snapshot and
+manifest. An unattended encrypted off-host copy is still absent.
+
+The Cloudflare API confirms one self-hosted Access application scoped exactly
+to `ideamap.moinsen.dev/api/account/*`, a 24-hour session, one allowed
+`onetimepin` identity provider, and one precedence-1 allow policy for verified
+users. The real Email OTP browser flow was opened twice and the operator
+reported completing it, but the sanitized Access authentication log contains
+no Idea Map login and the protected request has not reached the origin;
+production still has zero actors and identities.
 
 ## Git and release boundary
 
@@ -84,8 +102,8 @@ database version remains schema 2.
 | Legal pages/footer | implemented and browser-tested | old bundle; not deployed |
 | Correction/removal reporting | implemented and browser-tested | not deployed |
 | Retention/privacy CLI | implemented and tested | not deployed |
-| Backup/recovery | schema-2/3 container drill green | on-host timer documented; unattended encrypted off-host target missing |
-| Access | origin JWT tests green; public edge returns challenge | real Email OTP completion open |
+| Backup/recovery | schema-2/3 container drill green | timer active; four verified on-host snapshots; encrypted off-host target missing |
+| Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale auth green; real Email OTP completion open |
 | V2 verified publishing | T2 locally complete through browser acceptance | absent |
 | V2 proof claims/matching/distribution | persistence foundation only; runtime gates open | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
@@ -119,21 +137,20 @@ selection.
    FileVault is enabled on this Mac, so a zero-new-spend Mac pull is possible
    when the Mac is online; a 24/7 managed target needs separate spend and
    credential approval.
-2. Re-run the Tailscale SSH additional check. The production peer resolves and
-   asks for human reauthentication, but no shell was opened.
-3. From the authenticated production host, take a fresh schema-2 snapshot,
+2. From the authenticated production host, take a fresh schema-2 snapshot,
    copy it off-host, open it read/write in isolation, require
    `integrity_check=ok`, and compare manifest counts/hash.
-4. Complete a real Cloudflare Access Email OTP login and exercise one protected
-   `/api/account/*` request.
-5. Review the public schema-3 legal text and current controller/processor
+3. Resolve the visible result of the already opened Cloudflare Access Email OTP
+   flow, then exercise one protected `/api/account/*` request.
+4. Review the public schema-3 legal text and current controller/processor
    records. Implementation tests do not certify legal compliance.
-6. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
+5. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
    legal/report/Turnstile flows at desktop/mobile, prove restart persistence,
    and retain the tested schema-2 rollback snapshot.
 
 ## Next exact action
 
-Get the operator's choice of off-host destination and a live moment for the
-Tailscale reauthentication plus Cloudflare Email OTP. Continue from
-`release/schema3-v1`; do not deploy `develop` or schemas 4–7.
+Identify the visible Cloudflare Email OTP result and finish the protected
+origin request, then choose the off-host destination and run the fresh
+schema-2 backup/restore drill. Continue from `release/schema3-v1`; do not deploy
+`develop` or schemas 4–7.
