@@ -12,7 +12,7 @@ revocation, double-opt-in claim transfer, organization control, operator
 commands, and private claim management. Commit `3c55ee8` adds account appeals,
 hold-safe deletion, complete trust-record retention, public/private legal-text
 alignment, and SHA-bound atomic post-snapshot rights replay. Controlled proof
-on a real test domain, qualified legal review, the real local-model T5 case,
+on a real test domain, qualified legal review, deployment authorization,
 deployment, and public verification remain open. None of schema 3–7, the
 legal/report UI, or any V2.1 behavior has been deployed.
 
@@ -21,6 +21,16 @@ Orbit is locked as the consistent first treatment, session mode stores no
 responses, the five-session protocol and privacy-minimal scorecard are ready,
 and desktop/mobile captures were visually inspected. Human evidence remains
 `0/5`; this commit does not authorize or implement a functional V2.2 alpha.
+
+Commit `b0dc5fa` closes the independently runnable local T5 technical checks.
+The real `qwen2.5:3b` corpus matched `20/20`, a full authenticated local-model
+publication produced one schema-7 idea/revision without private/raw-source
+leakage, and a production-shaped schema-3→7 backup/restore/rights rehearsal
+passed on the host and inside local image
+`idea-map-v21:20260809-local-rc02` at digest
+`sha256:25fd39d8f024857e2a38a3843307a13030210d4ce02a62fded8a8ac4745cd43f`.
+The image is local only. Controlled real-domain proof, qualified legal review,
+deployment authorization, deployment, and public verification remain open.
 
 A separate `release/schema3-v1` branch isolates the V1/schema-3 release from
 the V2.1 runtime. Its app candidate is `703ba8d`, its tagged evidence update is
@@ -75,9 +85,9 @@ end-to-end proof.
 
 ## Git and release boundary
 
-- `develop`: latest implementation commit `8d6106e`; schema-7 T1 through
-  technical T4 runtime code ends at `3c55ee8`, followed only by the isolated
-  moderated-test harness and evidence.
+- `develop`: latest technical verification commit `b0dc5fa`; schema-7 T1
+  through technical T4 runtime code ends at `3c55ee8`, followed by the isolated
+  moderated-test harness and local T5 release-rehearsal tooling.
 - T2 account return/browser acceptance: `a9569ca` and `78892e6`.
 - T3 claim lifecycle/UI commits: `b9561c5` through `dcea776`.
 - `release/schema3-v1`: frozen schema-3 V1 release candidate and recovery
@@ -144,8 +154,24 @@ end-to-end proof.
   without deleting published ideas or revisions.
 - Normal, macOS, and production Compose expansion passed with process-local
   syntax-only values. No env file or production secret was changed.
-- The real local-model T5 case was intentionally skipped because no Ollama
-  service was reachable at `127.0.0.1:11434` during this check.
+- Real local Ollama `qwen2.5:3b` passed the complete corpus with `20/20`
+  expected decisions and no timeout, malformed output, or schema error.
+- The authenticated real-model publication smoke passed from the host and the
+  compiled candidate image: one live idea/revision, schema 7, model/prompt/
+  extractor/fingerprint provenance, zero demo records, no raw source body in
+  SQLite, and no private identity in the public payload.
+- The production-shaped rehearsal migrated a schema-3 copy with an idea,
+  revision, report, identity, tester intent, and legacy verified claim through
+  schema 7. All checksums, foreign keys, content, report history, and integrity
+  passed; no verification was invented. Its mode-`0600` backup matched the
+  manifest SHA-256, and restored rights replay applied `3/3` then `0/3` while
+  retaining the archived idea/revision and deleting the private identity.
+- Local image `idea-map-v21:20260809-local-rc02` passed the compiled AI corpus,
+  publication, and recovery commands plus a production-configured tmpfs smoke:
+  health 200 with real Ollama, schema 7, seven checksum rows, no ideas/demo
+  data, public ideas 200, and unauthenticated account session 401. It was not
+  pushed or deployed. Full evidence is in
+  `docs/16-v21-local-release-candidate.md`.
 - The Mac off-host puller passed two focused regression cases: it verifies a
   fresh manifest/hash/database including idea revisions, recovers an abandoned
   lock, prunes only an expired strictly named snapshot, preserves an unrelated
@@ -181,6 +207,7 @@ end-to-end proof.
 | Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale and real Email OTP/protected-origin request green |
 | V2 verified publishing | T2 locally complete through browser acceptance, including post-login account return | absent |
 | V2 proof claims | automated T3 lifecycle and UI implemented/tested; controlled real-domain proof remains open | absent |
+| V2.1 technical candidate | pinned local rc02 passed real AI publication, schema-3→7 migration, backup/restore/replay, and production-configured container smoke | absent |
 | V2 matching/distribution/promotion | isolated shaping/prototypes only; runtime absent | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
 | Project Signal Loop validation | locked Orbit session harness and five-session protocol ready; `0/5` human sessions | absent |
@@ -198,9 +225,9 @@ remain outside scope.
 The local V2.1 candidate does not implement the whole V2 contract. Automated
 claim proof and claim-control actions exist, but controlled real-domain proof
 is still open. Candidate V2.1 legal text and recovery mechanics exist locally;
-qualified review, real local-model acceptance, release rehearsal, deployment,
-and public verification remain later gates. Matching, distribution, marketing,
-and house promotion are outside the V2.1 runtime boundary.
+qualified review, deployment authorization, deployment, and public verification
+remain later gates. Matching, distribution, marketing, and house promotion are
+outside the V2.1 runtime boundary.
 
 The Project Signal Loop shaping work and the three Orbit, Signal Desk, and
 Guided Match prototypes remain isolated under
@@ -222,8 +249,8 @@ post-task diagnostics. No variant is selected for a functional alpha.
    legal/report/Turnstile flows at desktop/mobile, prove restart persistence,
    and retain the tested schema-2 rollback snapshot.
 4. Before any later V2.1 release, complete controlled real-domain proof,
-   qualified review of the V2.1 privacy/terms/DSA/AI/retention candidate, the
-   real Ollama path, disposable production-shaped schema-3→7 rehearsal, and
+   qualified review of the V2.1 privacy/terms/DSA/AI/retention candidate, apply
+   any resulting changes and repeat the now-green local T5 evidence, then obtain
    explicit V2.1 deploy authorization.
 
 ## Next exact action

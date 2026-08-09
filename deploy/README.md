@@ -34,6 +34,31 @@ declaration actually shipped in the same release; placeholder values are a
 release blocker. A local green config does not authorize deployment. Back up
 and verify the live schema before applying the additive migrations.
 
+Before any V2.1 rollout, reproduce the local AI publication and
+production-shaped schema-3→7 recovery gates:
+
+```bash
+OLLAMA_URL=http://127.0.0.1:11434 \
+OLLAMA_MODEL=qwen2.5:3b \
+AI_TIMEOUT_MS=90000 \
+npm run ai:eval
+
+OLLAMA_URL=http://127.0.0.1:11434 \
+OLLAMA_MODEL=qwen2.5:3b \
+AI_TIMEOUT_MS=90000 \
+npm run ai:publication
+
+npm run release:rehearse-v2
+```
+
+The publication smoke uses a controlled synthetic source and disposable local
+identity/database. The release rehearsal creates a disposable schema-3 copy,
+migrates it through schema 7, creates and verifies a backup/manifest, restores
+it, and applies the same rights journal twice to prove idempotence. Neither
+command reads or mutates production. Pin and run the compiled commands inside
+the exact candidate image as recorded in
+`docs/16-v21-local-release-candidate.md`; host-only success is insufficient.
+
 Pull the model once and start the stack:
 
 ```bash

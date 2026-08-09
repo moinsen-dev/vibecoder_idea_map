@@ -1,7 +1,7 @@
 # Idea Map V2.1 — Trust Gate Implementation and Migration Plan
 
-Status: T1/T2 and the automated T3 plus technical T4 slice are implemented
-locally; controlled proof, qualified legal review, full release acceptance,
+Status: T1/T2, automated T3, technical T4, and a local technical T5 candidate
+are green; controlled proof, qualified legal review, deployment authorization,
 deployment, and public verification remain open
 Plan date: 2026-08-08  
 Product authority: `docs/10-v2-product-contract.md`  
@@ -62,8 +62,9 @@ commands. Account deletion and organization revocation remove dependent rights.
 Retention covers every active schema-7 trust class, and a SHA-bound,
 transactional, idempotent JSONL replay can reapply post-snapshot rights actions.
 The connection-intent foundation is dormant and has no V2.1 HTTP write route.
-Controlled proof on a real test domain, qualified legal review, full T5
-acceptance, deployment, and public exercise remain open.
+The local T5 real-model/container/recovery candidate is green. Controlled proof
+on a real test domain, qualified legal review, deployment authorization,
+deployment, and public exercise remain open.
 
 ## Locked implementation decisions
 
@@ -529,6 +530,18 @@ rights or identities.
 
 Depends on: T0–T4.
 
+Local technical checkpoint, 2026-08-09: steps 1–5 pass for the current
+candidate at commit `b0dc5fa`. Static/unit/build and desktop/mobile browser
+suites are green; all three Compose files expand; the real `qwen2.5:3b` corpus
+matched `20/20`; a complete authenticated publication path with real local
+Ollama published one schema-7 idea/revision without raw-source or private-field
+leakage; and the compiled candidate image passed production-configured health,
+schema-3→7 migration, backup/manifest, restore, and idempotent rights replay.
+Exact evidence and the pinned local digest are in
+`docs/16-v21-local-release-candidate.md`. T5 technical evidence does not close
+the T3 controlled real-domain proof or T4 qualified-legal-review gates, so T6
+remains closed.
+
 1. Run all static, unit, API, migration, retention, and browser suites.
 2. Inspect desktop and mobile screenshots against approved updated references.
 3. Validate normal, Mac, and production Compose configurations with
@@ -603,6 +616,13 @@ OLLAMA_URL=http://127.0.0.1:11434 \
 OLLAMA_MODEL=qwen2.5:3b \
 AI_TIMEOUT_MS=90000 \
 npm run ai:eval
+
+OLLAMA_URL=http://127.0.0.1:11434 \
+OLLAMA_MODEL=qwen2.5:3b \
+AI_TIMEOUT_MS=90000 \
+npm run ai:publication
+
+npm run release:rehearse-v2
 ```
 
 Container or release work additionally validates every applicable Compose

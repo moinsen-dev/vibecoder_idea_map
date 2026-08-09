@@ -1,13 +1,14 @@
 # Idea Map — Architecture
 
 Status: implemented V1/schema-3 production runtime plus a local, non-live
-schema-7 V2.1 T1-through-technical-T4 candidate. Verified-member publication,
-revocable project and organization proof, transfer, private appeal, bounded
-operator controls, deletion, retention, and restore-safe rights replay exist
-locally. T2 browser acceptance and automated T3/recovery evidence are green;
-controlled real-domain proof, qualified legal review, full V2.1 release
-acceptance, deployment, and public verification remain open. Matching,
-distribution, and house promotion remain absent.
+schema-7 V2.1 implementation through a technical T5 candidate.
+Verified-member publication, revocable project and organization proof,
+transfer, private appeal, bounded operator controls, deletion, retention, and
+restore-safe rights replay exist locally. T2 browser acceptance, automated T3/
+T4 evidence, real local-model publication, and the production-shaped container
+rehearsal are green. Controlled real-domain proof, qualified legal review,
+deployment authorization, deployment, and public verification remain open.
+Matching, distribution, and house promotion remain absent.
 
 ## Stack
 

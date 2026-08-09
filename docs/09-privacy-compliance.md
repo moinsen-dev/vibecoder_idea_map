@@ -163,17 +163,17 @@ the future creator/tester/investor graph becomes large-scale monitoring,
 introduces sensitive data, or otherwise crosses Article 35 GDPR or § 38 BDSG
 thresholds.
 
-## Approved V2 change control — local V2.1 T1 through technical T4
+## Approved V2 change control — local V2.1 technical candidate
 
 The local implementation covers verified-member publishing, versioned
 activation, request integrity, conjunctive member/network limits, private job
 authorization, creator and organization source-control proof, conflicts,
 revocation, double-opt-in claim transfer, bounded manual operator decisions,
 account/claim appeals, deletion, retention, recovery replay, and bounded public
-trust labels. T2 passed local browser acceptance. T3 and the technical T4
-recovery slice are locally tested, but controlled real-domain proof, qualified
-legal approval, full V2.1 browser/release acceptance, deployment, and public
-verification remain open.
+trust labels. T2 passed local browser acceptance. Automated T3/T4 evidence and
+the T5 real-model publication plus production-shaped recovery candidate are
+locally green, but controlled real-domain proof, qualified legal approval,
+deployment authorization, deployment, and public verification remain open.
 
 The V2 contract additionally authorizes later V2.2/V2.3 work with optional
 public profiles, structured matching, double-opt-in introductions, launch/share
