@@ -36,6 +36,62 @@ export interface AccountSession {
   csrfToken: string;
 }
 
+export interface PrivateProjectClaim {
+  id: string;
+  ideaId: string;
+  claimantActorId: string | null;
+  claimantKind: 'person' | 'organization';
+  claimKind: 'creator' | 'organization';
+  status: 'pending' | 'needs_reverification' | 'verified' | 'rejected' | 'revoked' | 'withdrawn';
+  method: string | null;
+  decisionCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  verifiedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface OrganizationVerification {
+  id: string;
+  organizationActorId: string;
+  domain: string;
+  method: 'well_known_https' | 'manual_official_url';
+  status: 'pending' | 'verified' | 'rejected' | 'revoked';
+  decisionCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  verifiedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface MemberOrganization {
+  id: string;
+  displayName: string;
+  role: 'owner' | 'admin';
+  verification: OrganizationVerification | null;
+}
+
+export interface ClaimTransfer {
+  id: string;
+  sourceClaimId: string;
+  targetActorId: string | null;
+  status: 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled';
+  expiresAt: string;
+  acceptedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OneTimeProof {
+  token: string;
+  instructions: {
+    proofUrl: string;
+    contentType: 'text/plain';
+    exactBody: string;
+    expiresAt?: string;
+  };
+}
+
 export type AccountState =
   | { kind: 'loading' }
   | { kind: 'signed-out' }

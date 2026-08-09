@@ -2,18 +2,29 @@ import { CheckCircle2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ACCOUNT_SIGN_IN_HREF } from '../account-navigation';
 import { extractAccountSession, messageFrom, readJson } from '../api';
-import type { AccountState, AccountSession } from '../types';
+import type { AccountState, AccountSession, Idea } from '../types';
 import { useModalFocusTrap } from './useModalFocusTrap';
+import { TrustWorkspace } from './TrustWorkspace';
 
 interface AccountPanelProps {
   account: AccountState;
+  ideas: Idea[];
   open: boolean;
   onClose: () => void;
   onSession: (session: AccountSession) => void;
   onDeleted: () => void;
+  onTrustChanged: () => void;
 }
 
-export function AccountPanel({ account, open, onClose, onSession, onDeleted }: AccountPanelProps) {
+export function AccountPanel({
+  account,
+  ideas,
+  open,
+  onClose,
+  onSession,
+  onDeleted,
+  onTrustChanged,
+}: AccountPanelProps) {
   const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const session = account.kind === 'member' ? account.session : null;
@@ -146,13 +157,16 @@ export function AccountPanel({ account, open, onClose, onSession, onDeleted }: A
             ) : null}
 
             {session.account.status === 'active' ? (
-              <div className="account-ready">
-                <p>Your submissions are attributed privately to this account. Public pages show only a verified-member trust label.</p>
-                <dl>
-                  <div><dt>Publishing</dt><dd>{session.canPublish ? 'Enabled' : 'Policy update required'}</dd></div>
-                  <div><dt>Limit tier</dt><dd>{session.account.limitTier}</dd></div>
-                </dl>
-              </div>
+              <>
+                <div className="account-ready">
+                  <p>Your submissions are attributed privately to this account. Public pages show only a verified-member trust label.</p>
+                  <dl>
+                    <div><dt>Publishing</dt><dd>{session.canPublish ? 'Enabled' : 'Policy update required'}</dd></div>
+                    <div><dt>Limit tier</dt><dd>{session.account.limitTier}</dd></div>
+                  </dl>
+                </div>
+                <TrustWorkspace session={session} ideas={ideas} onTrustChanged={onTrustChanged} />
+              </>
             ) : null}
 
             {session.account.status === 'suspended' ? (

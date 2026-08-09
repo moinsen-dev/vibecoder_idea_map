@@ -1,6 +1,6 @@
-import { Bot, ExternalLink, Flag, Link2, Send, ShieldCheck, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
+import { Bot, Building2, ExternalLink, Flag, Link2, Send, ShieldCheck, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Idea } from '../types';
+import type { AccountState, Idea, MemberOrganization } from '../types';
 import { colorForCategory } from '../data';
 import { messageFrom, readJson } from '../api';
 import { TurnstileWidget } from './TurnstileWidget';
@@ -8,7 +8,10 @@ import { useModalFocusTrap } from './useModalFocusTrap';
 
 interface IdeaDetailProps {
   idea: Idea | null;
+  account: AccountState;
   onClose: () => void;
+  onAccount: () => void;
+  onTrustChanged: () => void;
 }
 
 function countryName(code: string | null): string {
@@ -17,7 +20,7 @@ function countryName(code: string | null): string {
   catch { return code; }
 }
 
-export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
+export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }: IdeaDetailProps) {
   const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const reportPanel = useRef<HTMLElement>(null);
@@ -28,6 +31,9 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
   const [reportToken, setReportToken] = useState<string | null>(null);
   const [reportResetKey, setReportResetKey] = useState(0);
   const [reportState, setReportState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; message: string }>({ kind: 'idle', message: '' });
+  const [claimControllerId, setClaimControllerId] = useState('');
+  const [claimOrganizations, setClaimOrganizations] = useState<MemberOrganization[]>([]);
+  const [claimState, setClaimState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; message: string }>({ kind: 'idle', message: '' });
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
   const receiveReportToken = useCallback((token: string | null) => setReportToken(token), []);
 
@@ -48,7 +54,32 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
     setReportEmail('');
     setReportToken(null);
     setReportState({ kind: 'idle', message: '' });
+    setClaimState({ kind: 'idle', message: '' });
   }, [idea?.id]);
+
+  useEffect(() => {
+    if (account.kind !== 'member' || account.session.account.status !== 'active') {
+      setClaimOrganizations([]);
+      setClaimControllerId('');
+      return;
+    }
+    setClaimControllerId(account.session.actor.id);
+    let cancelled = false;
+    fetch('/api/account/organizations', { credentials: 'same-origin' })
+      .then(readJson)
+      .then((value) => {
+        if (cancelled) return;
+        const body = value && typeof value === 'object' ? value as Record<string, unknown> : null;
+        const organizations = Array.isArray(body?.organizations)
+          ? body.organizations as MemberOrganization[]
+          : [];
+        setClaimOrganizations(organizations.filter((organization) => organization.verification?.status === 'verified'));
+      })
+      .catch(() => {
+        if (!cancelled) setClaimOrganizations([]);
+      });
+    return () => { cancelled = true; };
+  }, [account]);
 
   useEffect(() => {
     if (reportOpen) reportPanel.current?.scrollIntoView({ block: 'start' });
@@ -77,6 +108,41 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
       setReportState({ kind: 'error', message: messageFrom(details.body, details.message || 'The report could not be sent.') });
     } finally {
       setReportResetKey((value) => value + 1);
+    }
+  };
+
+  const startClaim = async () => {
+    if (!idea) return;
+    if (account.kind !== 'member' || !account.session.canPublish) {
+      onAccount();
+      return;
+    }
+    setClaimState({ kind: 'sending', message: 'Creating a private control claim…' });
+    try {
+      await fetch(`/api/account/ideas/${encodeURIComponent(idea.id)}/claims`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'content-type': 'application/json',
+          'x-idea-map-csrf': account.session.csrfToken,
+        },
+        body: JSON.stringify({
+          ...(claimControllerId && claimControllerId !== account.session.actor.id
+            ? { claimantActorId: claimControllerId }
+            : {}),
+        }),
+      }).then(readJson);
+      setClaimState({
+        kind: 'sent',
+        message: 'Claim created. Continue in your private account panel to prove source control.',
+      });
+      onTrustChanged();
+    } catch (error) {
+      const details = error as Error & { body?: unknown };
+      setClaimState({
+        kind: 'error',
+        message: messageFrom(details.body, details.message || 'The claim could not be created.'),
+      });
     }
   };
 
@@ -183,14 +249,37 @@ export function IdeaDetail({ idea, onClose }: IdeaDetailProps) {
 
           <section className="connection-preview" aria-labelledby="connection-heading">
             <div className="connection-copy">
-              <h3 id="connection-heading">Connection layer</h3>
-              <p>Claims and connection requests require an active verified account. Public labels never expose account email addresses.</p>
+              <h3 id="connection-heading">Project control</h3>
+              <p>Email verification does not prove ownership. A creator or organization badge requires control of the cited project source.</p>
             </div>
             <div className="connection-roles">
               <span><UserRound aria-hidden="true" /><b>Creator</b><em>{claimLabel}</em></span>
               <span><TestTube2 aria-hidden="true" /><b>Testers</b><em>Planned</em></span>
-              <span><UsersRound aria-hidden="true" /><b>Investors</b><em>Planned</em></span>
+              <span><UsersRound aria-hidden="true" /><b>Collaborators</b><em>Planned</em></span>
             </div>
+            {!['verified_creator', 'verified_organization'].includes(idea.trust.claim) ? (
+              <div className="claim-entry">
+                {account.kind === 'member' && account.session.canPublish ? (
+                  <label>
+                    <span>Claim as</span>
+                    <select value={claimControllerId || account.session.actor.id} onChange={(event) => setClaimControllerId(event.target.value)}>
+                      <option value={account.session.actor.id}>My verified member account</option>
+                      {claimOrganizations.map((organization) => (
+                        <option value={organization.id} key={organization.id}>{organization.displayName} · verified organization</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <button type="button" disabled={claimState.kind === 'sending'} onClick={() => void startClaim()} aria-label={`Start a source-control claim for ${idea.title}`}>
+                  {claimControllerId && claimControllerId !== (account.kind === 'member' ? account.session.actor.id : '')
+                    ? <Building2 aria-hidden="true" />
+                    : <UserRound aria-hidden="true" />}
+                  {account.kind === 'member' && account.session.canPublish ? 'Start source-control claim' : 'Sign in to claim'}
+                </button>
+                {claimState.message ? <p className={`claim-message ${claimState.kind}`} role="status">{claimState.message}</p> : null}
+                {claimState.kind === 'sent' ? <button className="claim-manage" type="button" onClick={onAccount}>Open private claim controls</button> : null}
+              </div>
+            ) : null}
           </section>
         </div>
 

@@ -121,6 +121,46 @@ test('returns from sign in to the private account panel instead of raw JSON', as
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('starts a private source-control claim without exposing claimant identity', async ({ page }, testInfo) => {
+  const privateSession = await page.request.get('/api/account/session').then((response) => response.json()) as {
+    session: { actor: { id: string; email: string } };
+  };
+  await gotoApp(page);
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
+    `https://fixture.ideamap.local/family-recipes?claim-flow=${testInfo.project.name}`,
+  );
+  await page.getByRole('button', { name: 'Discover' }).click();
+  await expect(page.getByText('Leftover Recipe Planner').first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'View AI interpretation for Leftover Recipe Planner' })
+    .first().dispatchEvent('click');
+  const ideaDialog = page.getByRole('dialog', { name: /.+/ });
+  await expect(ideaDialog.getByRole('heading', { name: 'Project control' })).toBeVisible();
+  await expect(ideaDialog.getByText(/Email verification does not prove ownership/)).toBeVisible();
+  await ideaDialog.getByRole('button', { name: /Start a source-control claim for/ }).dispatchEvent('click');
+  await expect(ideaDialog.getByText(/Claim created.*private account panel/i)).toBeVisible();
+  await ideaDialog.getByRole('button', { name: 'Open private claim controls' }).dispatchEvent('click');
+
+  const accountDialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await expect(accountDialog.getByRole('heading', { name: 'My projects & organizations' })).toBeVisible();
+  await expect(accountDialog.getByText(/pending/).first()).toBeVisible();
+  await accountDialog.getByRole('button', { name: 'Create proof' }).first().dispatchEvent('click');
+  await expect(accountDialog.getByText(/Shown once.*expires after 24 hours/i)).toBeVisible();
+  await expect(accountDialog.getByText(/^idea-map-verification=/)).toBeVisible();
+  await accountDialog.locator('.account-identity b').evaluate((element) => {
+    element.textContent = 'Test identity hidden in visual evidence';
+  });
+  await accountDialog.locator('.proof-instructions code').evaluateAll((elements) => {
+    for (const element of elements) element.textContent = 'One-time proof value hidden in visual evidence';
+  });
+  await page.screenshot({
+    path: `output/t3-claim-controls-${testInfo.project.name}.png`,
+  });
+
+  const publicPayload = await page.request.get('/api/ideas?limit=30').then((response) => response.json());
+  expect(JSON.stringify(publicPayload)).not.toContain(privateSession.session.actor.id);
+  expect(JSON.stringify(publicPayload)).not.toContain(privateSession.session.actor.email);
+});
+
 test('activates a new verified account with current policies', async ({ page }, testInfo) => {
   const actor = `pending-${testInfo.project.name}`;
   await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': actor });
@@ -318,7 +358,7 @@ test('provides real Explore and Stats views and opens interpretation before the 
   await expect(dialog.locator('.idea-detail-header').getByText('AI interpretation', { exact: true })).toBeVisible();
   await expect(dialog.getByLabel('Public trust signals')
     .getByText(/^(Legacy submission|Verified member submission)$/)).toBeVisible();
-  await expect(dialog.getByText('Connection layer')).toBeVisible();
+  await expect(dialog.getByText('Project control')).toBeVisible();
   const source = dialog.getByRole('link', { name: 'Open original source' });
   await expect(source).toHaveAttribute('target', '_blank');
   await expect(source).toHaveAttribute('href', /^https:\/\//);

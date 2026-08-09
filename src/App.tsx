@@ -93,6 +93,15 @@ function App() {
     if (next) setMetrics(next);
   }, []);
 
+  const refreshIdeas = useCallback(async () => {
+    const value = await fetch('/api/ideas?limit=30').then(readJson);
+    const loaded = extractIdeas(value);
+    setIdeas(loaded);
+    setSelectedIdea((current) => current
+      ? loaded.find((idea) => idea.id === current.id) ?? current
+      : null);
+  }, []);
+
   const refreshAccount = useCallback(async () => {
     try {
       const response = await fetch('/api/account/session', {
@@ -281,7 +290,10 @@ function App() {
     setSubmission({ kind: 'idle', message: 'Account data deleted. Browsing remains public.' });
   }, []);
 
-  const openAccount = useCallback(() => setAccountOpen(true), []);
+  const openAccount = useCallback(() => {
+    setSelectedIdea(null);
+    setAccountOpen(true);
+  }, []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
 
   const navigate = (target: AppView) => {
@@ -330,13 +342,21 @@ function App() {
         {!legalPage && active === 'explore' ? <ExploreView ideas={ideas} onSelect={setSelectedIdea} /> : null}
         {!legalPage && active === 'stats' ? <StatsView ideas={ideas} metrics={metrics} /> : null}
       </main>
-      <IdeaDetail idea={selectedIdea} onClose={() => setSelectedIdea(null)} />
+      <IdeaDetail
+        idea={selectedIdea}
+        account={account}
+        onClose={() => setSelectedIdea(null)}
+        onAccount={openAccount}
+        onTrustChanged={() => void refreshIdeas()}
+      />
       <AccountPanel
         account={account}
+        ideas={ideas}
         open={accountOpen}
         onClose={closeAccount}
         onSession={receiveAccountSession}
         onDeleted={accountDeleted}
+        onTrustChanged={() => void refreshIdeas()}
       />
       <SiteFooter onLegalNavigate={navigateLegal} />
     </div>
