@@ -52,6 +52,29 @@ Copy backups off-host with the operator's encrypted backup system. A deployment
 is not complete until the newest backup has been opened in an isolated writable
 directory, `PRAGMA integrity_check` returns `ok`, and the manifest counts match.
 
+On the operator Mac, FileVault must be on. Install the hourly catch-up puller
+from the repository checkout with:
+
+```bash
+node deploy/macos/install-offhost-backup.mjs
+```
+
+The LaunchAgent reads the newest strictly named snapshot and manifest over
+Tailscale SSH, verifies SHA-256, schema, manifest counts, SQLite integrity, and
+immutable idea revisions before installing the copy mode `0600`. It retains
+verified snapshots for 35 days and prunes only matching Idea Map snapshot
+names; unrelated files are never part of its pruning set. A Mac that was
+offline catches up on the next hourly run. The latest verification receipt is
+stored at:
+
+```text
+~/Library/Application Support/Idea Map Backup/backups/latest-verification.json
+```
+
+This zero-new-spend destination is encrypted and unattended while the Mac is
+online. It is not a 24/7 destination while the Mac is powered off; moving to
+managed storage remains a separate budget and credential decision.
+
 On the Headscale host, install the included daily timer after the first manual
 backup succeeds:
 
