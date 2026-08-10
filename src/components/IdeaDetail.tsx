@@ -2,7 +2,7 @@ import { Bot, Building2, ExternalLink, Flag, Link2, Send, ShieldCheck, TestTube2
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AccountState, Idea, MemberOrganization } from '../types';
 import { colorForCategory } from '../data';
-import { messageFrom, readJson } from '../api';
+import { messageFrom, readJson, reportIdFrom } from '../api';
 import { TurnstileWidget } from './TurnstileWidget';
 import { useModalFocusTrap } from './useModalFocusTrap';
 
@@ -28,6 +28,9 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }
   const [reportKind, setReportKind] = useState('incorrect');
   const [reportDetails, setReportDetails] = useState('');
   const [reportEmail, setReportEmail] = useState('');
+  const [reportName, setReportName] = useState('');
+  const [reportGoodFaith, setReportGoodFaith] = useState(false);
+  const [reportSensitiveOffence, setReportSensitiveOffence] = useState(false);
   const [reportToken, setReportToken] = useState<string | null>(null);
   const [reportResetKey, setReportResetKey] = useState(0);
   const [reportState, setReportState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; message: string }>({ kind: 'idle', message: '' });
@@ -52,6 +55,9 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }
     setReportKind('incorrect');
     setReportDetails('');
     setReportEmail('');
+    setReportName('');
+    setReportGoodFaith(false);
+    setReportSensitiveOffence(false);
     setReportToken(null);
     setReportState({ kind: 'idle', message: '' });
     setClaimState({ kind: 'idle', message: '' });
@@ -90,17 +96,25 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }
     if (!idea) return;
     setReportState({ kind: 'sending', message: 'Sending report…' });
     try {
-      await fetch(`/api/ideas/${encodeURIComponent(idea.id)}/reports`, {
+      const result = await fetch(`/api/ideas/${encodeURIComponent(idea.id)}/reports`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           kind: reportKind,
           ...(reportDetails.trim() ? { details: reportDetails.trim() } : {}),
-          ...(reportEmail.trim() ? { email: reportEmail.trim() } : {}),
+          ...(!reportSensitiveOffence && reportEmail.trim() ? { email: reportEmail.trim() } : {}),
+          ...(reportKind === 'illegal' && !reportSensitiveOffence && reportName.trim() ? { name: reportName.trim() } : {}),
+          ...(reportKind === 'illegal' ? { goodFaith: reportGoodFaith, sensitiveOffence: reportSensitiveOffence } : {}),
           ...(reportToken ? { turnstileToken: reportToken } : {}),
         }),
       }).then(readJson);
-      setReportState({ kind: 'sent', message: 'Report received. We will review the idea and its source.' });
+      const reportId = reportIdFrom(result);
+      setReportState({
+        kind: 'sent',
+        message: reportId
+          ? `Report received. Reference: ${reportId}. We will review the idea and its source.`
+          : 'Report received. We will review the idea and its source.',
+      });
       setReportDetails('');
       setReportToken(null);
     } catch (error) {
@@ -169,6 +183,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }
         role="dialog"
         aria-modal="true"
         aria-labelledby="idea-detail-title"
+        data-ai-generated={idea.trust.interpretation === 'ai_generated' ? 'true' : undefined}
         tabIndex={-1}
         style={{ '--idea-color': color } as React.CSSProperties}
       >
@@ -229,14 +244,37 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }
                       <option value="other">Something else</option>
                     </select>
                   </label>
+                  {reportKind === 'illegal' ? (
+                    <>
+                      <p className="report-context">This notice concerns idea <code>{idea.id}</code> and the linked source <a href={idea.sourceUrl} target="_blank" rel="noreferrer">{idea.sourceDomain}</a>.</p>
+                      <label className="report-check">
+                        <input type="checkbox" checked={reportSensitiveOffence} onChange={(event) => setReportSensitiveOffence(event.target.checked)} />
+                        <span>This notice concerns suspected child sexual abuse or exploitation. Do not provide your name or email.</span>
+                      </label>
+                      {!reportSensitiveOffence ? (
+                        <label>
+                          <span>Name of person submitting notice</span>
+                          <input required maxLength={160} autoComplete="name" value={reportName} onChange={(event) => setReportName(event.target.value)} />
+                        </label>
+                      ) : null}
+                    </>
+                  ) : null}
                   <label>
-                    <span>Details <em>optional</em></span>
-                    <textarea maxLength={1000} rows={4} value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} placeholder="What should we check, correct or remove?" />
+                    <span>Details {reportKind === 'illegal' ? null : <em>optional</em>}</span>
+                    <textarea required={reportKind === 'illegal'} maxLength={1000} rows={4} value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} placeholder={reportKind === 'illegal' ? 'Why do you consider this content unlawful? Include the legal or factual reason.' : 'What should we check, correct or remove?'} />
                   </label>
-                  <label>
-                    <span>Email for a reply <em>optional</em></span>
-                    <input type="email" maxLength={254} autoComplete="email" value={reportEmail} onChange={(event) => setReportEmail(event.target.value)} placeholder="name@example.org" />
-                  </label>
+                  {!reportSensitiveOffence ? (
+                    <label>
+                      <span>Email for a reply {reportKind === 'illegal' ? null : <em>optional</em>}</span>
+                      <input required={reportKind === 'illegal'} type="email" maxLength={254} autoComplete="email" value={reportEmail} onChange={(event) => setReportEmail(event.target.value)} placeholder="name@example.org" />
+                    </label>
+                  ) : null}
+                  {reportKind === 'illegal' ? (
+                    <label className="report-check">
+                      <input required type="checkbox" checked={reportGoodFaith} onChange={(event) => setReportGoodFaith(event.target.checked)} />
+                      <span>I confirm in good faith that the information in this notice is accurate and complete.</span>
+                    </label>
+                  ) : null}
                   {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={reportResetKey} onToken={receiveReportToken} /> : null}
                   {reportState.message ? <p className={`report-message ${reportState.kind}`} role="status">{reportState.message}</p> : null}
                   <button className="report-submit" type="submit" disabled={reportState.kind === 'sending' || Boolean(siteKey && !reportToken)}>

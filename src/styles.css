@@ -283,6 +283,12 @@ main { min-height: calc(100vh - 74px); }
 .report-panel label { display: grid; gap: 7px; }
 .report-panel label > span { color: var(--muted); font: 10px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
 .report-panel label em { color: var(--dim); font-style: normal; text-transform: none; }
+.report-context { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font: 11px/1.5 var(--mono); overflow-wrap: anywhere; }
+.report-context code { color: var(--ink); }
+.report-context a { color: var(--lime); }
+.report-panel .report-check { grid-template-columns: 20px 1fr; align-items: start; gap: 10px; }
+.report-panel .report-check input { width: 18px; min-height: 18px; margin: 1px 0 0; accent-color: var(--idea-color); }
+.report-panel .report-check > span { color: var(--muted); font: 11px/1.45 var(--mono); letter-spacing: 0; text-transform: none; }
 .report-panel select, .report-panel textarea, .report-panel input { width: 100%; border: 1px solid #303a47; border-radius: 10px; outline: 0; background: rgba(3,8,14,.92); color: var(--ink); font: 12px/1.45 var(--mono); }
 .report-panel select, .report-panel input { min-height: 44px; padding: 0 12px; }
 .report-panel textarea { resize: vertical; min-height: 94px; padding: 11px 12px; }
@@ -530,6 +536,7 @@ main { min-height: calc(100vh - 74px); }
   .idea-detail-footer > div { width: 100%; display: grid; grid-template-columns: 1fr 1.22fr; }
   .idea-detail-footer button, .idea-detail-footer a { min-width: 0; justify-content: center; padding-inline: 9px; font-size: 11px; }
   .report-panel .turnstile-slot { transform: none; }
+  .report-panel { scroll-margin-top: 72px; }
   .account-backdrop { align-items: end; padding: 0; }
   .account-panel { width: 100%; max-height: min(88vh, 790px); border-radius: 24px 24px 0 0; }
   .account-panel > header { min-height: 92px; padding: 20px; }
@@ -592,6 +599,7 @@ main { min-height: calc(100vh - 74px); }
   .signal-bars span, .location-panel li strong { font-size: 19px; }
   .idea-detail-panel { height: min(88vh, 1100px); border-radius: 38px 38px 0 0; }
   .idea-detail-header { min-height: 110px; padding: 20px 35px; }
+  .report-panel { scroll-margin-top: 118px; }
   .idea-detail-body { padding: 48px 42px; }
   .idea-detail-body h2 { font-size: 48px; }
   .detail-summary { font-size: 23px; }

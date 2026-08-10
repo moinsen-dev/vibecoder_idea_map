@@ -81,6 +81,65 @@ async function submitAndFinish(runtime: Runtime, url: string, actor = DEFAULT_AC
 }
 
 describe('Idea Map HTTP API', () => {
+  it('serves a temporary exact-host claim proof as non-cacheable plain text', async () => {
+    const token = `idea-map-verification=${'A'.repeat(43)}`;
+    const config = loadConfig({
+      NODE_ENV: 'test', IDEA_MAP_SEED: '0', DATABASE_PATH: ':memory:',
+      CLIENT_HASH_SECRET: 'claim-response-test-secret-at-least-32',
+      PUBLIC_ORIGIN: 'https://ideamap.moinsen.dev',
+    });
+    const runtime = createIdeaMap({
+      config,
+      claimProofResponseToken: () => token,
+      startProcessor: false,
+    });
+    runtimes.push(runtime);
+
+    await request(runtime.app).get('/.well-known/idea-map-verification.txt')
+      .set('Host', 'ideamap.moinsen.dev')
+      .expect('Content-Type', /text\/plain/)
+      .expect('Cache-Control', 'no-store, max-age=0')
+      .expect(200, token);
+
+    await request(runtime.app).get('/.well-known/idea-map-verification.txt')
+      .set('Host', 'other.example')
+      .set('Accept', 'text/html')
+      .expect('Content-Type', /text\/plain/)
+      .expect(404)
+      .expect(({ text }) => expect(text).not.toContain(token));
+
+    const invalidRuntime = createIdeaMap({
+      config,
+      claimProofResponseToken: () => 'unvalidated-token',
+      startProcessor: false,
+    });
+    runtimes.push(invalidRuntime);
+    await request(invalidRuntime.app).get('/.well-known/idea-map-verification.txt')
+      .set('Host', 'ideamap.moinsen.dev')
+      .expect(404, 'Not found');
+  });
+
+  it('returns a non-cacheable plain-text 404 when no proof is installed', async () => {
+    const config = loadConfig({
+      NODE_ENV: 'test', IDEA_MAP_SEED: '0', DATABASE_PATH: ':memory:',
+      CLIENT_HASH_SECRET: 'claim-response-test-secret-at-least-32',
+      PUBLIC_ORIGIN: 'https://ideamap.moinsen.dev',
+    });
+    const runtime = createIdeaMap({
+      config,
+      claimProofResponseToken: () => null,
+      startProcessor: false,
+    });
+    runtimes.push(runtime);
+
+    await request(runtime.app).get('/.well-known/idea-map-verification.txt')
+      .set('Host', 'ideamap.moinsen.dev')
+      .set('Accept', 'text/html')
+      .expect('Content-Type', /text\/plain/)
+      .expect('Cache-Control', 'no-store, max-age=0')
+      .expect(404, 'Not found');
+  });
+
   it('publishes attributed fixture ideas and exposes only bounded public trust labels', async () => {
     const runtime = fixtureRuntime();
     const result = await submitAndFinish(runtime, 'https://fixture.ideamap.local/family-recipes?utm_source=e2e');
@@ -682,5 +741,53 @@ describe('Idea Map HTTP API', () => {
       .expect(409).expect(({ body }) => expect(body.error.code).toBe('DUPLICATE_REPORT'));
     await request(runtime.app).post('/api/ideas/missing/reports').send({ kind: 'incorrect' }).expect(404);
     await request(runtime.app).post(`/api/ideas/${ideaId}/reports`).send({ kind: 'not-a-kind' }).expect(400);
+  });
+
+  it('validates and stores structured unlawful-content notices', async () => {
+    const runtime = fixtureRuntime();
+    const published = await submitAndFinish(runtime, 'https://fixture.ideamap.local/family-recipes');
+    const [firstIdea, secondIdea] = published.body.submission.ideas as Array<{ id: string }>;
+
+    await request(runtime.app).post(`/api/ideas/${firstIdea.id}/reports`).send({
+      kind: 'illegal', details: 'The linked page appears to impersonate another service.',
+    }).expect(400);
+
+    const result = await request(runtime.app).post(`/api/ideas/${firstIdea.id}/reports`).send({
+      kind: 'illegal',
+      details: 'The linked page appears to impersonate another service.',
+      name: 'Alex Example',
+      email: 'alex@example.org',
+      goodFaith: true,
+      sensitiveOffence: false,
+    }).expect(202);
+    expect(result.body.report).toMatchObject({ ideaId: firstIdea.id, kind: 'illegal', status: 'pending' });
+    expect(JSON.stringify(result.body)).not.toContain('Alex Example');
+    expect(JSON.stringify(result.body)).not.toContain('alex@example.org');
+
+    const stored = runtime.database.raw.prepare(
+      'SELECT details, reporter_email FROM idea_reports WHERE idea_id = ?',
+    ).get(firstIdea.id) as { details: string; reporter_email: string };
+    expect(JSON.parse(stored.details)).toEqual({
+      format: 'dsa-notice-v1',
+      reporterName: 'Alex Example',
+      goodFaith: true,
+      sensitiveOffence: false,
+      notice: 'The linked page appears to impersonate another service.',
+    });
+    expect(stored.reporter_email).toBe('alex@example.org');
+
+    await request(runtime.app).post(`/api/ideas/${secondIdea.id}/reports`).send({
+      kind: 'illegal',
+      details: 'Suspected child sexual abuse material at the linked location.',
+      goodFaith: true,
+      sensitiveOffence: true,
+    }).expect(202);
+    const sensitive = runtime.database.raw.prepare(
+      'SELECT details, reporter_email FROM idea_reports WHERE idea_id = ?',
+    ).get(secondIdea.id) as { details: string; reporter_email: string | null };
+    expect(JSON.parse(sensitive.details)).toMatchObject({
+      format: 'dsa-notice-v1', reporterName: null, goodFaith: true, sensitiveOffence: true,
+    });
+    expect(sensitive.reporter_email).toBeNull();
   });
 });

@@ -1,9 +1,14 @@
 # Project Signal Loop — moderated comprehension test
 
-- Status: session kit ready; `0/5` human sessions completed
+- Status: optional later research kit; `0/5` human sessions completed
 - Candidate under test: Orbit
 - Date prepared: 2026-08-09
 Authority: `output/product-shaping/02-shape/project-signal-loop.md`
+
+On 2026-08-10 the product owner replaced this protocol as a prerequisite for a
+functional alpha with the founder-first acceptance ladder in
+`docs/17-founder-first-acceptance.md`. The protocol and its unrun `0/5` ledger
+remain honest historical evidence; they no longer block local product work.
 
 ## Honest boundary
 
@@ -199,5 +204,6 @@ experiment; it is not that experiment's result.
 - Third-party minimums: `0/5`
 - Critical confusions: none recorded
 - Decision: `NOT_EVALUATED`
-- Exact next action: recruit `P01`; do not select or build a functional alpha
-  before all five completed sessions are synthesized.
+- Exact next action if independent comprehension research is resumed: recruit
+  `P01` and complete all five sessions before making claims from this protocol.
+  This optional research is not the current alpha gate.

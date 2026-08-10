@@ -21,6 +21,9 @@
     "backup": "node dist-server/backup.js",
     "privacy:dev": "tsx server/privacy-ops.ts",
     "privacy": "node dist-server/privacy-ops.js",
+    "claim-proof:dev": "tsx server/claim-proof-response.ts",
+    "claim-proof": "node dist-server/claim-proof-response.js",
+    "corpus:audit": "tsx server/corpus-audit.ts",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

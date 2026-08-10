@@ -22,13 +22,29 @@ fixture identity is confined to non-production verification and requires both
 `AUTH_MODE=fixture` and `IDEA_MAP_FIXTURES=1`; set `PUBLIC_ORIGIN` to the exact
 browser origin when exercising CSRF-protected account mutations.
 
+### Read-only founder corpus audit
+
+Point the local audit at a folder of projects to inventory README-based drafts
+before any import or publication:
+
+```bash
+npm run corpus:audit -- /path/to/project-folder
+```
+
+An optional `idea-map.json` beside each README supplies explicit `name`,
+`source`, `link`, and `responsible` fields. The command follows no symlinks,
+uses no network or AI, writes nothing, and publishes nothing. Its JSON result
+groups public-source candidates, private drafts, missing sources, and canonical
+duplicates. The exact metadata contract is in
+`docs/17-founder-first-acceptance.md`.
+
 ## Docker
 
 Create a strong application secret before any public use:
 
 ```bash
 export CLIENT_HASH_SECRET="$(openssl rand -hex 32)"
-export CONTACT_EMAIL="admin@example.org"
+export CONTACT_EMAIL="business@moinsen.dev"
 docker compose --profile setup run --rm ollama-pull
 docker compose up --build -d
 ```
@@ -52,7 +68,7 @@ Mac app for inference:
 ```bash
 ollama pull qwen2.5:3b
 export CLIENT_HASH_SECRET="$(openssl rand -hex 32)"
-export CONTACT_EMAIL="admin@example.org"
+export CONTACT_EMAIL="business@moinsen.dev"
 docker compose -f compose.mac.yaml up --build -d
 ```
 
@@ -110,9 +126,9 @@ queued. See `deploy/README.md` and `compose.production.yaml`.
 npm run check
 npm run test:e2e
 OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen2.5:3b npm run ai:eval
-CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=ops@example.org docker compose config
-CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=ops@example.org docker compose -f compose.mac.yaml config
-CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=ops@example.org docker compose --profile verify run --rm ai-eval
+CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose config
+CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose -f compose.mac.yaml config
+CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose --profile verify run --rm ai-eval
 ```
 
 The complete evidence contract is in `docs/03-acceptance.md`.

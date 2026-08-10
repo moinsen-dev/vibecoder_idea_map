@@ -4,7 +4,7 @@ import { loadConfig } from './config.js';
 const production = {
   NODE_ENV: 'production',
   CLIENT_HASH_SECRET: 'a-production-secret-with-32-characters',
-  CONTACT_EMAIL: 'ops@example.org',
+  CONTACT_EMAIL: 'business@moinsen.dev',
   AUTH_MODE: 'cloudflare',
   CLOUDFLARE_ACCESS_TEAM_DOMAIN: 'https://moinsen.cloudflareaccess.com',
   CLOUDFLARE_ACCESS_AUD: 'audience-value-at-least-16',
@@ -22,6 +22,10 @@ describe('production configuration', () => {
 
   it('requires a real fetcher contact address', () => {
     expect(() => loadConfig({ ...production, CONTACT_EMAIL: undefined })).toThrow(/CONTACT_EMAIL/);
+    expect(() => loadConfig({ ...production, CONTACT_EMAIL: 'developer@moinsen.dev' }))
+      .toThrow(/business@moinsen\.dev/);
+    expect(() => loadConfig({ ...production, CONTACT_EMAIL: 'Business@moinsen.dev' }))
+      .toThrow(/business@moinsen\.dev/);
   });
 
   it('forbids deterministic fixtures and remote AI in production', () => {

@@ -6,7 +6,7 @@ interface LegalPageProps {
   onBack: () => void;
 }
 
-const email = 'developer@moinsen.dev';
+const email = 'business@moinsen.dev';
 
 function External({ href, children }: { href: string; children: React.ReactNode }) {
   return <a href={href} target="_blank" rel="noreferrer">{children}<ExternalLink aria-hidden="true" /></a>;
@@ -52,7 +52,7 @@ function Privacy() {
   return (
     <>
       <h1>Datenschutzerklärung</h1>
-      <p className="legal-lead">Stand: 9. August 2026</p>
+      <p className="legal-lead">Stand: 10. August 2026</p>
 
       <section>
         <h2>1. Verantwortlicher</h2>
@@ -82,7 +82,7 @@ function Privacy() {
 
       <section>
         <h2>5. Veröffentlichte Ideen und öffentliche Quellen</h2>
-        <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung, Qualitätswerte, Veröffentlichungszeit und die Original-URL. Zusätzlich erscheinen nur begrenzte Vertrauenshinweise: ob die Einreichung über ein verifiziertes Mitgliedskonto erfolgte, dass die Interpretation KI-erzeugt ist und ob ein Creator- oder Organisations-Claim unbestätigt, ausstehend, verifiziert oder widerrufen ist.</p>
+        <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung, Qualitätswerte, Veröffentlichungszeit und die Original-URL. Zusätzlich erscheinen nur begrenzte Vertrauenshinweise: ob die Einreichung über ein verifiziertes Mitgliedskonto erfolgte, dass die Interpretation KI-erzeugt ist und ob ein Creator- oder Organisations-Claim unbestätigt, ausstehend, verifiziert oder widerrufen ist. Die öffentliche Datenschnittstelle kennzeichnet die Interpretation maschinenlesbar als <code>ai_generated</code>; der Dialog trägt zusätzlich <code>data-ai-generated="true"</code>.</p>
         <p>E-Mail-Adresse, Konto-ID, Beweisdaten, private Entscheidungsgründe und die Identität eines ausstehenden Claimants werden nicht veröffentlicht. Die Einreichung eines Links behauptet keine Urheberschaft. Ein verifizierter Claim belegt nur die geprüfte Kontrolle über die angegebene Quelle beziehungsweise Organisationsdomain und ist keine Empfehlung oder Qualitätsgarantie.</p>
         <p>Wenn eine öffentliche Quelle personenbezogene Angaben enthält, können diese bei der Analyse vorübergehend verarbeitet oder über die Quell-URL mittelbar erkennbar sein. Die Daten stammen in diesem Fall aus der jeweils verlinkten öffentlichen Quelle. Soweit Art. 14 DSGVO anwendbar ist, stellen wir die Informationen mit dieser Erklärung bereit und prüfen bei konkret identifizierbaren Personen zusätzlich, ob eine individuelle Information erforderlich ist oder eine gesetzliche Ausnahme greift. Betroffene können der Verarbeitung widersprechen sowie Berichtigung oder Entfernung verlangen.</p>
       </section>
@@ -96,7 +96,9 @@ function Privacy() {
 
       <section>
         <h2>7. Meldungen, Korrekturen und Entfernungsanfragen</h2>
-        <p>Bei einer Meldung speichern wir die betroffene Idee, den Meldegrund, freiwillige Erläuterungen, eine freiwillige Kontakt-E-Mail, Zeitpunkte und einen pseudonymisierten Client-Schlüssel. Die Angaben werden ausschließlich zur Prüfung und Bearbeitung verwendet. Bitte übermitteln Sie keine Passwörter, Zahlungsdaten, Gesundheitsdaten oder andere besonders sensible Informationen.</p>
+        <p>Bei einer allgemeinen Meldung speichern wir die betroffene Idee, den Meldegrund, freiwillige Erläuterungen, eine freiwillige Kontakt-E-Mail, Zeitpunkte und einen pseudonymisierten Client-Schlüssel. Die Angaben werden ausschließlich zur Prüfung und Bearbeitung verwendet.</p>
+        <p>Bei einer Meldung mutmaßlich rechtswidriger Inhalte wird die genaue Idea-Map-Idee einschließlich verlinkter Quelle automatisch als Fundstelle zugeordnet. Zusätzlich benötigen wir eine Begründung, eine Erklärung nach bestem Wissen sowie grundsätzlich Name und E-Mail-Adresse der meldenden Person. Für Meldungen zu mutmaßlichem sexuellem Missbrauch oder sexueller Ausbeutung von Kindern werden Name und E-Mail-Adresse nicht verlangt und vom Formular nicht übermittelt. Nach Eingang zeigt die Anwendung eine eindeutige Referenz an. Soweit eine Kontaktadresse vorliegt, erfolgen Eingangsbestätigung, Ergebnis, Begründung und Hinweise zu möglichen Rechtsbehelfen über diese Adresse.</p>
+        <p>Bitte übermitteln Sie keine Passwörter, Zahlungsdaten, Gesundheitsdaten oder andere besonders sensible Informationen. Nutzen Sie die besondere Ausnahme im Formular ausschließlich für den dort beschriebenen Fall.</p>
         <p>Rechtsgrundlagen sind Art. 6 Abs. 1 lit. c und f DSGVO. Erledigte oder zurückgewiesene Meldungen werden nach 90 Tagen gelöscht; offene Meldungen bleiben bis zum Abschluss der Prüfung gespeichert.</p>
       </section>
 
@@ -163,7 +165,7 @@ function Terms() {
   return (
     <>
       <h1>Nutzungsbedingungen</h1>
-      <p className="legal-lead">Stand: 9. August 2026</p>
+      <p className="legal-lead">Stand: 10. August 2026</p>
       <section>
         <h2>1. Angebot</h2>
         <p>Idea Map ist ein kostenloses, nicht auf Gewinnerzielung ausgerichtetes Experiment zur Übersicht öffentlich geteilter Vibe-Coding-, App- und Tool-Ideen. Es besteht kein Anspruch auf Aufnahme, Verfügbarkeit oder dauerhafte Veröffentlichung.</p>

@@ -19,6 +19,48 @@ Do not expose container port 3000 on a public interface.
    expiry again at the origin. The non-secret issuer and audience are already
    recorded in `.env.production.example`.
 
+## Temporary real-domain claim response
+
+The application owns the exact public route
+`/.well-known/idea-map-verification.txt`. It returns a non-cacheable
+`text/plain` 404 unless a current proof token has been installed inside the
+running app container. It accepts only the exact configured `PUBLIC_ORIGIN`
+host, a valid Idea Map project or organization token, a private mode-0600
+regular file, and a file no older than 24 hours. The normal SPA can therefore
+never masquerade as proof.
+
+After the claimant has issued a challenge, install its one-time value through
+stdin. Never place the token in `.env.production`, a command argument, Git,
+chat, screenshots, or shared logs:
+
+```bash
+read -r -s IDEA_MAP_CLAIM_TOKEN
+printf '%s' "$IDEA_MAP_CLAIM_TOKEN" | \
+  docker compose --env-file .env.production -f compose.production.yaml exec -T app \
+  node dist-server/claim-proof-response.js install
+unset IDEA_MAP_CLAIM_TOKEN
+```
+
+Check only the bounded state without printing the token:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/claim-proof-response.js status
+```
+
+Run the authenticated Idea Map verification immediately. Whether it succeeds
+or fails, remove the response afterward; expiry is a fail-safe, not cleanup:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml exec app \
+  node dist-server/claim-proof-response.js remove
+```
+
+Installing and removing a token does not change SQLite. Deploying the responder
+code itself, however, is still a production application change and requires
+the normal branch, backup, candidate, authorization, and public-verification
+gates below.
+
 ## Server
 
 Copy `.env.production.example` to a root-readable `.env.production`, fill the
@@ -131,6 +173,15 @@ docker compose --env-file .env.production -f compose.production.yaml exec app \
 docker compose --env-file .env.production -f compose.production.yaml exec app \
   node dist-server/privacy-ops.js resolve-report REPORT_ID resolved
 ```
+
+For `kind: "illegal"`, `details` is a confidential `dsa-notice-v1` JSON
+envelope. The joined operator result also supplies the exact idea and public
+source URL. Record the report reference in the monitored mailbox. When an
+email address is present, manually acknowledge the notice and later send the
+outcome, reason, and available redress routes before resolving it. The narrow
+child-sexual-abuse/exploitation exception intentionally stores no reporter name
+or email. Never paste notice contents into Git, tickets, logs, screenshots, or
+model prompts.
 
 For an account erasure request, first locate the actor and then delete it. The
 delete cancels queued/processing member submissions, removes private submitter

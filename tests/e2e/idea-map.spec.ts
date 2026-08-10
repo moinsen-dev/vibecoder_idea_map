@@ -434,6 +434,8 @@ test('provides directly addressable legal pages and persistent legal navigation'
   await expect(page).toHaveTitle('Impressum · Idea Map');
   await expect(page.getByRole('heading', { name: 'Impressum', exact: true })).toBeVisible();
   await expect(page.getByText('Ulrich Diedrichsen').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'business@moinsen.dev' }).first())
+    .toHaveAttribute('href', 'mailto:business@moinsen.dev');
   await expect(page.getByRole('link', { name: 'Datenschutz' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Datenschutz' }).click();
@@ -491,7 +493,52 @@ test('lets a visitor submit a correction request from an idea', async ({ page })
   );
   await setFormValue(dialog.getByLabel(/Email for a reply/), 'rights-holder@example.org');
   await dialog.getByRole('button', { name: 'Send report' }).dispatchEvent('click');
-  await expect(dialog.getByText('Report received. We will review the idea and its source.')).toBeVisible();
+  await expect(dialog.getByText(/Report received\. Reference: [0-9a-f-]+\./)).toBeVisible();
+});
+
+test('collects a complete unlawful-content notice and returns a reference', async ({ page }) => {
+  let submitted: Record<string, unknown> | null = null;
+  await page.route('**/api/ideas/*/reports', async (route) => {
+    submitted = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({
+      status: 202,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        report: {
+          id: '11111111-2222-4333-8444-555555555555',
+          ideaId: 'fixture-idea',
+          kind: 'illegal',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        },
+      }),
+    });
+  });
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': 'anonymous' });
+  await gotoApp(page);
+  await page.getByRole('button', { name: /View AI interpretation for/ }).first().dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: /.+/ });
+  await expect(dialog).toHaveAttribute('data-ai-generated', 'true');
+  await dialog.getByRole('button', { name: 'Report or correct' }).dispatchEvent('click');
+  await dialog.getByLabel('Reason').selectOption('illegal');
+  await expect(dialog.getByText(/This notice concerns idea/)).toBeVisible();
+  await setFormValue(dialog.getByLabel('Name of person submitting notice', { exact: true }), 'Alex Example');
+  await setFormValue(dialog.getByLabel('Details'), 'The linked page appears to impersonate another service.');
+  await setFormValue(dialog.getByLabel('Email for a reply'), 'alex@example.org');
+  await dialog.getByLabel(/I confirm in good faith/).check();
+  await dialog.getByRole('button', { name: 'Send report' }).dispatchEvent('click');
+
+  await expect(dialog.getByText('Report received. Reference: 11111111-2222-4333-8444-555555555555. We will review the idea and its source.')).toBeVisible();
+  expect(submitted).toMatchObject({
+    kind: 'illegal',
+    name: 'Alex Example',
+    email: 'alex@example.org',
+    details: 'The linked page appears to impersonate another service.',
+    goodFaith: true,
+    sensitiveOffence: false,
+  });
 });
 
 test('pointer drag rotates the globe, pauses idle motion, and then resumes it', async ({ page }, testInfo) => {

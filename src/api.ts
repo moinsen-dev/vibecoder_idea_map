@@ -135,6 +135,12 @@ export function idFrom(value: unknown): string | null {
   return text(body?.id ?? body?.submissionId ?? body?.submission_id ?? nested?.id) || null;
 }
 
+export function reportIdFrom(value: unknown): string | null {
+  const body = asObject(value);
+  const report = asObject(body?.report ?? body?.data);
+  return text(report?.id) || null;
+}
+
 export async function readJson(response: Response): Promise<unknown> {
   const value = await response.json().catch(() => null);
   if (!response.ok) {

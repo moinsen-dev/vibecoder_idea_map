@@ -285,11 +285,13 @@ not user validation.
 
 ## Next gate
 
-Choose Orbit, Signal Desk, or Guided Match, then run the already defined five
-moderated target-user sessions. At least 4/5 participants must distinguish
-submitter, source-attributed party, and verified controller; at least 4/5 must
-identify commitment as stronger than views; and at least 3/5 must explain one
-project edge and reach the connection-request state without coaching.
+The 2026-08-10 founder-first sequencing decision in
+`docs/17-founder-first-acceptance.md` supersedes the five moderated sessions as
+the prerequisite for a functional alpha. First prove the owned-project loop,
+audit the owner's corpus without publishing, and run a ten-record canary. The
+moderated Orbit protocol remains optional later research and remains `0/5`.
 
-No functional alpha, runtime feature, schema 8, deployment, production data,
-paid recruitment, public hosting, or public launch is authorized.
+This change authorizes founder-focused local product work, not schema 8, a
+production bulk import, matching, deployment, paid recruitment, promotion, or
+a public-launch claim. Those actions retain their separate implementation,
+privacy, migration, and authorization gates.

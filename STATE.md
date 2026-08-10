@@ -1,6 +1,6 @@
 # Idea Map Project State
 
-Last updated: 2026-08-09, Europe/Berlin.
+Last updated: 2026-08-10, Europe/Berlin.
 
 ## Executive state
 
@@ -20,7 +20,31 @@ Commit `8d6106e` prepares the separate Project Signal Loop comprehension gate:
 Orbit is locked as the consistent first treatment, session mode stores no
 responses, the five-session protocol and privacy-minimal scorecard are ready,
 and desktop/mobile captures were visually inspected. Human evidence remains
-`0/5`; this commit does not authorize or implement a functional V2.2 alpha.
+`0/5`. On 2026-08-10 the product owner explicitly retired those independent
+sessions as a prerequisite for a functional alpha and selected the
+founder-first ladder in `docs/17-founder-first-acceptance.md`: first make the
+owned-project and approximately 400-record corpus loop useful to him. The
+unchanged `0/5` protocol remains optional later research and is not represented
+as user validation.
+
+The current 2026-08-10 local implementation prepares the first founder gate on
+both `develop` and the isolated `release/schema3-v1` worktree. Public/legal and
+production-example contact is standardized on `business@moinsen.dev`.
+The exact Idea Map well-known path now fails closed as a non-cacheable
+`text/plain` 404 unless an operator installs one valid project/organization
+token into a mode-`0600`, maximum-24-hour container file. The route is bound to
+the configured public host, has no HTTP write path or SQLite state, and the
+terminal lifecycle never prints the token. Both branches now also implement a
+conservative structured unlawful-content notice with an immediate reference;
+public ideas carry machine-readable AI provenance. `develop` additionally has
+the non-publishing F3 folder audit: it reads bounded README plus explicit
+`idea-map.json` metadata, follows no symlinks, detects canonical duplicates,
+and performs no network, AI, write, account, or publication action. Nothing
+has been deployed or publicly exercised. The matching schema-3 worktree was
+rebuilt as local image `idea-map-schema3:20260810-founder-rc03` at digest
+`sha256:465afbd9ebd86516becfde20375082e5293a78d4677d0b714de2c4b29bab691f`
+and passed a fresh disposable schema-2 backup, 2→3 migration, restart,
+claim-response, and schema-2 rollback rehearsal.
 
 Commit `b0dc5fa` closes the independently runnable local T5 technical checks.
 The real `qwen2.5:3b` corpus matched `20/20`, a full authenticated local-model
@@ -90,25 +114,44 @@ end-to-end proof.
   moderated-test harness and local T5 release-rehearsal tooling.
 - T2 account return/browser acceptance: `a9569ca` and `78892e6`.
 - T3 claim lifecycle/UI commits: `b9561c5` through `dcea776`.
-- `release/schema3-v1`: frozen schema-3 V1 release candidate and recovery
-  evidence at `72bbf74`; this is the only branch eligible for the first
-  production release.
+- `release/schema3-v1`: schema-3 V1 release line and recovery evidence through
+  `72bbf74`, plus the locally code-frozen RC03 contact, responder, AI-marker,
+  and notice candidate in its separate worktree; this remains the only line
+  eligible for the first production release. Its current local rehearsal is
+  green, but `LEGAL_REVIEW_OPEN` remains a separate release gate and any
+  review-driven executable changes must be re-tested before deployment.
 - Local baseline: `19092e0`, tagged `baseline-schema7-t2-20260808`.
 - No Git remote is configured. Nothing was pushed and no container image was
   published to a registry.
 - No production code, schema, Cloudflare configuration, or public content was
-  changed during this run. The successful OTP proof created the expected
-  minimal private actor and authentication identity in production.
+  changed by the 2026-08-10 preparation. The earlier successful OTP proof
+  created the expected minimal private actor and authentication identity in
+  production.
 
 ## Fresh local verification
 
 ### `develop` / schema 7
 
-- `npm run check`: both TypeScript projects, 20 Vitest files, 116/116 tests, and
+- `npm run check`: both TypeScript projects, 22 Vitest files, 124/124 tests, and
   both builds passed. The existing Vite map-bundle size warning remains
   non-blocking.
-- `npm run test:e2e`: 38 passed across desktop/mobile with two intentional
+- `npm run test:e2e`: 40 passed across desktop/mobile with two intentional
   viewport-specific skips.
+- The new F3 folder audit passed three focused cases covering complete public
+  metadata, incomplete/private drafts, ignored dependency directories,
+  canonical duplicate grouping, and symlink refusal. `npm run corpus:audit --
+  --help` confirms the local read-only entrypoint; the actual approximately
+  400-project folder has not yet been selected or scanned.
+- The unlawful-content notice path passed backend validation/storage and
+  desktop/mobile browser submission cases. Manual Playwright inspection at
+  1586×992 and 390×844 found one mobile heading hidden after auto-scroll; the
+  final CSS and screenshot pass verify that it remains visible.
+- A new formal agentic-testing capture did not start because that skill's
+  project guard rejects the repository's npm symlinks under `node_modules`.
+  No report was fabricated. A read-only Playwright fallback visually checked
+  `/impressum` at 1586×992 and 390×844 and confirmed the exact no-token
+  well-known response as `404 text/plain` with `no-store`; the only console
+  error was that intentional negative-request 404.
 - The protected session redirect now returns to the app and opens the private
   `Your Idea Map account` dialog. It removes the transient query marker instead
   of rendering a raw API response. Its focused desktop/mobile Playwright test
@@ -132,8 +175,11 @@ end-to-end proof.
 - T3 creator-claim management, one-time proof handling, and public/private
   trust separation passed API and desktop/mobile browser cases. Sanitized
   captures are `output/t3-claim-controls-desktop.png` and
-  `output/t3-claim-controls-mobile.png`. Controlled proof against a real test
-  domain remains a human/operator gate.
+  `output/t3-claim-controls-mobile.png`. The new response-side well-known route
+  passed exact-host, MIME, no-cache, invalid-token, permission, expiry, and
+  install/remove tests. Controlled proof against the real public domain still
+  requires the responder code to be deployed and one real challenge to be
+  issued and consumed.
 - T4 account restriction/appeal and updated privacy pages passed desktop/mobile
   browser cases. The four sanitized captures under `output/t4-*` were visually
   inspected; no email or raw proof token is present.
@@ -179,18 +225,32 @@ end-to-end proof.
 
 ### `release/schema3-v1` / schema 3
 
-- `npm run check`: 11 Vitest files, 71/71 tests, TypeScript, client build, and
+- The 2026-08-10 RC03 candidate passed `npm run check`: 13 Vitest files,
+  79/79 tests, TypeScript, client build, and
   server build passed.
-- `npm run test:e2e`: 24 passed across desktop/mobile with two intentional
-  viewport-specific skips, including dialog focus containment/restoration.
+- `npm run test:e2e`: 26 passed across desktop/mobile with two intentional
+  viewport-specific skips, including dialog focus containment/restoration and
+  the rendered `business@moinsen.dev` legal contact.
+- All normal, macOS, and production Compose files expanded with process-local
+  syntax-only values including the exact HTTPS `PUBLIC_ORIGIN`.
+- Local-only image `idea-map-schema3:20260810-founder-rc03` at digest
+  `sha256:465afbd9ebd86516becfde20375082e5293a78d4677d0b714de2c4b29bab691f`
+  passed the responder cycle inside the container: absent 404, exact 65-byte
+  token 200 with `text/plain` and `no-store`, wrong-host 404, removal, and
+  restart. No raw token was printed or retained.
 - Normal, macOS, and production Compose expansion passed with process-local
   syntax-only values.
-- RC03 backed up a schema-2 fixture with one published idea/revision, produced
-  a mode-restricted snapshot plus SHA-256 manifest, and passed
-  `integrity_check`.
-- RC03 migrated the fixture to schema 3 without losing its idea/revision,
-  served healthy APIs and legal SPA routes, then restored the checked snapshot
-  byte-identically as schema 2.
+- The current image backed up a schema-2 fixture with one published
+  idea/revision, produced mode-`0600` snapshot and manifest with matching
+  SHA-256, passed `integrity_check`, and correctly recorded `reports=null`.
+- The same image migrated the fixture to schema 3 without losing its
+  idea/revision, created the report table, served the preserved public record,
+  and kept it after container restart. The isolated health endpoint was
+  database-ready but `503 degraded` because private Ollama was unavailable to
+  that container; this is not counted as production/model-health evidence.
+- Restoring the checked snapshot returned to schema 2 with the idea/revision
+  intact, no report table, `integrity_check=ok`, and a hash matching the
+  manifest.
 - Desktop/mobile RC03 captures are committed on the release branch. Detailed
   evidence is in that branch's `docs/13-schema3-release-candidate.md`.
 
@@ -200,17 +260,18 @@ end-to-end proof.
 | --- | --- | --- |
 | Database | schema 7 on `develop`; isolated schema-3 release branch | schema 2 |
 | Core map/feed, Explore, Stats | tested on both branches | deployed and healthy |
-| Legal pages/footer | implemented and browser-tested | old bundle; not deployed |
-| Correction/removal reporting | implemented and browser-tested | not deployed |
+| Legal pages/footer | implemented and browser-tested with canonical `business@moinsen.dev` | old bundle; not deployed |
+| Correction/removal reporting | general reporting plus a conservative structured unlawful-content notice and receipt reference implemented and browser-tested | not deployed |
 | Retention/privacy CLI | schema-7 preview/apply retention, holds, moderation, and rights replay implemented and tested | not deployed |
 | Backup/recovery | schema-2/3 container drill green; schema-7 manifest/replay drill green; Mac puller regression-tested | timer active; five on-host snapshots; fresh schema-2 copy independently verified on the FileVault Mac; hourly catch-up LaunchAgent exit 0 |
 | Access | origin JWT tests green; exact app/policy/OTP IdP verified | Tailscale and real Email OTP/protected-origin request green |
 | V2 verified publishing | T2 locally complete through browser acceptance, including post-login account return | absent |
-| V2 proof claims | automated T3 lifecycle and UI implemented/tested; controlled real-domain proof remains open | absent |
+| V2 proof claims | automated T3 lifecycle/UI plus response-side well-known route implemented/tested; controlled real-domain proof remains open | absent; current path still serves the old HTML SPA shell |
 | V2.1 technical candidate | pinned local rc02 passed real AI publication, schema-3→7 migration, backup/restore/replay, and production-configured container smoke | absent |
 | V2 matching/distribution/promotion | isolated shaping/prototypes only; runtime absent | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
-| Project Signal Loop validation | locked Orbit session harness and five-session protocol ready; `0/5` human sessions | absent |
+| Project Signal Loop validation | optional Orbit research harness remains `0/5`; founder-first acceptance now governs alpha sequencing | absent |
+| Founder corpus audit | local read-only README/metadata inventory, draft preview, source normalization and duplicate grouping implemented; real corpus not yet scanned | absent |
 
 ## Approved product direction
 
@@ -233,9 +294,11 @@ The Project Signal Loop shaping work and the three Orbit, Signal Desk, and
 Guided Match prototypes remain isolated under
 `prototypes/project-signal-loop/`. They are comprehension prototypes, not
 field validation or production runtime. Orbit is the current aesthetic
-favorite and is now the consistent first treatment in the moderated protocol,
-but it has passed `0/5` human sessions. Signal Desk and Guided Match are only
-post-task diagnostics. No variant is selected for a functional alpha.
+favorite and remains the consistent first treatment if the optional moderated
+protocol is resumed, but it has passed `0/5` human sessions. Signal Desk and
+Guided Match remain diagnostics. The owner has selected founder utility, not a
+prototype preference vote, as the current alpha gate; matching and connections
+remain outside the V2.1 runtime.
 
 ## Open production gates
 
@@ -243,8 +306,10 @@ post-task diagnostics. No variant is selected for a functional alpha.
    `docs/14-schema3-legal-release-review.md`, including the Article 13/14,
    DSA-classification, AI Act, provider-fact, and processor-record gates.
    Implementation tests do not certify legal compliance.
-2. Apply any resulting text/data/workflow corrections additively and build a
-   new frozen schema-3 release candidate if the executable release changes.
+2. Keep the local technical freeze separate from legal approval. Apply any
+   resulting text/data/workflow corrections additively, then rebuild and
+   repeat relevant checks plus the full rehearsal if executable content
+   changes.
 3. Only then deploy the pinned schema-3 branch, migrate 2→3, verify public
    legal/report/Turnstile flows at desktop/mobile, prove restart persistence,
    and retain the tested schema-2 rollback snapshot.
@@ -255,11 +320,19 @@ post-task diagnostics. No variant is selected for a functional alpha.
 
 ## Next exact action
 
-Complete and record the bounded legal/operator decisions in
-`docs/14-schema3-legal-release-review.md`. The technical off-host and restore
-gate is green. Continue the deployable release from `release/schema3-v1`; do
-not deploy `develop` or schemas 4–7. In parallel, the next product-validation
-action is to recruit `P01`, open the locked Orbit URL, and run the protocol in
-`docs/15-project-signal-loop-moderated-test.md`. Complete and synthesize all
-five sessions before choosing or building a functional alpha; the prototypes
-alone are not evidence.
+Manually send to and reply from the canonical `business@moinsen.dev` mailbox;
+the ChatGPT Gmail connector is not part of the product or test path. Complete
+the remaining bounded decisions in
+`docs/14-schema3-legal-release-review.md`, especially controller capacity,
+processor records, Article 14 handling, DSA classification/outcome workflow,
+and qualified review. Only the code-frozen schema-3 branch may then be
+authorized for the first production release; do not deploy `develop` or
+schemas 4–7.
+
+After the responder reaches the controlled host, issue one real local V2.1
+claim for `https://ideamap.moinsen.dev/`, install the one-time value through the
+documented terminal-only flow, verify once, and remove it. Separately, pass the
+selected approximately 400-project folder to the now-implemented
+`npm run corpus:audit -- /path` flow and review its private, missing-source, and
+duplicate groups before any bulk write path. Recruiting `P01` is no longer a
+current dependency.

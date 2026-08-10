@@ -1,6 +1,6 @@
 # Idea Map privacy and legal operations
 
-Status: local V2.1 implementation candidate, 2026-08-09. This document records
+Status: local V2.1 implementation candidate, 2026-08-10. This document records
 the actual system and operator process. It is not a substitute for final legal
 review.
 
@@ -23,7 +23,8 @@ implementation sequence is
 ## Controller and legal pages
 
 The controller is Ulrich Diedrichsen, Kippingstraße 27, 20144 Hamburg,
-Germany, `developer@moinsen.dev`. These public operator details were checked
+Germany, `business@moinsen.dev`. The operator selected this as the canonical
+public contact mailbox on 2026-08-10. These public operator details were checked
 against `kmu.moinsen.dev`. The Idea Map pages use current DDG and MStV
 references rather than copying the older TMG/RStV citations.
 
@@ -47,7 +48,7 @@ published person data, or retention requires a same-release text review.
 | Public idea | Title, summary, category, type, tags, country, source URL, provenance, AI label, bounded submission/claim trust enums | Public idea index, accountability context and correction history; Art. 6(1)(f) | Public internet | until archival, removal, or purpose ends |
 | Abuse prevention | HMAC network key, counters, block score | Security and service availability; Art. 6(1)(f) | none beyond host | no more than 32 days after activity |
 | Turnstile | IP, TLS fingerprint, user agent, sitekey/origin, token | Bot protection; Art. 6(1)(f), § 25(2)(2) TDDDG | Cloudflare | Cloudflare service policy |
-| Reports and rights requests | Idea, reason, optional details/email, HMAC client key | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner, Cloudflare Turnstile | pending until handled; then 90 days |
+| Reports and rights requests | Idea, reason, optional details/email, HMAC client key; for unlawful-content notices also good-faith declaration and generally name/email, subject to the narrow child-sexual-abuse/exploitation exception | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner, Cloudflare Turnstile | pending until handled; then 90 days |
 | Publication account (local, not deployed) | Access issuer/subject, verified email, timestamps, member state/tier, versioned terms/privacy/adult events, private submission links, counters and bounded account actions | Requested publication/account features Art. 6(1)(b); security, moderation and abuse prevention Art. 6(1)(f) | Cloudflare Access; otherwise private host storage | until account deletion/request; an active actor hold may retain only a scrubbed tombstone and pseudonymous submission link until release/expiry; bounded account actions 180 days; durable public content/revisions are separate |
 | Project-control claim (local, not deployed) | Private claimant actor, claimant kind, state, method, bounded decision, one-time challenge digest and public proof URL, evidence digest/URL, lifecycle events | Requested claim feature Art. 6(1)(b); source accountability, conflict handling and defense Art. 6(1)(f) | Private host; public receives only bounded trust enum | challenge 24 hours; challenge row and evidence URL 30 days after resolution/expiry; terminal claim and proof result up to 90 days unless pending appeal/hold; active result while purpose remains |
 | Organization control (local, not deployed) | Organization name, private owner/admin memberships, domain, proof digest, state, method, bounded decision, timestamps | Requested organization claim Art. 6(1)(b); accountability and abuse prevention Art. 6(1)(f) | Private host; verified-organization enum is public | proof digest 30 days after resolution; revoked membership and terminal verification up to 90 days; active records while purpose remains |
@@ -91,10 +92,18 @@ published person data, or retention requires a same-release text review.
   schema-validated before publication.
 - Claim proof fetches reuse the source-acquisition address, DNS/rebinding,
   redirect, HTTPS, MIME, timeout and byte boundaries. Raw proof tokens are
-  shown once and never persisted; only SHA-256 digests are stored.
+  shown once and never stored in SQLite or logs; the verifier stores only a
+  SHA-256 digest.
+- The controlled Idea Map host can temporarily answer its own exact well-known
+  proof path from a mode-`0600`, maximum-24-hour container file. It is
+  exact-host, `text/plain`, non-cacheable, terminal-installed, absent by
+  default, and removed immediately after the check; it has no HTTP mutation or
+  database storage path.
 - Public APIs expose only the allowlisted submission, AI-interpretation and
   claim-state enums. Email, actor IDs, proof material, appeal details and
   decisions about other claimants remain private.
+- Every public idea marks the interpretation as `ai_generated`; the detail
+  dialog also exposes `data-ai-generated="true"` and a visible AI label.
 - The dormant schema foundation for legacy connection intents has no HTTP
   write route in V2.1. No matching or contact data is collected.
 - Database foreign keys, immutable idea revisions, checked migrations, daily
@@ -106,14 +115,17 @@ published person data, or retention requires a same-release text review.
 ## Rights and report procedure
 
 1. Acknowledge requests sent through the report form or monitored privacy
-   mailbox. Do not require more identity evidence than the request needs.
+   mailbox. The form returns a report reference immediately. Do not require
+   more identity evidence than the request needs.
 2. Use `privacy-ops list-reports` to inspect pending reports. Never paste
    reporter details into issue trackers or model prompts.
 3. For an urgent public-data or rights complaint, archive the idea first with
    `privacy-ops archive-idea IDEA_ID`; investigate the source second.
 4. Correct through a new migration/revision-capable operator change, or retain
-   the archive. Mark the report `resolved` or `dismissed` with a reason in the
-   monitored correspondence.
+   the archive. Mark the report `resolved` or `dismissed`. For an
+   unlawful-content notice with a contact address, send the outcome, its
+   reason, and available redress routes through the monitored mailbox and keep
+   that correspondence under the same 90-day resolved-report policy.
 5. For a claim or organization dispute, list the bounded private record by
    opaque ID, record any manual proof as an HTTPS URL plus SHA-256 only, then
    reject/revoke with a bounded reason. Never paste raw tokens, email, notes or
@@ -132,11 +144,19 @@ published person data, or retention requires a same-release text review.
 8. Before executing every rights, restriction, revocation, or appeal action,
    record its JSONL replay entry in the access-controlled request journal. Use
    only opaque IDs and bounded reason codes.
-9. Record the completion date in the privacy mailbox. Resolved report records
-   expire after 90 days.
+9. Record the report reference and completion date in the privacy mailbox.
+   Resolved report records expire after 90 days.
 10. After disaster recovery, keep traffic closed, restore the exact snapshot,
     preview and then apply every journal entry newer than the snapshot start,
     verify integrity and rights state, and only then reopen traffic.
+
+Unlawful-content notices are stored inside the existing confidential `details`
+field as a `dsa-notice-v1` JSON envelope. It records the notice text,
+good-faith declaration, exception flag, and reporter name when required. The
+report row supplies the idea ID; the operator view joins it to the exact public
+source URL. No new public field or database migration is needed. This is a
+conservative engineering posture while the service's DSA classification and
+the final operator workflow remain subject to qualified review.
 
 ## Retention and review gates
 

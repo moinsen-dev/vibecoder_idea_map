@@ -116,6 +116,14 @@ DNS/rebinding, redirect, HTTPS, MIME, timeout, and byte boundaries. A proof
 token is returned once to the claimant and only its SHA-256 digest is stored.
 Proof acquisition cannot enable a general production network bypass.
 
+For a project hosted on Idea Map's own canonical domain, the origin has one
+operator-only temporary response mechanism at the exact well-known path. It
+reads a mode-`0600` regular file from the running container, accepts only a
+syntactically valid project/organization token no older than 24 hours, checks
+the configured public host, sends `text/plain` with `no-store`, and otherwise
+returns 404. There is no HTTP write route; installation/removal is terminal-only
+and the token never enters SQLite.
+
 ## Live view
 
 Publication inserts an event in the same transaction as the ideas. `/api/events`

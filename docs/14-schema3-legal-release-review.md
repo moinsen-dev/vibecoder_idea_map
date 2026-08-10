@@ -59,6 +59,13 @@ chosen legal bases, service classification, or notices are legally sufficient.
 
 ### L1 — Provider facts and direct contact
 
+Operator input recorded 2026-08-10: Ulrich Diedrichsen confirmed that the
+published natural-person name, address, and VAT ID are his provider data and
+selected `business@moinsen.dev` as the canonical Idea Map contact mailbox. The
+mailbox delivery/reply check, exact legal/business capacity, and applicability
+of any additional provider facts remain open, so the L1 sign-off boxes below
+remain unchecked.
+
 Confirm the controller's exact legal/business capacity, address, VAT ID, and
 whether the published email channel satisfies the required rapid electronic
 contact and direct communication for this offering. Confirm whether register,
@@ -82,24 +89,26 @@ Primary source: <https://eur-lex.europa.eu/eli/reg/2016/679/oj>
 ### L3 — Digital Services Act classification and notice/action
 
 Obtain a written classification of Idea Map's schema-3 activity under the DSA.
-If it is a hosting service for any submitted information, the present general
-report form is not yet accepted as Article-16-complete: reporter name/email are
-optional, no explicit bona-fide accuracy declaration is recorded, and there is
-no complete receipt, outcome, reason, and redress workflow. Do not solve this
-only with copy; any required evidence and decision lifecycle needs an additive
-migration and corresponding operator process.
+If it is a hosting service for any submitted information, the candidate now
+takes a conservative Article-16-oriented posture: the unlawful-content path
+binds the exact idea and source, requires a reason and good-faith declaration,
+generally requires name/email, implements the narrow
+child-sexual-abuse/exploitation exception, stores a confidential structured
+notice, and returns an immediate reference. The classification plus operator
+evidence for outcome, reason, and redress messages are still open and cannot be
+closed by UI copy alone.
 
 Primary source: <https://eur-lex.europa.eu/eli/reg/2022/2065>
 
 ### L4 — EU AI Act transparency
 
 Confirm Idea Map's provider/deployer role and the applicability of Article 50
-to generated project interpretations. Schema 3 visibly labels the detail view,
-but its public idea DTO has no dedicated machine-readable `ai_generated`
-field. Decide whether the visible label and existing provenance are sufficient
-for this release or whether a machine-readable marker and additional
-editorial-responsibility notice are required before deployment. The AI Act is
-generally applicable from 2026-08-02, subject to its staged exceptions.
+to generated project interpretations. Schema 3 now visibly labels the detail
+view and exposes `interpretation: "ai_generated"` in the public DTO plus
+`data-ai-generated="true"` in the dialog. Confirm whether this marker is
+sufficient and whether an additional editorial-responsibility notice is
+required before deployment. The AI Act is generally applicable from
+2026-08-02, subject to its staged exceptions.
 
 Primary source: <https://eur-lex.europa.eu/eli/reg/2024/1689/oj>
 

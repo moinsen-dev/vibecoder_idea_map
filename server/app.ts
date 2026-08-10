@@ -18,9 +18,14 @@ import { createIdentityAuthenticator, type AccessIdentity, type IdentityAuthenti
 import { CsrfService } from './csrf.js';
 import {
   BoundedClaimProofFetcher,
+  CLAIM_PROOF_PATH,
   ClaimProofService,
   type ClaimProofAcquirer,
 } from './claim-proof.js';
+import {
+  isClaimProofResponseToken,
+  readClaimProofResponseToken,
+} from './claim-proof-response.js';
 import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
 import { TurnstileVerifier, type HumanVerifier } from './turnstile.js';
@@ -33,6 +38,7 @@ export type AppDependencies = {
   authenticator?: IdentityAuthenticator;
   humanVerifier?: HumanVerifier;
   claimProofAcquirer?: ClaimProofAcquirer;
+  claimProofResponseToken?: () => string | null;
   startProcessor?: boolean;
 };
 
@@ -72,8 +78,30 @@ const ideaReportSchema = z.object({
   kind: z.enum(['personal_data', 'incorrect', 'rights', 'illegal', 'other']),
   details: z.string().trim().max(1000).optional(),
   email: z.union([z.string().trim().email().max(254), z.literal('')]).optional(),
+  name: z.string().trim().min(1).max(160).optional(),
+  goodFaith: z.boolean().optional(),
+  sensitiveOffence: z.boolean().optional(),
   turnstileToken: z.string().max(2048).optional(),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (value.kind === 'illegal') {
+    if (!value.details) {
+      context.addIssue({ code: 'custom', path: ['details'], message: 'Explain why the content may be unlawful.' });
+    }
+    if (value.goodFaith !== true) {
+      context.addIssue({ code: 'custom', path: ['goodFaith'], message: 'Confirm the good-faith declaration.' });
+    }
+    if (!value.sensitiveOffence && !value.name) {
+      context.addIssue({ code: 'custom', path: ['name'], message: 'Provide your name.' });
+    }
+    if (!value.sensitiveOffence && !value.email) {
+      context.addIssue({ code: 'custom', path: ['email'], message: 'Provide an email for the notice workflow.' });
+    }
+    return;
+  }
+  if (value.name !== undefined || value.goodFaith !== undefined || value.sensitiveOffence !== undefined) {
+    context.addIssue({ code: 'custom', message: 'Notice-only fields require an unlawful-content report.' });
+  }
+});
 
 function clientAddress(request: Request, trustProxy: boolean): string {
   if (trustProxy) {
@@ -110,6 +138,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const processor = new SubmissionProcessor(database, acquirer, ai, events, abuse, config);
   const members = new MemberService(database, abuse, config);
   const proofAcquirer = dependencies.claimProofAcquirer ?? new BoundedClaimProofFetcher(config);
+  const claimProofResponseToken = dependencies.claimProofResponseToken ?? readClaimProofResponseToken;
   const claimProofs = new ClaimProofService(database, proofAcquirer);
   const organizationProofs = new OrganizationProofService(database, proofAcquirer);
   const app = express();
@@ -136,6 +165,19 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       : compression.filter(request, response),
   }));
   app.use(express.json({ limit: '8kb', strict: true }));
+
+  app.get(CLAIM_PROOF_PATH, (request, response) => {
+    response.setHeader('Cache-Control', 'no-store, max-age=0');
+    response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    const expectedHost = new URL(config.publicOrigin).host.toLowerCase();
+    const requestHost = request.get('host')?.toLowerCase();
+    const token = requestHost === expectedHost ? claimProofResponseToken() : null;
+    if (!token || !isClaimProofResponseToken(token)) {
+      response.status(404).send('Not found');
+      return;
+    }
+    response.status(200).send(token);
+  });
 
   app.get('/api/health', async (_request, response) => {
     const databaseReady = database.ping();
@@ -191,8 +233,18 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       }
       const report = database.createIdeaReport(request.params.id, clientKey, {
         kind: body.data.kind,
-        ...(body.data.details ? { details: body.data.details } : {}),
-        ...(body.data.email ? { email: body.data.email } : {}),
+        ...(body.data.kind === 'illegal'
+          ? {
+              details: JSON.stringify({
+                format: 'dsa-notice-v1',
+                reporterName: body.data.sensitiveOffence ? null : body.data.name,
+                goodFaith: true,
+                sensitiveOffence: body.data.sensitiveOffence === true,
+                notice: body.data.details,
+              }),
+            }
+          : body.data.details ? { details: body.data.details } : {}),
+        ...(!body.data.sensitiveOffence && body.data.email ? { email: body.data.email } : {}),
       }, now);
       if (!report) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
       response.status(202).json({ report });
