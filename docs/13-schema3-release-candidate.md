@@ -1,15 +1,19 @@
 # Schema-3 release candidate
 
-Date: 2026-08-09
+Date: 2026-08-10
 Branch: `release/schema3-v1`  
 Source baseline: `19092e0`  
 Public deployment changed: no
 
-RC03 evidence below applies to commit `87b9d4a` and tag
-`schema3-release-candidate-20260808`. Current branch commit `862dc4e` adds only
-the verified Mac off-host puller and its test. A fresh application image must
-be built and pinned after the legal/operator gate; do not treat the older
-digest as evidence for the current branch.
+RC03 evidence originally applied to commit `87b9d4a` and tag
+`schema3-release-candidate-20260808`. The current branch adds the verified Mac
+off-host puller, canonical contact/public-origin enforcement, the temporary
+claim-proof responder, a conservative structured unlawful-content notice
+path, and machine-readable AI interpretation marking. It was rebuilt and
+locally rehearsed as `idea-map-schema3:20260810-founder-rc03`. The technical
+candidate is frozen locally under tag
+`schema3-technical-candidate-20260810`; it is not pushed, deployed, publicly
+verified, or legally approved.
 
 ## Purpose and boundary
 
@@ -43,14 +47,16 @@ reused.
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| Static/unit/build | pass | current branch `npm run check`: 12 files, 73/73 tests, both TypeScript projects and builds green |
-| Browser | pass | `npm run test:e2e`: 24 passed, 2 intentional viewport-specific skips across desktop/mobile; modal focus stays contained and returns to its trigger |
-| Visual | pass | inspected `output/schema3-release-desktop.png` and `output/schema3-release-mobile.png` |
+| Static/unit/build | pass | current branch `npm run check`: 13 files, 79/79 tests, both TypeScript projects and builds green |
+| Browser | pass | `npm run test:e2e`: 26 passed, 2 intentional viewport-specific skips across desktop/mobile; modal focus stays contained and returns to its trigger |
+| Visual | pass | inspected the existing release captures plus `output/schema3-unlawful-report-desktop.png` and `output/schema3-unlawful-report-mobile.png`; the first mobile pass exposed and the final pass closed a hidden-heading scroll defect |
 | Compose | pass | normal, macOS overlay, and production config expansion with process-local syntax-only values |
-| Image | pass | `idea-map-schema3:20260808-rc03`, digest `sha256:fc084d0a50a97caf6af2176ea8c17933e2e955c511e555950af433fa9be6398e` |
+| Image | pass | local-only `idea-map-schema3:20260810-founder-rc03`, digest `sha256:465afbd9ebd86516becfde20375082e5293a78d4677d0b714de2c4b29bab691f` |
 | Schema-2 preflight backup | pass | built image created mode-restricted SQLite snapshot, manifest, SHA-256, counts, and `integrity_check=ok`; schema-specific `reports` count is `null` |
-| Schema 2→3 migration | pass | built image started healthy; one idea and one immutable revision survived; report table created; SQLite integrity remained `ok` |
+| Schema 2→3 migration | pass | built image preserved one idea and one immutable revision, created the report table, passed SQLite integrity, and retained the public record after restart |
 | Rollback | pass | restored snapshot opened as schema 2 with idea/revision intact and SHA-256 equal to manifest |
+| Claim response | pass | absent 404; terminal-only install; exact-host 65-byte `text/plain` 200 with `no-store`; wrong-host 404; explicit removal; no token printed |
+| Unlawful-content notice | pass locally | reason, good-faith declaration, default name/email, narrow child-sexual-abuse/exploitation exception, confidential `dsa-notice-v1` envelope, non-disclosing API response, and receipt reference tested; classification/operator outcome evidence remains a legal gate |
 | Public deployment | not run | production and Cloudflare remain unchanged |
 
 The Docker build reports a heuristic warning because
@@ -58,6 +64,12 @@ The Docker build reports a heuristic warning because
 Turnstile site key is intentionally public; no private Turnstile secret is
 built into the image. Vite also reports the known non-blocking map-bundle size
 warning.
+
+The RC03 isolated container reported database-ready but overall `503 degraded`
+health because it could not reach the private Ollama service. Database
+migration, restart persistence, public read routes, claim-response behavior,
+backup, and rollback passed; this run is deliberately not claimed as a green
+production/model health proof.
 
 ## Production run order
 
@@ -86,5 +98,7 @@ warning.
 - public legal text, service classification, and controller/processor records
   still require the bounded decisions in
   `docs/14-schema3-legal-release-review.md`; tests do not certify compliance;
-- current branch tests and a fresh pinned image are required after that gate;
+- the code may be frozen as a local technical candidate while
+  `LEGAL_REVIEW_OPEN` remains explicit; if review changes executable content,
+  rebuild, re-freeze, and repeat the relevant checks and rehearsal;
 - no commit was pushed and no image was published to a registry.

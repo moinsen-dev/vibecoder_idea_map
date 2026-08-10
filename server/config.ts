@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const CANONICAL_CONTACT_EMAIL = 'business@moinsen.dev';
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -14,7 +16,8 @@ const envSchema = z.object({
   IDEA_MAP_TRUST_PROXY: z.enum(['0', '1']).optional(),
   OLLAMA_URL: z.string().url().default('http://ollama:11434'),
   OLLAMA_MODEL: z.string().default('qwen2.5:3b'),
-  CONTACT_EMAIL: z.string().email().default('admin@example.invalid'),
+  CONTACT_EMAIL: z.string().email().default(CANONICAL_CONTACT_EMAIL),
+  PUBLIC_ORIGIN: z.string().url().optional(),
   HOURLY_LIMIT: z.coerce.number().int().positive().default(3),
   DAILY_LIMIT: z.coerce.number().int().positive().default(10),
   GLOBAL_DAILY_INFERENCE_LIMIT: z.coerce.number().int().positive().default(100),
@@ -49,6 +52,7 @@ export type AppConfig = {
   ollamaUrl: string;
   ollamaModel: string;
   contactEmail: string;
+  publicOrigin: string;
   hourlyLimit: number;
   dailyLimit: number;
   globalDailyInferenceLimit: number;
@@ -77,8 +81,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (parsed.NODE_ENV === 'production' && !configuredSecret) {
     throw new Error('CLIENT_HASH_SECRET (at least 16 characters) is required in production');
   }
-  if (parsed.NODE_ENV === 'production' && parsed.CONTACT_EMAIL.endsWith('.invalid')) {
-    throw new Error('CONTACT_EMAIL must be a real monitored address in production');
+  if (parsed.NODE_ENV === 'production'
+    && (!env.CONTACT_EMAIL || parsed.CONTACT_EMAIL !== CANONICAL_CONTACT_EMAIL)) {
+    throw new Error(`CONTACT_EMAIL must be explicitly set to ${CANONICAL_CONTACT_EMAIL} in production`);
   }
   if (parsed.NODE_ENV === 'production' && parsed.IDEA_MAP_FIXTURES === '1') {
     throw new Error('IDEA_MAP_FIXTURES cannot be enabled in production');
@@ -99,6 +104,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('OLLAMA_URL must point to the local Ollama service over HTTP');
   }
   const secret = configuredSecret ?? 'local-development-secret-change-me';
+  const publicOriginUrl = new URL(parsed.PUBLIC_ORIGIN ?? 'http://127.0.0.1:3000');
+  if (!['http:', 'https:'].includes(publicOriginUrl.protocol)
+    || publicOriginUrl.username || publicOriginUrl.password
+    || publicOriginUrl.pathname !== '/' || publicOriginUrl.search || publicOriginUrl.hash) {
+    throw new Error('PUBLIC_ORIGIN must be an HTTP(S) origin without path, query, or credentials');
+  }
+  if (parsed.NODE_ENV === 'production'
+    && (!env.PUBLIC_ORIGIN || publicOriginUrl.protocol !== 'https:')) {
+    throw new Error('Production PUBLIC_ORIGIN must be explicitly configured with HTTPS');
+  }
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
@@ -113,6 +128,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ollamaUrl: parsed.OLLAMA_URL.replace(/\/$/, ''),
     ollamaModel: parsed.OLLAMA_MODEL,
     contactEmail: parsed.CONTACT_EMAIL,
+    publicOrigin: publicOriginUrl.origin,
     hourlyLimit: parsed.HOURLY_LIMIT,
     dailyLimit: parsed.DAILY_LIMIT,
     globalDailyInferenceLimit: parsed.GLOBAL_DAILY_INFERENCE_LIMIT,

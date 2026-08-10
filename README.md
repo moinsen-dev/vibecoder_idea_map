@@ -28,7 +28,7 @@ Create a strong application secret before any public use:
 
 ```bash
 export CLIENT_HASH_SECRET="$(openssl rand -hex 32)"
-export CONTACT_EMAIL="admin@example.org"
+export CONTACT_EMAIL="business@moinsen.dev"
 docker compose --profile setup run --rm ollama-pull
 docker compose up --build -d
 ```
@@ -52,7 +52,7 @@ Mac app for inference:
 ```bash
 ollama pull qwen2.5:3b
 export CLIENT_HASH_SECRET="$(openssl rand -hex 32)"
-export CONTACT_EMAIL="admin@example.org"
+export CONTACT_EMAIL="business@moinsen.dev"
 docker compose -f compose.mac.yaml up --build -d
 ```
 
@@ -110,9 +110,9 @@ queued. See `deploy/README.md` and `compose.production.yaml`.
 npm run check
 npm run test:e2e
 OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen2.5:3b npm run ai:eval
-CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=ops@example.org docker compose config
-CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=ops@example.org docker compose -f compose.mac.yaml config
-CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=ops@example.org docker compose --profile verify run --rm ai-eval
+CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose config
+CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose -f compose.mac.yaml config
+CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose --profile verify run --rm ai-eval
 ```
 
 The complete evidence contract is in `docs/03-acceptance.md`.

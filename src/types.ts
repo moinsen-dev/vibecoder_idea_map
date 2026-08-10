@@ -13,6 +13,7 @@ export interface Idea {
   countryCode: string | null;
   locationConfidence: number | null;
   confidence: number | null;
+  interpretation: 'ai_generated';
   latitude?: number | null;
   longitude?: number | null;
   publishedAt: string;

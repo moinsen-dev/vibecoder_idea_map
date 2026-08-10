@@ -46,6 +46,13 @@ These checks prove code/text consistency, not legal sufficiency.
 
 ### L1 — Provider facts
 
+Operator input recorded 2026-08-10: Ulrich Diedrichsen confirmed that the
+published natural-person name, address, and VAT ID are his provider data and
+selected `business@moinsen.dev` as the canonical Idea Map contact mailbox. The
+mailbox delivery/reply check, exact legal/business capacity, and applicability
+of any additional provider facts remain open, so the L1 sign-off boxes below
+remain unchecked.
+
 Confirm the controller's exact legal/business capacity, address, VAT ID, and
 whether the email channel satisfies rapid electronic contact and direct
 communication. Confirm whether register, regulator, professional, or other
@@ -63,20 +70,24 @@ indirect-collection case. Primary source:
 ### L3 — DSA classification and notice/action
 
 Obtain a written classification of schema 3 under the DSA. If it is a hosting
-service for submitted information, the current general report form is not yet
-accepted as Article-16-complete: name/email are optional, no explicit bona-fide
-accuracy declaration is recorded, and there is no complete receipt, outcome,
-reason, and redress workflow. Required evidence needs an additive migration
-and operator process, not copy alone. Primary source:
+service for submitted information, the candidate now takes a conservative
+Article-16-oriented posture: the unlawful-content path binds the exact idea and
+source, requires a reason and good-faith declaration, generally requires
+name/email, implements the narrow child-sexual-abuse/exploitation exception,
+stores a confidential structured notice, and returns an immediate reference.
+The classification plus the operator evidence for outcome, reason, and redress
+messages are still open and cannot be closed by UI copy alone. Primary source:
 <https://eur-lex.europa.eu/eli/reg/2022/2065>
 
 ### L4 — EU AI Act transparency
 
 Confirm Idea Map's provider/deployer role and Article-50 applicability. Schema
-3 visibly labels the detail view, but the public DTO has no dedicated
-machine-readable `ai_generated` field. Decide whether a marker and additional
-editorial-responsibility notice are required. The Act is generally applicable
-from 2026-08-02 subject to staged exceptions. Primary source:
+3 now visibly labels the detail view and exposes both
+`interpretation: "ai_generated"` in the public DTO and
+`data-ai-generated="true"` in the dialog. Confirm whether this marker is
+sufficient and whether an additional editorial-responsibility notice is
+required. The Act is generally applicable from 2026-08-02 subject to staged
+exceptions. Primary source:
 <https://eur-lex.europa.eu/eli/reg/2024/1689/oj>
 
 ### L5 — Processor and transfer records

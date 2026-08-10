@@ -12,6 +12,7 @@ services:
       DATABASE_PATH: /data/idea-map.db
       CLIENT_HASH_SECRET: ${CLIENT_HASH_SECRET:?Set CLIENT_HASH_SECRET}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to the deployed HTTPS origin}
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       IDEA_MAP_SEED: "0"

@@ -26,6 +26,7 @@ export type PublicIdea = {
   country: string | null;
   locationConfidence: number;
   confidence: number;
+  interpretation: 'ai_generated';
   sourceUrl: string;
   sourceDomain: string;
   publishedAt: string;
@@ -141,6 +142,7 @@ function toIdea(row: IdeaRow): PublicIdea {
     country: row.country,
     locationConfidence: row.location_confidence,
     confidence: row.confidence,
+    interpretation: 'ai_generated',
     sourceUrl: row.source_url,
     sourceDomain: row.source_domain,
     publishedAt: new Date(row.published_at).toISOString(),

@@ -4,12 +4,17 @@ import { loadConfig } from './config.js';
 const production = {
   NODE_ENV: 'production',
   CLIENT_HASH_SECRET: 'a-production-secret-with-32-characters',
-  CONTACT_EMAIL: 'ops@example.org',
+  CONTACT_EMAIL: 'business@moinsen.dev',
+  PUBLIC_ORIGIN: 'https://ideamap.moinsen.dev',
 };
 
 describe('production configuration', () => {
   it('requires a private client hash secret', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', CONTACT_EMAIL: 'ops@example.org' }))
+    expect(() => loadConfig({
+      NODE_ENV: 'production',
+      CONTACT_EMAIL: 'business@moinsen.dev',
+      PUBLIC_ORIGIN: 'https://ideamap.moinsen.dev',
+    }))
       .toThrow(/CLIENT_HASH_SECRET/);
   });
 
@@ -17,7 +22,18 @@ describe('production configuration', () => {
     expect(() => loadConfig({
       NODE_ENV: 'production',
       CLIENT_HASH_SECRET: production.CLIENT_HASH_SECRET,
+      PUBLIC_ORIGIN: production.PUBLIC_ORIGIN,
     })).toThrow(/CONTACT_EMAIL/);
+    expect(() => loadConfig({ ...production, CONTACT_EMAIL: 'developer@moinsen.dev' }))
+      .toThrow(/business@moinsen\.dev/);
+    expect(() => loadConfig({ ...production, CONTACT_EMAIL: 'Business@moinsen.dev' }))
+      .toThrow(/business@moinsen\.dev/);
+  });
+
+  it('requires an explicit HTTPS public origin in production', () => {
+    expect(() => loadConfig({ ...production, PUBLIC_ORIGIN: undefined })).toThrow(/PUBLIC_ORIGIN/);
+    expect(() => loadConfig({ ...production, PUBLIC_ORIGIN: 'http://ideamap.moinsen.dev' }))
+      .toThrow(/PUBLIC_ORIGIN/);
   });
 
   it('forbids deterministic fixtures and remote AI in production', () => {

@@ -126,6 +126,12 @@ and resumes after an idle delay. Reduced-motion disables both behaviors.
 - Allow an authenticated actor operation to remove identities, claims, and
   tester intents while preserving independently published ideas and immutable
   revisions.
+- Reserve the exact Idea Map well-known verification path for a temporary,
+  operator-installed response used by a future controlled claim check. The
+  responder reads only a mode-`0600`, maximum-24-hour container file, requires
+  the configured public host, emits non-cacheable `text/plain`, has no HTTP
+  write route or SQLite state, and otherwise returns 404. This release does not
+  itself issue or verify V2 claims.
 
 ## Operations
 

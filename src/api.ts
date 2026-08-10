@@ -35,6 +35,7 @@ export function normalizeIdea(value: unknown): Idea | null {
     countryCode: text(item.countryCode ?? item.country_code ?? item.country ?? location?.countryCode ?? location?.country_code ?? location?.country) || null,
     locationConfidence: number(item.locationConfidence ?? item.location_confidence ?? location?.confidence),
     confidence: number(item.confidence),
+    interpretation: 'ai_generated',
     latitude: number(item.latitude ?? item.lat ?? location?.latitude ?? location?.lat),
     longitude: number(item.longitude ?? item.lng ?? item.lon ?? location?.longitude ?? location?.lng),
     publishedAt: text(item.publishedAt ?? item.published_at ?? item.createdAt ?? item.created_at, new Date().toISOString()),
@@ -83,6 +84,12 @@ export function idFrom(value: unknown): string | null {
   const body = asObject(value);
   const nested = asObject(body?.submission ?? body?.data);
   return text(body?.id ?? body?.submissionId ?? body?.submission_id ?? nested?.id) || null;
+}
+
+export function reportIdFrom(value: unknown): string | null {
+  const body = asObject(value);
+  const report = asObject(body?.report ?? body?.data);
+  return text(report?.id) || null;
 }
 
 export async function readJson(response: Response): Promise<unknown> {
