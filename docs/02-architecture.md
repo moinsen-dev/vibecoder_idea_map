@@ -42,6 +42,15 @@ The application serves built frontend assets and `/api/*` from one origin. It
 runs one in-process worker, so no Redis or external queue is needed. SQLite is
 the only canonical product state.
 
+The founder corpus review is deliberately outside canonical server state. A
+browser-local directory picker (with a directory-upload fallback) inspects only
+bounded root README, `idea-map.json`, and package description files at detected
+project/repository boundaries. It keeps folder paths as private context,
+creates editable proposals in memory, and can download a user-approved local
+manifest. It has no corpus API, network upload, database write, or publication
+side effect. A later authenticated canary-ingestion endpoint requires its own
+data, privacy, and acceptance contract.
+
 ## Data authority
 
 `submissions` records URL, privacy-preserving client key, processing status,

@@ -20,6 +20,15 @@ candidate receives qualified review and ships in the same release. The
 implementation sequence is
 `docs/11-v2-trust-gate-implementation-plan.md`.
 
+The local founder folder review reads bounded project-root README/metadata
+files inside the user's browser and retains proposals only in page memory. It
+sends no folder name, path, README text, or approval to the server. A user may
+download a local review manifest; this is not publication and is not stored by
+Idea Map. Resend is selected for a future transactional-email implementation,
+but no Resend SDK, API key, recipient transfer, webhook, or processing purpose
+exists in the current runtime. Activating it requires a same-release processor,
+purpose, retention, transfer, public-text, and operator-record update.
+
 ## Controller and legal pages
 
 The controller is Ulrich Diedrichsen, Kippingstraße 27, 20144 Hamburg,

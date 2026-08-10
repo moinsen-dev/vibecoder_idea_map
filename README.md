@@ -24,18 +24,25 @@ browser origin when exercising CSRF-protected account mutations.
 
 ### Read-only founder corpus audit
 
-Point the local audit at a folder of projects to inventory README-based drafts
-before any import or publication:
+Point the local audit at a folder of projects to inventory workspace-level
+README proposals before any import or publication:
 
 ```bash
-npm run corpus:audit -- /path/to/project-folder
+npm run corpus:audit -- /path/to/project-folder --format=summary
 ```
 
-An optional `idea-map.json` beside each README supplies explicit `name`,
-`source`, `link`, and `responsible` fields. The command follows no symlinks,
-uses no network or AI, writes nothing, and publishes nothing. Its JSON result
-groups public-source candidates, private drafts, missing sources, and canonical
-duplicates. The exact metadata contract is in
+An optional `idea-map.json` beside each root README supplies explicit `name`,
+`summary`, `source`, `link`, and `responsible` fields. The command discovers
+repository/project roots, does not index their nested support READMEs, follows
+no symlinks, uses no network or AI, writes nothing, and publishes nothing. Its
+JSON result keeps the private folder identity separate from the editable public
+proposal and groups public-source candidates, private drafts, missing sources,
+and canonical duplicates.
+
+An active local account additionally provides a browser-only folder review.
+The user can edit and explicitly approve individual proposals, then export a
+local manifest. Folder contents are not uploaded and the export does not
+publish. The exact metadata and approval contract is in
 `docs/17-founder-first-acceptance.md`.
 
 ## Docker

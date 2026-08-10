@@ -106,6 +106,7 @@ function Privacy() {
         <h2>8. Mitgliedskonto und geschützter Bereich</h2>
         <p>Veröffentlichung und Projekt-Claims werden über Cloudflare Access mit E-Mail-Einmalcode geschützt. Bei der ersten Nutzung entstehen eine verifizierte E-Mail-Adresse, stabiler Access-Betreff, Aussteller, Zeitpunkte, Kontostatus und -stufe sowie getrennte Nachweise über die akzeptierte Fassung der Nutzungsbedingungen, die Kenntnisnahme dieser Erklärung und die Volljährigkeitserklärung. Die E-Mail-Verifikation bestätigt keine rechtliche Identität, Expertise, Urheberschaft oder Organisationsberechtigung.</p>
         <p>Die Zuordnung neuer Einreichungen zum Konto bleibt privat. Marketing-Einwilligung, öffentliches Profil, Matching, Kontaktfreigabe und Analytics werden derzeit nicht erhoben oder angeboten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für angeforderte Konto-, Publikations- und Claim-Funktionen sowie Art. 6 Abs. 1 lit. f DSGVO für Sicherheit, Missbrauchsschutz und nachvollziehbare Moderation.</p>
+        <p>Die optionale Folder-Review liest ausschließlich nach Ihrer lokalen Ordnerauswahl begrenzte Projekt-READMEs und Metadaten im Browser. Ordnername, Pfad, README-Inhalt und Bearbeitungen werden dabei nicht an Idea Map übertragen oder in der Datenbank gespeichert. Eine Freigabe erzeugt nur eine von Ihnen lokal heruntergeladene Review-Datei und noch keine Veröffentlichung.</p>
       </section>
 
       <section>
@@ -174,6 +175,7 @@ function Terms() {
         <h2>2. Einreichungen</h2>
         <p>Einreichungen erfordern ein aktiviertes, per E-Mail verifiziertes Konto und sind Mitgliedern ab 18 Jahren vorbehalten. Es dürfen nur öffentlich erreichbare HTTP- oder HTTPS-Links eingereicht werden. Nicht erlaubt sind rechtswidrige Inhalte, Zugangsdaten, vertrauliche Informationen, besondere Kategorien personenbezogener Daten oder Links, deren automatisierter Abruf Schutzmaßnahmen umgehen würde.</p>
         <p>Die Einreichung eines Links behauptet weder Urheberschaft noch Projektkontrolle. Mitglieder müssen zur Weitergabe eigener ergänzender Angaben berechtigt sein. Rechte an der Originalquelle verbleiben bei den jeweiligen Rechteinhabern.</p>
+        <p>Eine lokal erzeugte Folder-Review ist nur ein bearbeitbarer Vorschlag. Weder der Ordnername noch die Auswahl oder der Export einer Review-Datei bewirken eine Einreichung oder Veröffentlichung.</p>
       </section>
       <section>
         <h2>3. KI-generierte Interpretationen</h2>

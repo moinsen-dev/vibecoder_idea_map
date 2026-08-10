@@ -35,6 +35,9 @@ honest responsibility state.
 ### F0 — Operator identity and contact
 
 - `business@moinsen.dev` is the canonical public and operational mailbox.
+- Resend is the selected provider for future transactional product email. It
+  does not replace the monitored human mailbox, is not needed for the mailbox
+  delivery/reply check, and is not integrated into the current runtime.
 - Provider facts remain consistent across public legal pages and production
   configuration.
 - A mailbox delivery/reply check is recorded before release.
@@ -60,6 +63,9 @@ honest responsibility state.
 ### F3 — Corpus inventory and dry run
 
 - The full corpus source and format are identified.
+- A private workspace folder and the proposed public project title are
+  separate fields. Directory names are never published as if the user had
+  approved them.
 - Every row is classified as `public_source`, `private_draft`, `duplicate`, or
   `needs_source` without publishing anything.
 - The dry run reports canonical URL, normalized source host, proposed stable
@@ -73,15 +79,19 @@ The local read-only first slice is implemented as:
 npm run corpus:audit -- /path/to/project-folder
 ```
 
-Each project directory may contain a regular `README` file and an optional
-regular `idea-map.json` file. The JSON metadata uses the explicit fields
-`name`, `source`, `link`, and `responsible`; optional `responsibility` accepts
+The scanner now stops at actual repository/project roots rather than treating
+nested `docs`, `fastlane`, fixture, platform-asset, or dependency README files
+as separate products. Each workspace may contain a regular root `README` and
+an optional regular `idea-map.json`. The JSON metadata uses the explicit fields
+`name`, `summary`, `source`, `link`, and `responsible`; optional
+`responsibility` accepts
 `owner_controlled`, `source_attributed`, `third_party`, or `unknown`, and
 optional `visibility: "private_draft"` keeps a record private. Example:
 
 ```json
 {
   "name": "Orbit",
+  "summary": "A compact public description proposed for review.",
   "source": "Owner-provided project repository",
   "link": "https://example.org/orbit",
   "responsible": "Ulrich Diedrichsen",
@@ -89,13 +99,31 @@ optional `visibility: "private_draft"` keeps a record private. Example:
 }
 ```
 
-The command does not follow symlinks, ignores build/dependency directories,
-bounds README and metadata bytes plus traversal depth/count, strips common
-tracking parameters from source URLs, and reports duplicate canonical links.
-It reads locally, emits JSON to standard output, and performs no network, AI,
-file-write, account, or publication action. A `public_source` result means only
-“complete enough for human review,” never automatic publication or ownership
-proof.
+The command does not follow symlinks or enter a discovered repository,
+ignores build/dependency directories, bounds README and metadata bytes plus
+traversal depth/count, removes query/fragment material from inferred link
+candidates, and reports duplicate canonical links. It reads locally, emits
+JSON to standard output, and performs no network, AI, file-write, account, or
+publication action. `--format=summary` emits a bounded 20-proposal preview.
+A `public_source` result means only “complete enough for human review,” never
+automatic publication or ownership proof.
+
+An active local account also exposes `Folder → public proposal` in the private
+account panel. The browser reads only project-root README/metadata/package
+descriptions, keeps folder names visibly marked as private context, and lets
+the user edit the proposed public title, summary, source, link, responsible
+party, relationship, and visibility. Nothing is selected by default. A
+proposal can be approved only after all minimum public fields exist, and any
+later edit removes that approval. Export creates a local
+`idea-map-corpus-review-v1` manifest with `publicationPerformed: false`; it
+does not call a publication API.
+
+The first real read-only run against `/Users/udi/work/moinsen/ideas` on
+2026-08-10 found 257 project/repository workspaces without reaching the
+1,000-record limit. It produced 195 non-empty title/summary suggestions, zero
+source-complete records, zero user approvals, and zero publications. The prior
+deep README algorithm incorrectly reached 1,000 records and was replaced
+rather than treating support directories as projects.
 
 ### F4 — Ten-record canary
 
@@ -143,7 +171,8 @@ documented legal/privacy path.
 1. Ship and exercise the temporary well-known responder on the controlled
    Idea Map host, then remove its one-time token.
 2. Complete one real owned-project publication and claim loop.
-3. Run the local F3 audit against the selected approximately 400-project folder
-   and review the `needs_source`, `private_draft`, and `duplicate` groups.
-4. Add explicit `idea-map.json` metadata where needed before implementing any
-   bulk write path.
+3. In the private folder-review UI, edit and approve a representative ten-item
+   canary from the 257 discovered workspaces; keep incomplete/private records
+   unapproved.
+4. Export and inspect the local review manifest, then define the authenticated
+   server-side canary ingestion contract before adding any bulk write path.

@@ -5,6 +5,7 @@ import { extractAccountSession, messageFrom, readJson } from '../api';
 import type { AccountState, AccountSession, Idea, PrivateModerationAppeal } from '../types';
 import { useModalFocusTrap } from './useModalFocusTrap';
 import { TrustWorkspace } from './TrustWorkspace';
+import { CorpusReview } from './CorpusReview';
 
 interface AccountPanelProps {
   account: AccountState;
@@ -202,6 +203,7 @@ export function AccountPanel({
                     <div><dt>Limit tier</dt><dd>{session.account.limitTier}</dd></div>
                   </dl>
                 </div>
+                <CorpusReview />
                 <TrustWorkspace session={session} ideas={ideas} onTrustChanged={onTrustChanged} />
               </>
             ) : null}

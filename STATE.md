@@ -37,10 +37,18 @@ the configured public host, has no HTTP write path or SQLite state, and the
 terminal lifecycle never prints the token. Both branches now also implement a
 conservative structured unlawful-content notice with an immediate reference;
 public ideas carry machine-readable AI provenance. `develop` additionally has
-the non-publishing F3 folder audit: it reads bounded README plus explicit
+the non-publishing F3 corpus review. Its command-line audit stops at
+repository/project boundaries, reads bounded root README plus explicit
 `idea-map.json` metadata, follows no symlinks, detects canonical duplicates,
-and performs no network, AI, write, account, or publication action. Nothing
-has been deployed or publicly exercised. The matching schema-3 worktree was
+and performs no network, AI, write, account, or publication action. An active
+local account now exposes a browser-only `Folder → public proposal` review
+that keeps the private folder name separate from editable public fields,
+selects nothing by default, requires explicit per-project approval, and exports
+only a local non-publishing manifest. A real read-only run against
+`/Users/udi/work/moinsen/ideas` found 257 workspaces and 195 non-empty public
+title/summary suggestions without truncation; all 257 still need explicit
+source metadata, zero were approved, and zero were published. Nothing has been
+deployed or publicly exercised. The matching schema-3 worktree was
 rebuilt as local image `idea-map-schema3:20260810-founder-rc03` at digest
 `sha256:465afbd9ebd86516becfde20375082e5293a78d4677d0b714de2c4b29bab691f`
 and passed a fresh disposable schema-2 backup, 2→3 migration, restart,
@@ -109,7 +117,8 @@ end-to-end proof.
 
 ## Git and release boundary
 
-- `develop`: latest technical verification commit `b0dc5fa`; schema-7 T1
+- `develop`: founder-first baseline `2e8fb39`, followed by the current F3
+  private-folder/public-proposal review slice at branch head; schema-7 T1
   through technical T4 runtime code ends at `3c55ee8`, followed by the isolated
   moderated-test harness and local T5 release-rehearsal tooling.
 - T2 account return/browser acceptance: `a9569ca` and `78892e6`.
@@ -132,16 +141,27 @@ end-to-end proof.
 
 ### `develop` / schema 7
 
-- `npm run check`: both TypeScript projects, 22 Vitest files, 124/124 tests, and
+- `npm run check`: both TypeScript projects, 23 Vitest files, 129/129 tests, and
   both builds passed. The existing Vite map-bundle size warning remains
   non-blocking.
-- `npm run test:e2e`: 40 passed across desktop/mobile with two intentional
+- `npm run test:e2e`: 42 passed across desktop/mobile with two intentional
   viewport-specific skips.
-- The new F3 folder audit passed three focused cases covering complete public
-  metadata, incomplete/private drafts, ignored dependency directories,
-  canonical duplicate grouping, and symlink refusal. `npm run corpus:audit --
-  --help` confirms the local read-only entrypoint; the actual approximately
-  400-project folder has not yet been selected or scanned.
+- The F3 corpus review passed eight focused unit cases covering complete public
+  metadata, incomplete/private drafts, project-boundary discovery, ignored
+  nested support READMEs, grouping folders, canonical duplicate grouping,
+  query/fragment removal from proposed links, explicit local approval, and
+  secret-free summaries. The selected real root contains 257 detected
+  workspaces, not 400 verified records: 195 have non-empty title/summary
+  suggestions, 257 need source metadata, zero are selected, and the scan did
+  not hit its 1,000-workspace limit.
+- The authenticated folder-review E2E passed 2/2 at desktop/mobile widths. It
+  proves private folder/public title separation, nested documentation refusal,
+  local approval, private-draft blocking, and manifest export without a
+  publication request. The Browser plugin again exposed no connected instance;
+  after its required connection troubleshooting reported an empty browser list,
+  the repository-authorized Playwright fallback visually inspected
+  `output/f3-corpus-review-{desktop,mobile}.png`. Both layouts had no horizontal
+  overflow or console errors, and no fixture token appeared in the proposal.
 - The unlawful-content notice path passed backend validation/storage and
   desktop/mobile browser submission cases. Manual Playwright inspection at
   1586×992 and 390×844 found one mobile heading hidden after auto-scroll; the
@@ -271,7 +291,7 @@ end-to-end proof.
 | V2 matching/distribution/promotion | isolated shaping/prototypes only; runtime absent | absent |
 | Orbit/Signal Desk/Guided Match | isolated clickable prototypes only | absent |
 | Project Signal Loop validation | optional Orbit research harness remains `0/5`; founder-first acceptance now governs alpha sequencing | absent |
-| Founder corpus audit | local read-only README/metadata inventory, draft preview, source normalization and duplicate grouping implemented; real corpus not yet scanned | absent |
+| Founder corpus review | command-line audit plus active-account browser review, editable public proposals, explicit local approval, and non-publishing export implemented; real root scanned as 257 workspaces / 195 suggestions / 0 approvals / 0 publications | absent |
 
 ## Approved product direction
 
@@ -320,9 +340,18 @@ remain outside the V2.1 runtime.
 
 ## Next exact action
 
-Manually send to and reply from the canonical `business@moinsen.dev` mailbox;
-the ChatGPT Gmail connector is not part of the product or test path. Complete
-the remaining bounded decisions in
+In the local active-account folder review, select
+`/Users/udi/work/moinsen/ideas`, complete source, canonical link, responsible
+party, and relationship for a representative ten-project canary, approve only
+those ten, and inspect the exported local manifest. Then define and test a
+separate authenticated canary-ingestion contract before adding any database or
+bulk-publication path. Resend is the selected provider only when transactional
+product email is introduced; it has no SDK, key, recipient transfer, webhook,
+or runtime action today.
+
+Separately, manually send to and reply from the canonical
+`business@moinsen.dev` mailbox; the ChatGPT Gmail connector is not part of the
+product or test path. Complete the remaining bounded decisions in
 `docs/14-schema3-legal-release-review.md`, especially controller capacity,
 processor records, Article 14 handling, DSA classification/outcome workflow,
 and qualified review. Only the code-frozen schema-3 branch may then be
@@ -331,8 +360,5 @@ schemas 4–7.
 
 After the responder reaches the controlled host, issue one real local V2.1
 claim for `https://ideamap.moinsen.dev/`, install the one-time value through the
-documented terminal-only flow, verify once, and remove it. Separately, pass the
-selected approximately 400-project folder to the now-implemented
-`npm run corpus:audit -- /path` flow and review its private, missing-source, and
-duplicate groups before any bulk write path. Recruiting `P01` is no longer a
-current dependency.
+documented terminal-only flow, verify once, and remove it. Recruiting `P01` is
+no longer a current dependency.

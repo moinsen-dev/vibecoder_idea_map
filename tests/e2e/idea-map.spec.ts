@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resolve } from 'node:path';
 
 const ORIGIN = 'http://127.0.0.1:45173';
 
@@ -255,6 +256,36 @@ test('deletes private account data through a deliberate two-step action', async 
   await expect(page.getByRole('status').filter({
     hasText: 'Account data deleted. Browsing remains public.',
   })).toBeVisible();
+});
+
+test('separates private folder names from user-approved publication proposals', async ({ page }) => {
+  await gotoApp(page);
+  await page.getByRole('button', { name: 'Verified' }).dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await expect(dialog.getByRole('heading', { name: 'Folder → public proposal' })).toBeVisible();
+
+  await dialog.getByLabel('Project folder files').setInputFiles(resolve('tests/fixtures/corpus-review'));
+  await expect(dialog.getByText(/2 private workspaces turned into editable proposals/i)).toBeVisible();
+  await expect(dialog.getByText('Internal Documentation')).toHaveCount(0);
+
+  const publicProposal = dialog.locator('.corpus-proposal').filter({ hasText: 'rough_internal_folder_2026' });
+  await expect(publicProposal).toBeVisible();
+  await expect(publicProposal.getByLabel(/Suggested public title/i)).toHaveValue('Bright Path');
+  await expect(publicProposal.getByLabel(/Suggested public summary/i)).not.toHaveValue(/must-not-leak/);
+  await expect(publicProposal.getByLabel('Canonical public link')).toHaveValue('https://bright-path.example/');
+  await expect(publicProposal.getByText('Draft only')).toBeVisible();
+  await publicProposal.getByRole('button', { name: 'Approve this proposal' }).dispatchEvent('click');
+  await expect(publicProposal.getByText('Approved locally')).toBeVisible();
+
+  const privateProposal = dialog.locator('.corpus-proposal').filter({ hasText: 'private_notes' });
+  await expect(privateProposal.getByRole('button', { name: 'Approve this proposal' })).toBeDisabled();
+  await expect(privateProposal.getByText(/Still needed: public link, private draft/i)).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export 1 approved proposal' }).dispatchEvent('click');
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^idea-map-review-\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(dialog.getByText('Exported 1 approved proposal. No publication request was sent.')).toBeVisible();
 });
 
 test('renders the living map and publishes fixture ideas', async ({ page }, testInfo) => {
