@@ -139,3 +139,14 @@ CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev
 ```
 
 The complete evidence contract is in `docs/03-acceptance.md`.
+
+## License
+
+Idea Map's project-authored source code and documentation are available under
+the [MIT License](LICENSE). Third-party packages, data, fonts, and separately
+downloaded model weights remain under their respective licenses. Qwen model
+weights are not included in this repository and are not relicensed by Idea
+Map's MIT license.
+
+The current local-model baseline and the evidence-gated refresh candidates are
+documented in `docs/18-local-model-refresh.md`.

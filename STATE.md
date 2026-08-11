@@ -1,6 +1,6 @@
 # Idea Map Project State
 
-Last updated: 2026-08-10, Europe/Berlin.
+Last updated: 2026-08-11, Europe/Berlin.
 
 ## Executive state
 
@@ -76,6 +76,23 @@ the existing 4.5-second interaction pause. Reduced-motion mode keeps direct
 dragging available but disables inertia and automatic rotation. No server,
 database, analytics, identity, or privacy field changed. This behavior is not
 deployed or publicly verified.
+
+On 2026-08-11 the user authorized a public source repository at
+`https://github.com/moinsen-dev/vibecoder_idea_map`. `develop` was pushed at
+`76187f8`; this source publication did not deploy the application, migrate the
+database, publish a container, or change Cloudflare. The current follow-up adds
+an MIT license for project-authored source/documentation and explicitly keeps
+third-party packages, data, fonts, and separately downloaded model weights
+under their own licenses.
+
+A same-day local-model review selected `qwen3.5:4b` as the first A/B candidate,
+not as the runtime default. Official Qwen/Ollama artifacts put the candidate at
+3.4 GB with Apache 2.0 weights; `qwen3.5:9b` is the fallback, while Qwen 3.6
+starts at a much larger 27B official Ollama artifact. No model was downloaded,
+configured, evaluated, deployed, or publicly exercised by this review.
+`qwen2.5:3b` and its existing `20/20` corpus evidence remain authoritative
+until the full corpus, schema, publication, latency, memory, container, and
+production-shaped gates in `docs/18-local-model-refresh.md` pass.
 
 Commit `b0dc5fa` closes the independently runnable local T5 technical checks.
 The real `qwen2.5:3b` corpus matched `20/20`, a full authenticated local-model
@@ -153,8 +170,10 @@ end-to-end proof.
   green, but `LEGAL_REVIEW_OPEN` remains a separate release gate and any
   review-driven executable changes must be re-tested before deployment.
 - Local baseline: `19092e0`, tagged `baseline-schema7-t2-20260808`.
-- No Git remote is configured. Nothing was pushed and no container image was
-  published to a registry.
+- Public Git remote `origin` is
+  `https://github.com/moinsen-dev/vibecoder_idea_map.git`; local `develop`
+  tracks public `origin/develop` at `76187f8`. The isolated release branch and
+  tags were not pushed, and no container image was published to a registry.
 - No production code, schema, Cloudflare configuration, or public content was
   changed by the 2026-08-10 preparation. The earlier successful OTP proof
   created the expected minimal private actor and authentication identity in

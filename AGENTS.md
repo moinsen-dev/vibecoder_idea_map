@@ -52,10 +52,11 @@ explicit product and privacy decision.
 
 ## Git and authorization boundary
 
-- This repository now has the user-authorized local `develop` baseline and an
-  isolated `release/schema3-v1` branch, but no configured remote. Do not
-  initialize a remote, push, publish an image, or change live Cloudflare
-  resources outside the explicitly authorized release sequence and the gates
+- This repository has the user-authorized public GitHub remote
+  `https://github.com/moinsen-dev/vibecoder_idea_map.git`; local `develop`
+  tracks `origin/develop`, and `release/schema3-v1` remains isolated. Do not
+  push new commits or tags, publish an image, merge a pull request, or change
+  live Cloudflare resources without explicit user authorization and the gates
   recorded in `STATE.md`.
 - Preserve user work and reference assets. Never reset, discard, or overwrite
   unrelated changes to manufacture a clean tree.
