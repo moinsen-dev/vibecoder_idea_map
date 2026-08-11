@@ -17,6 +17,14 @@ npm run dev
 The web UI is available at `http://localhost:5173`; Vite proxies `/api` to the
 Node service on port 3000.
 
+For a direct Apple-silicon host run, select the native MLX artifact explicitly:
+
+```bash
+OLLAMA_URL=http://127.0.0.1:11434 \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
+npm run dev
+```
+
 The default local config keeps account actions unavailable. Deterministic
 fixture identity is confined to non-production verification and requires both
 `AUTH_MODE=fixture` and `IDEA_MAP_FIXTURES=1`; set `PUBLIC_ORIGIN` to the exact
@@ -62,9 +70,14 @@ Open `http://localhost:3000`. Inspect health with:
 curl --fail http://localhost:3000/api/health
 ```
 
-The setup profile downloads the pinned `qwen2.5:3b` open-weight model once into
-the `ollama-data` volume. Normal starts do not redownload it. This is the fully
-containerized path intended for a Linux server.
+The setup profile downloads the pinned `qwen3.5:4b` open-weight model once into
+the `ollama-data` volume. Normal starts do not redownload it. Ollama itself is
+pinned by version and registry digest, and its cloud features are disabled with
+`OLLAMA_NO_CLOUD=1`. This fully containerized path is intended
+for an accelerated Linux server and must pass the 20/20 corpus plus publication
+smoke on the actual target before release. A CPU-only Linux container on the
+development Mac exceeded the 90-second per-job boundary; use the macOS adapter
+below on Apple silicon.
 
 ### Faster macOS development
 
@@ -73,13 +86,18 @@ containers. Keep the application and SQLite in Docker, but use the free Ollama
 Mac app for inference:
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen3.5:4b-mlx
 export CLIENT_HASH_SECRET="$(openssl rand -hex 32)"
 export CONTACT_EMAIL="business@moinsen.dev"
 docker compose -f compose.mac.yaml up --build -d
 ```
 
-This adapter still has no cloud endpoint or usage cost. Stop it with
+`compose.mac.yaml` deliberately uses `qwen3.5:4b-mlx`, independently of the
+Docker `OLLAMA_MODEL` value. Set `MAC_OLLAMA_MODEL` only for an explicit local
+A/B run. Keep cloud features disabled in the native Ollama app using Ollama's
+[official local-only setting](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+Idea Map configures no remote AI endpoint or paid provider in this adapter.
+Stop it with
 `docker compose -f compose.mac.yaml down`; the `idea-map-data` volume remains.
 
 ## Data model and backup
@@ -132,7 +150,8 @@ queued. See `deploy/README.md` and `compose.production.yaml`.
 ```bash
 npm run check
 npm run test:e2e
-OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen2.5:3b npm run ai:eval
+OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen3.5:4b-mlx npm run ai:eval
+OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen3.5:4b-mlx npm run ai:publication
 CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose config
 CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose -f compose.mac.yaml config
 CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose --profile verify run --rm ai-eval

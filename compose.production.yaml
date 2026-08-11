@@ -13,7 +13,7 @@ services:
       CLIENT_HASH_SECRET: ${CLIENT_HASH_SECRET:?Set CLIENT_HASH_SECRET}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL}
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
       IDEA_MAP_SEED: "0"
       TRUST_PROXY: "1"
       AUTH_MODE: cloudflare
@@ -51,7 +51,9 @@ services:
     restart: unless-stopped
 
   ollama:
-    image: ollama/ollama:0.15.4
+    image: ollama/ollama:0.32.5@sha256:4dea9fb511947e24a84237bb636b0203abcb2ff0d3fbc7b4ff865deb91362131
+    environment:
+      OLLAMA_NO_CLOUD: "1"
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:

@@ -2,12 +2,13 @@ services:
   app:
     build: .
     environment:
+      NODE_ENV: development
       PORT: 3000
       DATABASE_PATH: /data/idea-map.db
       CLIENT_HASH_SECRET: ${CLIENT_HASH_SECRET:?Set CLIENT_HASH_SECRET to a random value}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL for the public fetcher}
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
       IDEA_MAP_SEED: ${IDEA_MAP_SEED:-1}
       TRUST_PROXY: ${TRUST_PROXY:-0}
       AUTH_MODE: ${AUTH_MODE:-disabled}
@@ -36,7 +37,9 @@ services:
     restart: unless-stopped
 
   ollama:
-    image: ollama/ollama:0.15.4
+    image: ollama/ollama:0.32.5@sha256:4dea9fb511947e24a84237bb636b0203abcb2ff0d3fbc7b4ff865deb91362131
+    environment:
+      OLLAMA_NO_CLOUD: "1"
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:
@@ -47,11 +50,11 @@ services:
     restart: unless-stopped
 
   ollama-pull:
-    image: ollama/ollama:0.15.4
+    image: ollama/ollama:0.32.5@sha256:4dea9fb511947e24a84237bb636b0203abcb2ff0d3fbc7b4ff865deb91362131
     profiles: ["setup"]
     environment:
       OLLAMA_HOST: http://ollama:11434
-    command: ["pull", "${OLLAMA_MODEL:-qwen2.5:3b}"]
+    command: ["pull", "${OLLAMA_MODEL:-qwen3.5:4b}"]
     volumes:
       - ollama-data:/root/.ollama
     depends_on:
@@ -63,7 +66,7 @@ services:
     profiles: ["verify"]
     environment:
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
       AI_TIMEOUT_MS: 90000
       AI_CORPUS_LIMIT: ${AI_CORPUS_LIMIT:-20}
     command: ["node", "dist-server/ai-corpus.js"]

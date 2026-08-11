@@ -69,7 +69,10 @@ explicit product and privacy decision.
 ## Architecture invariants
 
 - Node.js 22+, React/Vite client, Express API, SQLite, Docker, and local Ollama
-  `qwen2.5:3b` are the supported baseline.
+  are the supported baseline. The checked-in targets are `qwen3.5:4b-mlx` for
+  native macOS inference and `qwen3.5:4b` for Docker/Linux. The Docker target is
+  not release-approved until the exact deployment host passes the full corpus,
+  publication, latency, and memory gates in `docs/18-local-model-refresh.md`.
 - Production AI and fetched source text stay on the private server. The model
   receives bounded text and has no tools, browser, database, or network access.
 - SQLite migrations are additive and checksum-tracked. Never edit an applied
@@ -127,10 +130,14 @@ For AI changes, run the real local-model corpus when Ollama is available:
 
 ```bash
 OLLAMA_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:3b \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
 AI_TIMEOUT_MS=90000 \
 npm run ai:eval
 ```
+
+For a Docker or deployment candidate, repeat the corpus with
+`OLLAMA_MODEL=qwen3.5:4b` inside the target container topology. A Mac-host MLX
+pass does not prove the Docker gate.
 
 Browser work requires an actual browser flow at desktop and mobile widths.
 Inspect screenshots visually; DOM assertions alone are not visual acceptance.

@@ -15,7 +15,7 @@ const envSchema = z.object({
   TRUST_PROXY: z.enum(['0', '1']).optional(),
   IDEA_MAP_TRUST_PROXY: z.enum(['0', '1']).optional(),
   OLLAMA_URL: z.string().url().default('http://ollama:11434'),
-  OLLAMA_MODEL: z.string().default('qwen2.5:3b'),
+  OLLAMA_MODEL: z.string().default('qwen3.5:4b'),
   CONTACT_EMAIL: z.string().email().default(CANONICAL_CONTACT_EMAIL),
   HOURLY_LIMIT: z.coerce.number().int().positive().default(3),
   DAILY_LIMIT: z.coerce.number().int().positive().default(10),

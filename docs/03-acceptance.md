@@ -52,8 +52,10 @@ inspection is not evidence of runtime behavior.
 ## A5 — Local AI contract
 
 - All golden-corpus results validate against the JSON schema.
-- At least 18 of 20 curated concrete/reject/spam cases receive the expected
-  publication decision with temperature zero and pinned `qwen2.5:3b`.
+- All 20 curated concrete/reject/spam cases receive the expected publication
+  decision with temperature zero and the selected pinned local model. The Mac
+  target is `qwen3.5:4b-mlx`; the Docker/Linux target is `qwen3.5:4b`, and each
+  shipped topology must pass independently inside the 90-second job boundary.
 - Missing or timed-out Ollama returns an explicit unavailable state and does
   not silently use an external provider.
 - No paid or remote AI endpoint exists in production configuration.

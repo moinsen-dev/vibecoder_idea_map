@@ -85,14 +85,30 @@ an MIT license for project-authored source/documentation and explicitly keeps
 third-party packages, data, fonts, and separately downloaded model weights
 under their own licenses.
 
-A same-day local-model review selected `qwen3.5:4b` as the first A/B candidate,
-not as the runtime default. Official Qwen/Ollama artifacts put the candidate at
-3.4 GB with Apache 2.0 weights; `qwen3.5:9b` is the fallback, while Qwen 3.6
-starts at a much larger 27B official Ollama artifact. No model was downloaded,
-configured, evaluated, deployed, or publicly exercised by this review.
-`qwen2.5:3b` and its existing `20/20` corpus evidence remain authoritative
-until the full corpus, schema, publication, latency, memory, container, and
-production-shaped gates in `docs/18-local-model-refresh.md` pass.
+The same-day model refresh now configures `qwen3.5:4b-mlx` for native macOS and
+`qwen3.5:4b` for Docker/Linux. A mandatory-`is_spam` prompt clarification kept
+the schema strict and moved the native MLX result from a reproducible 19/20 to
+20/20; two full post-fix runs passed, and the authenticated publication smoke
+created one schema-7 idea/revision with integrity `ok` and no raw-source or
+private-identity leak. The corpus gate now requires an exact 20/20. Docker
+Ollama was upgraded from incompatible 0.15.4 to pinned 0.32.5, and
+Docker cloud features are explicitly disabled with `OLLAMA_NO_CLOUD=1`.
+`qwen3.5:4b` is present in the persistent model volume. However, the clean
+CPU-only Linux/ARM container check timed out on its first case at 90 seconds
+while using all 14 VM CPUs. The Docker target is therefore configured but not
+release-approved; it must pass on the exact accelerated deployment host.
+`qwen2.5:3b` remains installed as rollback. No model change was deployed or
+publicly exercised. Full measurements and the remaining gate are in
+`docs/18-local-model-refresh.md`.
+The local app container was rebuilt through `compose.mac.yaml` with explicit
+`NODE_ENV=development`; `/api/health` is `ok` with database ready and native
+`qwen3.5:4b-mlx` ready. The normal local Compose file received the same
+development-mode correction, while production remains explicitly
+`NODE_ENV=production` and fail-closed.
+The native Ollama log currently reports `Ollama cloud disabled: false`.
+Idea Map still uses only the loopback/local bridge and the installed
+`qwen3.5:4b-mlx` artifact, but globally disabling Ollama cloud features remains
+an operator hardening choice because it affects other local Ollama consumers.
 
 Commit `b0dc5fa` closes the independently runnable local T5 technical checks.
 The real `qwen2.5:3b` corpus matched `20/20`, a full authenticated local-model
@@ -290,6 +306,19 @@ end-to-end proof.
   syntax-only values. No env file or production secret was changed.
 - Real local Ollama `qwen2.5:3b` passed the complete corpus with `20/20`
   expected decisions and no timeout, malformed output, or schema error.
+- Native Ollama `qwen3.5:4b-mlx` passed two complete post-fix corpus runs with
+  exact `20/20` requirements. The final measured run took 30.27 seconds, and
+  the authenticated publication smoke passed in 3.19 seconds with schema 7,
+  integrity `ok`, model/prompt/extractor/fingerprint provenance, and no raw
+  source or private identity in public output.
+- Pinned Docker Ollama 0.32.5 loaded the 3.4 GB `qwen3.5:4b` artifact from the
+  persistent volume, but a clean one-case Linux/ARM CPU run timed out at the
+  authoritative 90-second boundary. No Docker decision was accepted or
+  published; production-shaped accelerated-host acceptance remains open.
+- The rebuilt local Mac-adapter app is healthy on port 3000 with schema-ready
+  SQLite and model-ready `qwen3.5:4b-mlx`. Docker Ollama logs confirm
+  `Ollama cloud disabled: true`; the standard model and Qwen 2.5 rollback remain
+  in the persistent model volume.
 - The authenticated real-model publication smoke passed from the host and the
   compiled candidate image: one live idea/revision, schema 7, model/prompt/
   extractor/fingerprint provenance, zero demo records, no raw source body in

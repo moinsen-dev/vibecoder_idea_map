@@ -18,8 +18,9 @@ Matching, distribution, and house promotion remain absent.
 - A small Node.js HTTP API and background job runner in the same deployable
   application.
 - SQLite on a persistent Docker volume.
-- Ollama on the private Compose network with a pinned small multilingual
-  `qwen2.5:3b` instruct model and schema-constrained output.
+- Ollama with schema-constrained output and two explicit local targets:
+  `qwen3.5:4b-mlx` through native Ollama on Apple silicon, and `qwen3.5:4b`
+  inside the private Docker Compose network on Linux.
 - Server-Sent Events for publication updates.
 - Vitest for deterministic code tests and Playwright for real browser flows.
 
@@ -34,9 +35,13 @@ browser
 ```
 
 On macOS development machines, `compose.mac.yaml` connects only to the native
-host-local Ollama through Docker Desktop's `host.docker.internal` bridge. This
+host-local Ollama through Docker Desktop's `host.docker.internal` bridge and
+selects the MLX artifact with its separate `MAC_OLLAMA_MODEL` override. This
 preserves Metal acceleration without introducing a remote or paid provider.
-The production/server topology remains fully containerized.
+The production/server topology remains fully containerized. Its configured
+`qwen3.5:4b` target is still a release gate: CPU-only Docker on the development
+Mac missed the 90-second boundary, so the actual accelerated deployment host
+must pass the complete corpus and publication smoke before rollout.
 
 The application serves built frontend assets and `/api/*` from one origin. It
 runs one in-process worker, so no Redis or external queue is needed. SQLite is
