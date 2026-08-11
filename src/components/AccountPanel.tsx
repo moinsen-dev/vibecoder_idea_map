@@ -1,30 +1,33 @@
-import { CheckCircle2, ShieldCheck, Trash2, X } from 'lucide-react';
+import { ChevronRight, CircleUserRound, FolderSearch, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ACCOUNT_SIGN_IN_HREF } from '../account-navigation';
 import { extractAccountSession, messageFrom, readJson } from '../api';
-import type { AccountState, AccountSession, Idea, PrivateModerationAppeal } from '../types';
+import type { AccountState, AccountSession, PrivateModerationAppeal } from '../types';
 import { useModalFocusTrap } from './useModalFocusTrap';
-import { TrustWorkspace } from './TrustWorkspace';
-import { CorpusReview } from './CorpusReview';
 
 interface AccountPanelProps {
   account: AccountState;
-  ideas: Idea[];
   open: boolean;
   onClose: () => void;
   onSession: (session: AccountSession) => void;
   onDeleted: () => void;
-  onTrustChanged: () => void;
+  onOpenPortfolio: () => void;
+  onOpenTrust: () => void;
+}
+
+function memberLabel(email: string): string {
+  const localPart = email.split('@')[0]?.replace(/[._-]+/g, ' ').trim() || 'Member';
+  return localPart.replace(/(^|\s)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
 }
 
 export function AccountPanel({
   account,
-  ideas,
   open,
   onClose,
   onSession,
   onDeleted,
-  onTrustChanged,
+  onOpenPortfolio,
+  onOpenTrust,
 }: AccountPanelProps) {
   const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -147,18 +150,18 @@ export function AccountPanel({
       <section ref={dialog} className="account-panel" role="dialog" aria-modal="true" aria-labelledby="account-heading" tabIndex={-1}>
         <header>
           <div>
-            <span><ShieldCheck aria-hidden="true" />Verified account</span>
-            <h2 id="account-heading">Your Idea Map account</h2>
+            <span><CircleUserRound aria-hidden="true" />Konto</span>
+            <h2 id="account-heading">Profil</h2>
           </div>
-          <button ref={closeButton} type="button" onClick={onClose} aria-label="Close account panel"><X aria-hidden="true" /></button>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label="Profil schließen"><X aria-hidden="true" /></button>
         </header>
 
-        {account.kind === 'loading' ? <p className="account-note">Checking your account…</p> : null}
+        {account.kind === 'loading' ? <p className="account-note">Profil wird geladen…</p> : null}
 
         {account.kind === 'signed-out' ? (
           <div className="account-copy">
-            <p>Browsing the map stays public. A verified email account is required only to submit or claim a project.</p>
-            <a className="account-primary" href={ACCOUNT_SIGN_IN_HREF}>Continue to sign in</a>
+            <p>Du bist gerade nicht eingeloggt. Die öffentliche Karte bleibt frei zugänglich; ein Konto brauchst du nur zum Einreichen, Prüfen oder Verwalten von Projekten.</p>
+            <a className="account-primary" href={ACCOUNT_SIGN_IN_HREF}>Jetzt anmelden</a>
           </div>
         ) : null}
 
@@ -172,8 +175,13 @@ export function AccountPanel({
         {session ? (
           <div className="account-copy">
             <div className="account-identity">
-              <CheckCircle2 aria-hidden="true" />
-              <span><b>{session.actor.email}</b><em>Verified email · {session.account.status}</em></span>
+              <span className="account-avatar"><CircleUserRound aria-hidden="true" /></span>
+              <span className="account-identity-copy">
+                <em>Eingeloggt als</em>
+                <b>{memberLabel(session.actor.email)}</b>
+                <small>{session.actor.email}</small>
+              </span>
+              <span className="account-verified-state"><ShieldCheck aria-hidden="true" />E-Mail bestätigt</span>
             </div>
 
             {session.account.status === 'pending' ? (
@@ -197,14 +205,24 @@ export function AccountPanel({
             {session.account.status === 'active' ? (
               <>
                 <div className="account-ready">
-                  <p>Your submissions are attributed privately to this account. Public pages show only a verified-member trust label.</p>
+                  <p>Einreichungen werden diesem Konto nur intern zugeordnet. Öffentlich erscheint weder deine E-Mail-Adresse noch dieser Profilname.</p>
                   <dl>
-                    <div><dt>Publishing</dt><dd>{session.canPublish ? 'Enabled' : 'Policy update required'}</dd></div>
-                    <div><dt>Limit tier</dt><dd>{session.account.limitTier}</dd></div>
+                    <div><dt>Veröffentlichen</dt><dd>{session.canPublish ? 'Aktiv' : 'Richtlinie bestätigen'}</dd></div>
+                    <div><dt>Limit</dt><dd>{session.account.limitTier}</dd></div>
                   </dl>
                 </div>
-                <CorpusReview />
-                <TrustWorkspace session={session} ideas={ideas} onTrustChanged={onTrustChanged} />
+                <nav className="profile-destinations" aria-label="Private Arbeitsbereiche">
+                  <button type="button" onClick={onOpenPortfolio}>
+                    <FolderSearch aria-hidden="true" />
+                    <span><b>Portfolio</b><em>Ordner lokal scannen und öffentliche Vorschläge prüfen</em></span>
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                  <button type="button" onClick={onOpenTrust}>
+                    <KeyRound aria-hidden="true" />
+                    <span><b>Projekte &amp; Organisationen</b><em>Claims, Nachweise und Organisationszugriff verwalten</em></span>
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                </nav>
               </>
             ) : null}
 

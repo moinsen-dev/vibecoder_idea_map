@@ -11,6 +11,7 @@ interface IdeaDetailProps {
   account: AccountState;
   onClose: () => void;
   onAccount: () => void;
+  onTrust: () => void;
   onTrustChanged: () => void;
 }
 
@@ -20,7 +21,7 @@ function countryName(code: string | null): string {
   catch { return code; }
 }
 
-export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }: IdeaDetailProps) {
+export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrustChanged }: IdeaDetailProps) {
   const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const reportPanel = useRef<HTMLElement>(null);
@@ -315,7 +316,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrustChanged }
                   {account.kind === 'member' && account.session.canPublish ? 'Start source-control claim' : 'Sign in to claim'}
                 </button>
                 {claimState.message ? <p className={`claim-message ${claimState.kind}`} role="status">{claimState.message}</p> : null}
-                {claimState.kind === 'sent' ? <button className="claim-manage" type="button" onClick={onAccount}>Open private claim controls</button> : null}
+                {claimState.kind === 'sent' ? <button className="claim-manage" type="button" onClick={onTrust}>Open private claim controls</button> : null}
               </div>
             ) : null}
           </section>

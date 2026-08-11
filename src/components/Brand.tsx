@@ -1,3 +1,5 @@
+import { CircleDot } from 'lucide-react';
+
 interface BrandProps { onHome?: () => void }
 
 export function Brand({ onHome }: BrandProps) {
@@ -7,7 +9,7 @@ export function Brand({ onHome }: BrandProps) {
       event.preventDefault();
       onHome();
     }}>
-      <span className="brand-mark" aria-hidden="true"><i /></span>
+      <CircleDot className="brand-mark" aria-hidden="true" />
       <span>IDEA <b>MAP</b></span>
     </a>
   );

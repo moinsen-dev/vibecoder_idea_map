@@ -10,6 +10,7 @@ coverage/
 .env
 .env.production
 data/*.db*
+data/*.sqlite*
 backups/
 *.log
 .DS_Store

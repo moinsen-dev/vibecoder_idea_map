@@ -5,6 +5,14 @@ import worldAtlas from 'world-atlas/countries-110m.json';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, Point, Position } from 'geojson';
 import type { Idea } from '../types';
 import { colorForCategory } from '../data';
+import {
+  GLOBE_PHYSICS,
+  angularSpeed,
+  dragRotationDelta,
+  integrateAngularMotion,
+  sampleAngularVelocity,
+  type GlobeVector,
+} from '../globe-physics';
 
 interface IdeaGlobeProps {
   ideas: Idea[];
@@ -12,6 +20,7 @@ interface IdeaGlobeProps {
 }
 
 type Atlas = { objects: { countries: unknown } };
+type GlobeMotionState = 'idle' | 'dragging' | 'coasting' | 'paused' | 'reduced';
 
 const countries = feature(
   worldAtlas as Parameters<typeof feature>[0],
@@ -106,6 +115,9 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     container.dataset.reducedMotion = String(reduceMotion);
     container.dataset.rotationPaused = String(reduceMotion);
+    container.dataset.physics = 'inertia-v1';
+    container.dataset.motion = reduceMotion ? 'reduced' : 'idle';
+    container.dataset.angularSpeed = '0.000';
     const stageWidth = container.clientWidth;
     const globeZoom = Math.max(0.95, Math.min(2.7, 1.35 + Math.log2((stageWidth * 0.86) / 400)));
     const map = new maplibregl.Map({
@@ -132,29 +144,84 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     let animationFrame = 0;
     let resumeTimer = 0;
     let interacting = false;
-    let lastTime = performance.now();
-    let activePointer: { id: number; x: number; y: number } | null = null;
+    let idleElapsedSeconds = 0;
+    let lastFrameTime = performance.now();
+    let motionState: GlobeMotionState = reduceMotion ? 'reduced' : 'idle';
+    let angularVelocity: GlobeVector = { longitude: 0, latitude: 0 };
+    let activePointer: { id: number; x: number; y: number; time: number; moved: boolean } | null = null;
+
+    const writeAngularSpeed = () => {
+      container.dataset.angularSpeed = angularSpeed(angularVelocity).toFixed(3);
+    };
+    const setMotion = (next: GlobeMotionState) => {
+      if (motionState === next) return;
+      motionState = next;
+      container.dataset.motion = next;
+    };
 
     const rotate = (time: number) => {
-      if (!reduceMotion && !interacting && time - lastTime > 30) {
-        const center = map.getCenter();
-        center.lng -= 0.012;
-        map.setCenter(center);
-        lastTime = time;
+      const frameSeconds = Math.max(0, Math.min(GLOBE_PHYSICS.maxFrameSeconds, (time - lastFrameTime) / 1_000));
+      lastFrameTime = time;
+      if (!reduceMotion && !activePointer) {
+        if (angularSpeed(angularVelocity) > GLOBE_PHYSICS.stopAngularSpeed) {
+          idleElapsedSeconds = 0;
+          const center = map.getCenter();
+          const next = integrateAngularMotion(
+            { longitude: center.lng, latitude: center.lat },
+            angularVelocity,
+            frameSeconds,
+          );
+          angularVelocity = next.velocity;
+          map.setCenter({ lng: next.center.longitude, lat: next.center.latitude });
+          writeAngularSpeed();
+          if (angularSpeed(angularVelocity) > GLOBE_PHYSICS.stopAngularSpeed) {
+            setMotion('coasting');
+          } else if (interacting) {
+            setMotion('paused');
+          } else {
+            container.dataset.rotationPaused = 'false';
+            setMotion('idle');
+          }
+        } else if (!interacting && frameSeconds > 0) {
+          idleElapsedSeconds += frameSeconds;
+          if (idleElapsedSeconds >= GLOBE_PHYSICS.idleFrameSeconds) {
+            const center = map.getCenter();
+            map.setCenter({
+              lng: center.lng + GLOBE_PHYSICS.autoLongitudeSpeed * idleElapsedSeconds,
+              lat: center.lat,
+            });
+            idleElapsedSeconds = 0;
+          }
+          container.dataset.rotationPaused = 'false';
+          setMotion('idle');
+        } else {
+          idleElapsedSeconds = 0;
+          setMotion('paused');
+        }
       }
       animationFrame = requestAnimationFrame(rotate);
     };
-    const pause = () => {
+    const pause = (state: GlobeMotionState = 'paused') => {
       interacting = true;
+      idleElapsedSeconds = 0;
+      angularVelocity = { longitude: 0, latitude: 0 };
+      writeAngularSpeed();
       setInteracted(true);
       container.dataset.rotationPaused = 'true';
+      setMotion(state);
       window.clearTimeout(resumeTimer);
     };
     const resume = () => {
       window.clearTimeout(resumeTimer);
       resumeTimer = window.setTimeout(() => {
         interacting = false;
-        container.dataset.rotationPaused = String(reduceMotion);
+        if (reduceMotion) {
+          container.dataset.rotationPaused = 'true';
+          setMotion('reduced');
+        } else if (angularSpeed(angularVelocity) <= GLOBE_PHYSICS.stopAngularSpeed) {
+          container.dataset.rotationPaused = 'false';
+          setMotion('idle');
+        }
       }, 4500);
     };
     const recordCenter = () => {
@@ -162,8 +229,20 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
       container.dataset.center = `${center.lng.toFixed(5)},${center.lat.toFixed(5)}`;
     };
     const beginPointerRotation = (event: PointerEvent) => {
-      pause();
-      activePointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if ((event.target as Element | null)?.closest('.maplibregl-control-container')) {
+        pause('paused');
+        resume();
+        return;
+      }
+      pause('dragging');
+      activePointer = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        time: performance.now(),
+        moved: false,
+      };
       try { container.setPointerCapture(event.pointerId); } catch { /* capture is best-effort */ }
     };
     const rotateFromPointer = (event: PointerEvent) => {
@@ -171,18 +250,52 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
       const deltaX = event.clientX - activePointer.x;
       const deltaY = event.clientY - activePointer.y;
       if (deltaX || deltaY) {
+        event.preventDefault();
+        const now = performance.now();
+        const delta = dragRotationDelta(deltaX, deltaY, container.clientWidth, container.clientHeight);
         const center = map.getCenter();
         map.setCenter({
-          lng: center.lng - deltaX * 0.28,
-          lat: Math.max(-75, Math.min(75, center.lat + deltaY * 0.18)),
+          lng: center.lng + delta.longitude,
+          lat: Math.max(-GLOBE_PHYSICS.maxLatitude, Math.min(GLOBE_PHYSICS.maxLatitude, center.lat + delta.latitude)),
         });
-        activePointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        angularVelocity = sampleAngularVelocity(
+          angularVelocity,
+          delta,
+          (now - activePointer.time) / 1_000,
+        );
+        writeAngularSpeed();
+        setMotion('dragging');
+        activePointer = {
+          id: event.pointerId,
+          x: event.clientX,
+          y: event.clientY,
+          time: now,
+          moved: activePointer.moved || Math.abs(deltaX) + Math.abs(deltaY) > 1,
+        };
       }
     };
     const endPointerRotation = (event: PointerEvent) => {
       if (!activePointer || event.pointerId !== activePointer.id) return;
+      const moved = activePointer.moved;
       activePointer = null;
       try { container.releasePointerCapture(event.pointerId); } catch { /* already released */ }
+      if (reduceMotion || !moved) angularVelocity = { longitude: 0, latitude: 0 };
+      writeAngularSpeed();
+      setMotion(reduceMotion
+        ? 'reduced'
+        : angularSpeed(angularVelocity) > GLOBE_PHYSICS.stopAngularSpeed ? 'coasting' : 'paused');
+      resume();
+    };
+    const cancelPointerRotation = (event: PointerEvent) => {
+      if (!activePointer || event.pointerId !== activePointer.id) return;
+      activePointer = null;
+      angularVelocity = { longitude: 0, latitude: 0 };
+      writeAngularSpeed();
+      setMotion(reduceMotion ? 'reduced' : 'paused');
+      resume();
+    };
+    const pauseForWheelZoom = () => {
+      pause('paused');
       resume();
     };
 
@@ -229,16 +342,11 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
       animationFrame = requestAnimationFrame(rotate);
     });
     map.on('move', recordCenter);
-    map.on('dragstart', pause);
-    map.on('zoomstart', pause);
-    map.on('rotatestart', pause);
-    map.on('dragend', resume);
-    map.on('zoomend', resume);
-    map.on('rotateend', resume);
     container.addEventListener('pointerdown', beginPointerRotation);
     container.addEventListener('pointermove', rotateFromPointer);
     container.addEventListener('pointerup', endPointerRotation);
-    container.addEventListener('pointercancel', endPointerRotation);
+    container.addEventListener('pointercancel', cancelPointerRotation);
+    container.addEventListener('wheel', pauseForWheelZoom, { passive: true });
 
     return () => {
       cancelAnimationFrame(animationFrame);
@@ -248,7 +356,8 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
       container.removeEventListener('pointerdown', beginPointerRotation);
       container.removeEventListener('pointermove', rotateFromPointer);
       container.removeEventListener('pointerup', endPointerRotation);
-      container.removeEventListener('pointercancel', endPointerRotation);
+      container.removeEventListener('pointercancel', cancelPointerRotation);
+      container.removeEventListener('wheel', pauseForWheelZoom);
       map.remove();
       mapRef.current = null;
     };
@@ -296,7 +405,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
         data-point-count={String(points.features.length)}
         onPointerDownCapture={() => setInteracted(true)}
       />
-      <p className="globe-help">Drag to explore · Scroll to zoom</p>
+      <p className="globe-help">Drag or flick to spin · Scroll to zoom</p>
     </section>
   );
 }

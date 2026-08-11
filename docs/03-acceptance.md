@@ -30,9 +30,13 @@ inspection is not evidence of runtime behavior.
 
 - The globe renders country geometry without a paid tile API.
 - Pointer/touch interaction rotates the globe and pauses idle rotation.
+- Releasing a moving pointer carries bounded angular momentum into a visible
+  coast, loses speed through time-based damping, remains inside the safe polar
+  camera range, and then yields back to idle rotation.
 - A publication event adds a located point and a visible temporary pulse.
 - The camera is not moved by a publication event.
-- Reduced-motion disables idle rotation and expanding animations.
+- Reduced-motion keeps direct pointer control but disables idle rotation,
+  inertial coasting, and expanding animations.
 - The view remains interactive with 1,000 point features.
 
 ## A4 — End-to-end publication

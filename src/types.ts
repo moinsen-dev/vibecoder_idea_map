@@ -1,5 +1,5 @@
 export type IdeaType = 'app' | 'tool' | 'automation' | 'experiment' | 'other';
-export type AppView = 'live' | 'explore' | 'stats';
+export type AppView = 'live' | 'explore' | 'stats' | 'portfolio' | 'trust';
 
 export interface Idea {
   id: string;

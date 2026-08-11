@@ -9,6 +9,8 @@ import { Metrics } from './components/Metrics';
 import { IdeaDetail } from './components/IdeaDetail';
 import { ExploreView } from './components/ExploreView';
 import { StatsView } from './components/StatsView';
+import { CorpusReview } from './components/CorpusReview';
+import { TrustCenter } from './components/TrustCenter';
 import { LegalPage } from './components/LegalPage';
 import { SiteFooter, type LegalPageId } from './components/SiteFooter';
 import { accountPanelRequested, pathWithoutAccountRequest } from './account-navigation';
@@ -193,8 +195,12 @@ function App() {
         ? 'Datenschutz · Idea Map'
         : legalPage === 'nutzungsbedingungen'
           ? 'Nutzungsbedingungen · Idea Map'
-          : 'Idea Map';
-  }, [legalPage]);
+          : active === 'portfolio'
+            ? 'Portfolio · Idea Map'
+            : active === 'trust'
+              ? 'Projekt-Vertrauen · Idea Map'
+              : 'Idea Map';
+  }, [active, legalPage]);
 
   useEffect(() => () => {
     if (pollTimer.current) window.clearTimeout(pollTimer.current);
@@ -287,6 +293,7 @@ function App() {
   const accountDeleted = useCallback(() => {
     setAccount({ kind: 'signed-out' });
     setAccountOpen(false);
+    setActive('live');
     setSubmission({ kind: 'idle', message: 'Account data deleted. Browsing remains public.' });
   }, []);
 
@@ -297,10 +304,16 @@ function App() {
   const closeAccount = useCallback(() => setAccountOpen(false), []);
 
   const navigate = (target: AppView) => {
+    if ((target === 'portfolio' || target === 'trust')
+      && (account.kind !== 'member' || account.session.account.status !== 'active')) {
+      setAccountOpen(true);
+      return;
+    }
     if (legalPage) {
       window.history.pushState({}, '', '/');
       setLegalPage(null);
     }
+    setAccountOpen(false);
     setActive(target);
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
@@ -313,7 +326,7 @@ function App() {
   };
 
   return (
-    <div className={`app-shell${legalPage ? ' legal-active' : ''}`}>
+    <div className={`app-shell${legalPage ? ' legal-active' : ''}${!legalPage && (active === 'portfolio' || active === 'trust') ? ' workspace-active' : ''}`}>
       <Header active={active} onNavigate={navigate} account={account} onAccount={openAccount} />
       <main className={`app-view-${active}`}>
         {legalPage ? <LegalPage page={legalPage} onBack={() => navigate('live')} /> : null}
@@ -341,24 +354,39 @@ function App() {
         ) : null}
         {!legalPage && active === 'explore' ? <ExploreView ideas={ideas} onSelect={setSelectedIdea} /> : null}
         {!legalPage && active === 'stats' ? <StatsView ideas={ideas} metrics={metrics} /> : null}
+        {!legalPage && active === 'portfolio' && account.kind === 'member' && account.session.account.status === 'active'
+          ? <CorpusReview />
+          : null}
+        {!legalPage && active === 'trust' && account.kind === 'member' && account.session.account.status === 'active'
+          ? <TrustCenter
+            session={account.session}
+            ideas={ideas}
+            onBack={() => setAccountOpen(true)}
+            onTrustChanged={() => void refreshIdeas()}
+          />
+          : null}
       </main>
       <IdeaDetail
         idea={selectedIdea}
         account={account}
         onClose={() => setSelectedIdea(null)}
         onAccount={openAccount}
+        onTrust={() => {
+          setSelectedIdea(null);
+          navigate('trust');
+        }}
         onTrustChanged={() => void refreshIdeas()}
       />
       <AccountPanel
         account={account}
-        ideas={ideas}
         open={accountOpen}
         onClose={closeAccount}
         onSession={receiveAccountSession}
         onDeleted={accountDeleted}
-        onTrustChanged={() => void refreshIdeas()}
+        onOpenPortfolio={() => navigate('portfolio')}
+        onOpenTrust={() => navigate('trust')}
       />
-      <SiteFooter onLegalNavigate={navigateLegal} />
+      {!legalPage && (active === 'portfolio' || active === 'trust') ? null : <SiteFooter onLegalNavigate={navigateLegal} />}
     </div>
   );
 }

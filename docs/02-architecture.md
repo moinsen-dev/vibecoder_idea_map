@@ -139,7 +139,11 @@ Publication inserts an event in the same transaction as the ideas. `/api/events`
 replays from `Last-Event-ID` and then streams new publication events. The UI
 updates feed and metrics, adds a point, and creates a temporary CSS pulse
 marker. Auto-rotation pauses while the pointer/touch interacts with the globe
-and resumes after an idle delay. Reduced-motion disables both behaviors.
+and resumes after an idle delay. A small client-only angular model derives
+release velocity from pointer samples, caps it, integrates longitude/latitude
+with time-based damping, and softly reflects vertical velocity at the safe
+camera limit. It has no server, persistence, or analytics path. Reduced-motion
+keeps direct manipulation but disables idle and inertial after-motion.
 
 ## Security and privacy
 

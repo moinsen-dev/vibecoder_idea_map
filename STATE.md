@@ -54,6 +54,29 @@ rebuilt as local image `idea-map-schema3:20260810-founder-rc03` at digest
 and passed a fresh disposable schema-2 backup, 2→3 migration, restart,
 claim-response, and schema-2 rollback rehearsal.
 
+The selected 2026-08-10 founder UI direction is now implemented locally as the
+full-screen `Portfolio Command Center`. The header exposes an explicit
+`Profil` control with the current member name, the profile dialog contains only
+identity and account state, and folder review plus project/organization trust
+live in separate full-screen workspaces. Portfolio review now supports a dense
+three-pane desktop layout, browser-local scan, search, status views, sorting,
+25-item pagination, per-project editing, private evidence inspection, and
+local-only approval/export. Bulk publication remains impossible. Desktop and
+mobile browser evidence, the source/implementation comparison, and the QA log
+are recorded in `design-qa.md`; its final result is `passed`. The browser
+fixture contains only two projects, so visual acceptance with a real 200+
+project page remains a human founder gate. This change is not deployed or
+publicly verified.
+
+The public globe now has a local client-only `inertia-v1` interaction model.
+Drag distance is converted relative to the apparent sphere diameter, a flick
+continues with bounded angular velocity and exponential damping, latitude is
+limited with a soft polar reflection, and the quiet idle rotation resumes after
+the existing 4.5-second interaction pause. Reduced-motion mode keeps direct
+dragging available but disables inertia and automatic rotation. No server,
+database, analytics, identity, or privacy field changed. This behavior is not
+deployed or publicly verified.
+
 Commit `b0dc5fa` closes the independently runnable local T5 technical checks.
 The real `qwen2.5:3b` corpus matched `20/20`, a full authenticated local-model
 publication produced one schema-7 idea/revision without private/raw-source
@@ -141,11 +164,37 @@ end-to-end proof.
 
 ### `develop` / schema 7
 
-- `npm run check`: both TypeScript projects, 23 Vitest files, 129/129 tests, and
+- `npm run check`: both TypeScript projects, 24 Vitest files, 134/134 tests, and
   both builds passed. The existing Vite map-bundle size warning remains
   non-blocking.
 - `npm run test:e2e`: 42 passed across desktop/mobile with two intentional
   viewport-specific skips.
+- The globe physics has five focused deterministic unit cases for drag scale,
+  bounded velocity, damping, polar reflection, and long-frame clamping. Its
+  real-pointer flick case passed 6/6 repeated focused runs and the full desktop/
+  mobile suite. Headed Playwright at `1586×992` and `390×844` confirmed direct
+  drag, capped release momentum (`95 deg/s`), continued movement after release,
+  damping to about `56.5 deg/s` after 220 ms, intact layouts, zero horizontal
+  mobile overflow, and zero application console errors. Reduced-motion tests
+  confirm direct manipulation without inertial or idle after-motion. MapLibre's
+  existing WebGL readback performance warning remains non-blocking. The Browser
+  plugin had no connected browser instance, so the repository-authorized
+  Playwright fallback supplied this browser evidence.
+- The final Portfolio Command Center browser pass used the exact selected
+  `1487×1058` visual target and a fresh `1487×1058` implementation capture.
+  Focused header and workspace comparisons found no remaining actionable
+  P0/P1/P2 mismatch. At `390×844`, measured document and workspace widths are
+  all 390 px with no horizontal overflow. Fresh Portfolio navigation, account
+  activation, folder scan, proposal selection, public/private field inspection,
+  and responsive resizing were exercised in the headed browser. The fresh
+  console had zero application errors; MapLibre emitted only its existing WebGL
+  readback performance warnings while the public globe was mounted.
+- `design-qa.md` records the closed comparison iterations: the initial 781 px
+  mobile overflow, ambiguous project-row semantics, and the legacy CSS-drawn
+  mobile brand mark. The final UI uses the installed Lucide icon family and a
+  matching favicon. The only remaining fidelity gaps are the intentional
+  two-project fixture density and the lack of an avatar field pending an
+  explicit privacy decision.
 - The F3 corpus review passed eight focused unit cases covering complete public
   metadata, incomplete/private drafts, project-boundary discovery, ignored
   nested support READMEs, grouping folders, canonical duplicate grouping,

@@ -1,4 +1,4 @@
-import { BarChart3, CircleUserRound, Compass, Radio, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { BarChart3, CircleUserRound, Compass, FolderSearch, Radio, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Brand } from './Brand';
 import type { AccountState, AppView } from '../types';
 
@@ -13,7 +13,13 @@ const navItems: Array<{ id: AppView; label: string; Icon: typeof Radio }> = [
   { id: 'live', label: 'Live', Icon: Radio },
   { id: 'explore', label: 'Explore', Icon: Compass },
   { id: 'stats', label: 'Stats', Icon: BarChart3 },
+  { id: 'portfolio', label: 'Portfolio', Icon: FolderSearch },
 ];
+
+function memberLabel(email: string): string {
+  const localPart = email.split('@')[0]?.replace(/[._-]+/g, ' ').trim() || 'Member';
+  return localPart.replace(/(^|\s)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+}
 
 export function Header({ active, onNavigate, account, onAccount }: HeaderProps) {
   const member = account.kind === 'member' ? account.session : null;
@@ -28,10 +34,13 @@ export function Header({ active, onNavigate, account, onAccount }: HeaderProps) 
           ))}
         </nav>
         <div className="header-actions">
-          <span className="live-status"><i aria-hidden="true" /> Live</span>
+          {active === 'live' ? <span className="live-status"><i aria-hidden="true" /> Live</span> : null}
           <button className={`account-button ${member?.canPublish ? 'verified' : suspended ? 'paused' : ''}`} type="button" onClick={onAccount}>
             {member?.canPublish ? <ShieldCheck aria-hidden="true" /> : suspended ? <ShieldAlert aria-hidden="true" /> : <CircleUserRound aria-hidden="true" />}
-            <span>{member ? member.canPublish ? 'Verified' : suspended ? 'Paused' : 'Set up' : 'Sign in'}</span>
+            <span className="account-button-copy">
+              <b>Profil</b>
+              <em>{member ? memberLabel(member.actor.email) : account.kind === 'loading' ? 'Wird geladen' : 'Anmelden'}</em>
+            </span>
           </button>
         </div>
       </header>

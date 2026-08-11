@@ -105,20 +105,21 @@ test('keeps browsing public while anonymous publishing fails closed', async ({ p
   await expect(page.getByPlaceholder(/public project link/i)).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Verified account required · Browsing stays public')).toBeVisible();
-  await page.getByRole('button', { name: 'Sign in', exact: true }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await page.locator('.account-button').dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Profil' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('link', { name: 'Continue to sign in' }))
+  await expect(dialog.getByRole('link', { name: 'Jetzt anmelden' }))
     .toHaveAttribute('href', '/api/account/session?returnTo=%2F%3Faccount%3D1');
 });
 
 test('returns from sign in to the private account panel instead of raw JSON', async ({ page }) => {
   await gotoApp(page, '/api/account/session?returnTo=%2F%3Faccount%3D1');
 
-  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  const dialog = page.getByRole('dialog', { name: 'Profil' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText(/Verified email · active/)).toBeVisible();
-  await expect(dialog.getByText('Publishing')).toBeVisible();
+  await expect(dialog.locator('.account-identity-copy small')).toHaveText(/@example\.test$/);
+  await expect(dialog.getByText('E-Mail bestätigt')).toBeVisible();
+  await expect(dialog.getByText('Veröffentlichen')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -165,14 +166,14 @@ test('shows a suspended member the bounded reason and private appeal action', as
   });
 
   await gotoApp(page);
-  await page.getByRole('button', { name: 'Paused', exact: true }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await page.locator('.account-button').dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Profil' });
   await expect(dialog.getByText('Reason: risk review')).toBeVisible();
   await dialog.getByRole('button', { name: 'Appeal account restriction' }).dispatchEvent('click');
   await expect(dialog.getByText('Your appeal is pending private operator review.')).toBeVisible();
   await expect(dialog.getByText('Account appeal recorded for private operator review.')).toBeVisible();
-  await dialog.locator('.account-identity b').evaluate((element) => {
-    element.textContent = 'Test identity hidden in visual evidence';
+  await dialog.locator('.account-identity-copy b, .account-identity-copy small').evaluateAll((elements) => {
+    for (const element of elements) element.textContent = 'Test identity hidden in visual evidence';
   });
   await page.screenshot({ path: `output/t4-account-appeal-${testInfo.project.name}.png` });
 });
@@ -196,16 +197,14 @@ test('starts a private source-control claim without exposing claimant identity',
   await expect(ideaDialog.getByText(/Claim created.*private account panel/i)).toBeVisible();
   await ideaDialog.getByRole('button', { name: 'Open private claim controls' }).dispatchEvent('click');
 
-  const accountDialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
-  await expect(accountDialog.getByRole('heading', { name: 'My projects & organizations' })).toBeVisible();
-  await expect(accountDialog.getByText(/pending/).first()).toBeVisible();
-  await accountDialog.getByRole('button', { name: 'Create proof' }).first().dispatchEvent('click');
-  await expect(accountDialog.getByText(/Shown once.*expires after 24 hours/i)).toBeVisible();
-  await expect(accountDialog.getByText(/^idea-map-verification=/)).toBeVisible();
-  await accountDialog.locator('.account-identity b').evaluate((element) => {
-    element.textContent = 'Test identity hidden in visual evidence';
-  });
-  await accountDialog.locator('.proof-instructions code').evaluateAll((elements) => {
+  const trustCenter = page.locator('.trust-center-page');
+  await expect(trustCenter.getByRole('heading', { name: 'Projekt-Vertrauen' })).toBeVisible();
+  await expect(trustCenter.getByRole('heading', { name: 'My projects & organizations' })).toBeVisible();
+  await expect(trustCenter.getByText(/pending/).first()).toBeVisible();
+  await trustCenter.getByRole('button', { name: 'Create proof' }).first().dispatchEvent('click');
+  await expect(trustCenter.getByText(/Shown once.*expires after 24 hours/i)).toBeVisible();
+  await expect(trustCenter.getByText(/^idea-map-verification=/)).toBeVisible();
+  await trustCenter.locator('.proof-instructions code').evaluateAll((elements) => {
     for (const element of elements) element.textContent = 'One-time proof value hidden in visual evidence';
   });
   await page.screenshot({
@@ -222,16 +221,16 @@ test('activates a new verified account with current policies', async ({ page }, 
   await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': actor });
   await gotoApp(page);
 
-  await expect(page.getByRole('button', { name: 'Complete setup' })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Complete setup' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await expect(page.locator('.account-button')).toContainText(new RegExp(actor.replaceAll('-', ' '), 'i'), { timeout: 15_000 });
+  await page.locator('.account-button').dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Profil' });
   await expect(dialog.getByText(`${actor}@example.test`)).toBeVisible();
   for (const checkbox of await dialog.getByRole('checkbox').all()) {
     await checkbox.dispatchEvent('click');
     await expect(checkbox).toBeChecked();
   }
-  await dialog.locator('.account-identity b').evaluate((element) => {
-    element.textContent = 'Test identity hidden in visual evidence';
+  await dialog.locator('.account-identity-copy b, .account-identity-copy small').evaluateAll((elements) => {
+    for (const element of elements) element.textContent = 'Test identity hidden in visual evidence';
   });
   await page.screenshot({
     path: `output/t2-account-activation-${testInfo.project.name}.png`,
@@ -239,53 +238,53 @@ test('activates a new verified account with current policies', async ({ page }, 
   });
   await dialog.getByRole('button', { name: 'Activate account' }).dispatchEvent('click');
   await expect(dialog.getByText('Account activated. You can now submit public project links.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close account panel' }).dispatchEvent('click');
+  await dialog.getByRole('button', { name: 'Profil schließen' }).dispatchEvent('click');
   await expect(page.getByRole('button', { name: 'Discover' })).toBeEnabled();
 });
 
 test('deletes private account data through a deliberate two-step action', async ({ page }) => {
   await gotoApp(page);
-  await expect(page.getByRole('button', { name: 'Verified' })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Verified' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
+  await expect(page.locator('.account-button')).toContainText('Profil', { timeout: 15_000 });
+  await page.locator('.account-button').dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Profil' });
   await dialog.getByRole('button', { name: 'Delete account data' }).dispatchEvent('click');
   await expect(dialog.getByText(/removes private identity links/i)).toBeVisible();
   await dialog.getByRole('button', { name: 'Permanently delete' }).dispatchEvent('click');
   await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.locator('.account-button')).toContainText('Anmelden');
   await expect(page.getByRole('status').filter({
     hasText: 'Account data deleted. Browsing remains public.',
   })).toBeVisible();
 });
 
-test('separates private folder names from user-approved publication proposals', async ({ page }) => {
+test('separates private folder names from user-approved publication proposals', async ({ page }, testInfo) => {
   await gotoApp(page);
-  await page.getByRole('button', { name: 'Verified' }).dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
-  await expect(dialog.getByRole('heading', { name: 'Folder → public proposal' })).toBeVisible();
+  await expect(page.locator('.account-button-copy em')).not.toHaveText('Wird geladen', { timeout: 15_000 });
+  await page.locator(testInfo.project.name === 'mobile' ? '.mobile-nav' : '.desktop-nav')
+    .getByRole('button', { name: 'Portfolio' }).dispatchEvent('click');
+  const workspace = page.getByRole('region', { name: 'Portfolio' });
+  await expect(workspace).toBeVisible();
 
-  await dialog.getByLabel('Project folder files').setInputFiles(resolve('tests/fixtures/corpus-review'));
-  await expect(dialog.getByText(/2 private workspaces turned into editable proposals/i)).toBeVisible();
-  await expect(dialog.getByText('Internal Documentation')).toHaveCount(0);
+  await workspace.getByLabel('Project folder files').setInputFiles(resolve('tests/fixtures/corpus-review'));
+  await expect(workspace.getByText(/2 private Projekte wurden lokal/i)).toBeVisible();
+  await expect(workspace.getByText('Internal Documentation')).toHaveCount(0);
 
-  const publicProposal = dialog.locator('.corpus-proposal').filter({ hasText: 'rough_internal_folder_2026' });
-  await expect(publicProposal).toBeVisible();
-  await expect(publicProposal.getByLabel(/Suggested public title/i)).toHaveValue('Bright Path');
-  await expect(publicProposal.getByLabel(/Suggested public summary/i)).not.toHaveValue(/must-not-leak/);
-  await expect(publicProposal.getByLabel('Canonical public link')).toHaveValue('https://bright-path.example/');
-  await expect(publicProposal.getByText('Draft only')).toBeVisible();
-  await publicProposal.getByRole('button', { name: 'Approve this proposal' }).dispatchEvent('click');
-  await expect(publicProposal.getByText('Approved locally')).toBeVisible();
+  const inspector = workspace.getByRole('complementary', { name: 'Ausgewähltes Projekt' });
+  await expect(inspector.getByLabel(/Öffentlicher Titel/i)).toHaveValue('Bright Path');
+  await expect(inspector.getByLabel(/Kurzbeschreibung/i)).not.toHaveValue(/must-not-leak/);
+  await expect(inspector.getByLabel('Kanonischer öffentlicher Link')).toHaveValue('https://bright-path.example/');
+  await inspector.getByRole('button', { name: 'Vorschlag freigeben' }).dispatchEvent('click');
+  await expect(workspace.getByRole('button', { name: 'Freigegeben 1' })).toBeVisible();
 
-  const privateProposal = dialog.locator('.corpus-proposal').filter({ hasText: 'private_notes' });
-  await expect(privateProposal.getByRole('button', { name: 'Approve this proposal' })).toBeDisabled();
-  await expect(privateProposal.getByText(/Still needed: public link, private draft/i)).toBeVisible();
+  await workspace.getByRole('button', { name: /Private Product Notes Early notes/i }).dispatchEvent('click');
+  await expect(inspector.getByRole('button', { name: 'Vorschlag freigeben' })).toBeDisabled();
+  await expect(inspector.getByText(/Fehlt: öffentlicher Link, Freigabeabsicht/i)).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Export 1 approved proposal' }).dispatchEvent('click');
+  await workspace.getByRole('button', { name: 'Manifest exportieren 1' }).dispatchEvent('click');
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^idea-map-review-\d{4}-\d{2}-\d{2}\.json$/);
-  await expect(dialog.getByText('Exported 1 approved proposal. No publication request was sent.')).toBeVisible();
+  await expect(workspace.getByText(/1 freigegebener Vorschlag lokal exportiert/i)).toBeVisible();
 });
 
 test('renders the living map and publishes fixture ideas', async ({ page }, testInfo) => {
@@ -382,12 +381,12 @@ test('has no serious or critical automated accessibility violations', async ({
 test('keeps keyboard focus inside account and idea dialogs', async ({ page }) => {
   await gotoApp(page);
 
-  const accountTrigger = page.getByRole('button', { name: 'Verified' });
+  const accountTrigger = page.locator('.account-button');
   await expect(accountTrigger).toBeVisible({ timeout: 15_000 });
   await accountTrigger.focus();
   await page.keyboard.press('Enter');
-  const accountDialog = page.getByRole('dialog', { name: 'Your Idea Map account' });
-  await expect(accountDialog.getByRole('button', { name: 'Close account panel' })).toBeFocused();
+  const accountDialog = page.getByRole('dialog', { name: 'Profil' });
+  await expect(accountDialog.getByRole('button', { name: 'Profil schließen' })).toBeFocused();
   for (let index = 0; index < 8; index += 1) {
     await page.keyboard.press('Tab');
     await expectFocusInside(accountDialog, `account Tab ${index + 1}`);
@@ -437,7 +436,7 @@ test('provides real Explore and Stats views and opens interpretation before the 
   expect(page.url()).toBe(liveUrl);
   await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
 
-  await page.getByRole('button', { name: 'Explore' }).click();
+  await page.getByRole('button', { name: 'Explore', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Explore discoveries' })).toBeVisible();
   await expect(page.getByPlaceholder('Search ideas, tags, categories')).toBeVisible();
 
@@ -454,7 +453,7 @@ test('provides real Explore and Stats views and opens interpretation before the 
   await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
   await expect(dialog).not.toBeVisible();
 
-  await page.getByRole('button', { name: 'Stats' }).click();
+  await page.getByRole('button', { name: 'Stats', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Stats across the map' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Category signals' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Location signals' })).toBeVisible();
@@ -572,45 +571,52 @@ test('collects a complete unlawful-content notice and returns a reference', asyn
   });
 });
 
-test('pointer drag rotates the globe, pauses idle motion, and then resumes it', async ({ page }, testInfo) => {
+test('pointer flick gives the globe damped momentum before idle motion resumes', async ({ page }) => {
   await gotoApp(page);
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
+  await expect(globe).toHaveAttribute('data-physics', 'inertia-v1');
   const canvas = globe.locator('canvas');
   const box = await canvas.boundingBox();
   if (!box) throw new Error('Globe canvas has no bounding box');
 
-  await canvas.click({ position: { x: 120, y: 120 } });
+  const centerBefore = centerFrom(await globe.getAttribute('data-center'));
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error('Globe viewport size is unavailable');
+  const visibleCanvasBottom = Math.min(box.y + box.height, viewport.height);
+  const visibleCanvasHeight = visibleCanvasBottom - Math.max(0, box.y);
+  if (visibleCanvasHeight < 120) throw new Error('Globe canvas has no usable visible area');
+  const startX = box.x + box.width * 0.45;
+  const startY = Math.max(0, box.y) + visibleCanvasHeight * 0.5;
+  const endX = box.x + box.width * 0.62;
+  const endY = startY + Math.min(24, visibleCanvasHeight * 0.04);
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
   await expect(globe).toHaveAttribute('data-interacted', 'true');
   await expect(globe).toHaveAttribute('data-rotation-paused', 'true');
-  const centerBefore = centerFrom(await globe.getAttribute('data-center'));
-  if (testInfo.project.name === 'desktop') {
-    const start = { clientX: box.x + box.width * 0.45, clientY: box.y + box.height * 0.5 };
-    await globe.dispatchEvent('pointerdown', { ...start, pointerId: 77, isPrimary: true, button: 0, buttons: 1 });
-    await globe.dispatchEvent('pointermove', {
-      clientX: box.x + box.width * 0.62,
-      clientY: box.y + box.height * 0.52,
-      pointerId: 77,
-      isPrimary: true,
-      button: 0,
-      buttons: 1,
-    });
-    await globe.dispatchEvent('pointerup', {
-      clientX: box.x + box.width * 0.62,
-      clientY: box.y + box.height * 0.52,
-      pointerId: 77,
-      isPrimary: true,
-      button: 0,
-      buttons: 0,
-    });
-  } else {
-    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.5);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.52, { steps: 8 });
-    await page.mouse.up();
+  for (let step = 1; step <= 8; step += 1) {
+    const progress = step / 8;
+    await page.mouse.move(
+      startX + (endX - startX) * progress,
+      startY + (endY - startY) * progress,
+    );
+    await page.waitForTimeout(12);
   }
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const center = centerFrom(await globe.getAttribute('data-center'));
+    return longitudeDistance(centerBefore[0], center[0]);
+  }).toBeGreaterThan(0.2);
   const centerAfterDrag = centerFrom(await globe.getAttribute('data-center'));
-  expect(longitudeDistance(centerBefore[0], centerAfterDrag[0])).toBeGreaterThan(0.2);
+  await expect(globe).toHaveAttribute('data-motion', 'coasting');
+  const releaseSpeed = Number(await globe.getAttribute('data-angular-speed'));
+  expect(releaseSpeed).toBeGreaterThan(0.12);
+  await page.waitForTimeout(220);
+  const centerAfterCoast = centerFrom(await globe.getAttribute('data-center'));
+  const dampedSpeed = Number(await globe.getAttribute('data-angular-speed'));
+  expect(longitudeDistance(centerAfterDrag[0], centerAfterCoast[0])).toBeGreaterThan(0.05);
+  expect(dampedSpeed).toBeLessThan(releaseSpeed);
+  await expect(globe).toHaveAttribute('data-rotation-paused', 'true');
   await expect(globe).toHaveAttribute('data-rotation-paused', 'false', { timeout: 6_000 });
   const centerBeforeResume = centerFrom(await globe.getAttribute('data-center'));
   await page.waitForTimeout(250);
@@ -665,6 +671,34 @@ test('honors reduced motion for automatic globe movement', async ({ page }, test
   const centerAfter = centerFrom(await globe.getAttribute('data-center'));
   expect(longitudeDistance(centerBefore[0], centerAfter[0])).toBeLessThan(0.001);
   expect(Math.abs(centerBefore[1] - centerAfter[1])).toBeLessThan(0.001);
+
+  const box = await globe.locator('canvas').boundingBox();
+  if (!box) throw new Error('Globe canvas has no bounding box');
+  const start = { clientX: box.x + box.width * 0.45, clientY: box.y + box.height * 0.5 };
+  await globe.dispatchEvent('pointerdown', { ...start, pointerId: 91, isPrimary: true, button: 0, buttons: 1 });
+  await globe.dispatchEvent('pointermove', {
+    clientX: box.x + box.width * 0.58,
+    clientY: box.y + box.height * 0.52,
+    pointerId: 91,
+    isPrimary: true,
+    button: 0,
+    buttons: 1,
+  });
+  await globe.dispatchEvent('pointerup', {
+    clientX: box.x + box.width * 0.58,
+    clientY: box.y + box.height * 0.52,
+    pointerId: 91,
+    isPrimary: true,
+    button: 0,
+    buttons: 0,
+  });
+  await expect(globe).toHaveAttribute('data-motion', 'reduced');
+  await expect(globe).toHaveAttribute('data-angular-speed', '0.000');
+  const reducedCenter = centerFrom(await globe.getAttribute('data-center'));
+  await page.waitForTimeout(220);
+  const reducedCenterAfterWait = centerFrom(await globe.getAttribute('data-center'));
+  expect(longitudeDistance(reducedCenter[0], reducedCenterAfterWait[0])).toBeLessThan(0.001);
+  expect(Math.abs(reducedCenter[1] - reducedCenterAfterWait[1])).toBeLessThan(0.001);
 
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?run=reduced-${testInfo.project.name}`

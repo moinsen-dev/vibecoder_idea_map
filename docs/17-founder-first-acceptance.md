@@ -108,13 +108,18 @@ publication action. `--format=summary` emits a bounded 20-proposal preview.
 A `public_source` result means only “complete enough for human review,” never
 automatic publication or ownership proof.
 
-An active local account also exposes `Folder → public proposal` in the private
-account panel. The browser reads only project-root README/metadata/package
-descriptions, keeps folder names visibly marked as private context, and lets
-the user edit the proposed public title, summary, source, link, responsible
-party, relationship, and visibility. Nothing is selected by default. A
-proposal can be approved only after all minimum public fields exist, and any
-later edit removes that approval. Export creates a local
+An active local account exposes a dedicated full-screen Portfolio Command
+Center reached through the `Portfolio` navigation or the clearly labelled
+`Profil` menu. The personal profile, local corpus review, and project/
+organization trust controls are separate surfaces. The browser reads only
+project-root README/metadata/package descriptions, keeps folder names visibly
+marked as private context, and lets the user search, filter, sort, page through,
+and edit the proposed public title, summary, source, link, responsible party,
+relationship, and visibility. The master/detail layout renders only 25 rows per
+page and remains usable for the current 257-workspace inventory. Nothing is
+selected by default. A proposal can be approved only after all minimum public
+fields exist, and any later edit removes that approval. Bulk selection can mark
+records private but cannot bulk-approve or publish them. Export creates a local
 `idea-map-corpus-review-v1` manifest with `publicationPerformed: false`; it
 does not call a publication API.
 

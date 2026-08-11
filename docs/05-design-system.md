@@ -10,6 +10,8 @@ The accepted reference images are:
 - `mockup/reference/idea-map-mobile.png` at 853 × 1844.
 - `mockup/reference/idea-map-v2-1-desktop.png` at 1586 × 992;
 - `mockup/reference/idea-map-v2-1-mobile.png` at 853 × 1844.
+- `mockup/reference/idea-map-portfolio-command-center.png` at 1487 × 1058
+  for the authenticated founder portfolio workspace selected on 2026-08-10.
 
 They lock composition, hierarchy, palette character, open-canvas container
 model, globe prominence, and responsive intent. UI text remains code-native.
@@ -78,12 +80,15 @@ raster asset.
 ## Motion
 
 - Idle globe rotation is slow enough to feel ambient, not demonstrative.
-- Pointer or touch interaction pauses rotation immediately; an idle delay may
-  resume it.
+- Pointer or touch interaction pauses idle rotation immediately and maps drag
+  distance to the apparent sphere diameter. A release carries bounded angular
+  momentum, decays through friction, and softly reflects at the safe polar
+  camera limit before an idle delay resumes ambient rotation.
 - A new located idea creates two or three expanding rings over 8–12 seconds.
 - The synchronized feed row receives a brief chartreuse edge and wash.
-- `prefers-reduced-motion: reduce` disables idle rotation, expanding rings,
-  smooth scrolling, and nonessential transitions.
+- `prefers-reduced-motion: reduce` preserves direct manipulation but disables
+  idle rotation, release inertia, expanding rings, smooth scrolling, and
+  nonessential transitions.
 
 ## Visible-copy lock
 
@@ -97,7 +102,7 @@ Above the fold may contain only:
 - `Live`, `Explore`, `Stats`;
 - `Paste a link to an idea…` or the shorter mobile `Paste a link…`;
 - `Discover`;
-- `Sign in`, `Sign in to submit`, `Complete setup`, or `Verified` as the
+- `Sign in`, `Sign in to submit`, `Complete setup`, or `Profil` as the
   mutually exclusive account action;
 - `Verified account required · Browsing stays public` or the active-member
   trust helper;
@@ -111,6 +116,9 @@ comments, or decorative dashboard jargon may be introduced.
 
 - Account state belongs in the quiet header and submission state, not a large
   profile dashboard.
+- The authenticated header action is labelled `Profil` and shows the current
+  member name as secondary text. Email verification is a quiet status inside
+  the profile surface, never the button's primary name.
 - Verified-member, verified-claim, AI-interpretation, and promotion signals
   must have distinct text, semantics, and accessible names.
 - Needs and offers use compact intent labels in the feed and detail view.
@@ -119,3 +127,21 @@ comments, or decorative dashboard jargon may be introduced.
   explicitly labelled; it cannot imitate a newly discovered project.
 - Public profiles, open messaging, comments, votes, and popularity counters are
   not authorized visual components.
+
+## Founder portfolio workspace
+
+The founder-first local corpus review is a separate full-screen private
+workspace; it is not embedded inside the profile dialog and does not replace
+the public map. Its desktop composition uses three persistent regions:
+
+- a narrow saved-view rail with the local folder action, search, filters, and
+  status counts;
+- a dense, paginated project master list sized for hundreds of records;
+- one detail inspector that keeps private folder evidence visibly separate
+  from editable public fields and the explicit local approval action.
+
+The profile dialog contains only the current identity, account state, policy
+activation/deletion controls, and links to the Portfolio and Project Trust
+workspaces. Creator claims and organizations live in the separate Project
+Trust workspace. Folder approvals remain local, are never bulk-publication
+actions, and are reset when an approved public field changes.
