@@ -10,7 +10,10 @@ Stand 2026-12-19 (`release/schema3-v1`, nicht gepusht):
 - Migrationsprobe mit dem Live-Backup vom 2026-08-21: Schema 2 → 3, Ideen und Revisionen unverändert, neues Backup mit Manifest, SHA-256 und `integrity_check` ok.
 - Alter Tunnel `idea-map-headscale` wurde am 2026-08-22 gelöscht. Neuer, lokal verwalteter Tunnel `idea-map-ax41` (`650fda1f-8c51-4eb4-9900-edd4d4e6e25c`); `cloudflared` bekommt den Ursprung per `--url http://app:3000` (`98c7fb8`). DNS für `ideamap.moinsen.dev` zeigt noch nicht darauf: Live-Änderung, erst nach Rechtsfreigabe.
 - Secrets in Secretariat `moinsen/idea-map/production` (tunnel_token, turnstile_secret, client_hash_secret neu erzeugt), Profil `idea-map`. Turnstile-Widget „Idea Map submissions“ und Access-App „Idea Map account actions“ existieren weiter.
-- Ziel-Host AX41: `/opt/idea-map` braucht einmal root (`sudo install -d -o udi -g udi -m 750 /opt/idea-map`); Port 3000 ist belegt, `APP_PORT=3110` verwenden.
+- AX41 läuft nicht-öffentlich (2026-12-19): Stack unter `~/idea-map` (Benutzer udi, kein root nötig), `.env.production` per `secretariat inject` (0600), nur `app` und `ollama` gestartet, `cloudflared` aus. App auf `127.0.0.1:3110`, Health ok, Live-Backup vom 2026-08-21 eingespielt und auf Schema 3 migriert (1 Idee, 1 Revision, integrity ok), Host-Backup in `~/idea-map/backups`.
+- Falle: Compose-Volumes heißen fest `idea-map-data` / `idea-map-ollama-data` (nicht `idea-map_…`). Restore immer in `idea-map-data`.
+- KI auf AX41-CPU: `qwen2.5:3b` im Container 20/20 im Korpus, zweimal, ca. 19 s je Fall (372 s gesamt), Ollama 2,6 GB RAM. Modellwahl für später: Recherche-Sitzung `docs/research/…-ax41-lokales-modell.md`.
+- Livegang danach: Rechtsfreigabe → Textänderungen → DNS `ideamap.moinsen.dev` auf Tunnel `idea-map-ax41` → `up -d cloudflared` → öffentliche Prüfung.
 - Rechtliche Entscheidungen offen: `docs/19-rechtliche-entscheidungsvorlage.md`.
 
 ## Executive state
