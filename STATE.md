@@ -2,6 +2,17 @@
 
 Last updated: 2026-08-10, Europe/Berlin.
 
+## Übergabe
+
+Stand 2026-12-19 (`release/schema3-v1`, nicht gepusht):
+
+- Sicherheits-Lockfile eingespielt (`ec9156e`): `npm audit` 0, `npm run check` 79/79, e2e 26 passed / 2 skipped.
+- Migrationsprobe mit dem Live-Backup vom 2026-08-21: Schema 2 → 3, Ideen und Revisionen unverändert, neues Backup mit Manifest, SHA-256 und `integrity_check` ok.
+- Alter Tunnel `idea-map-headscale` wurde am 2026-08-22 gelöscht. Neuer, lokal verwalteter Tunnel `idea-map-ax41` (`650fda1f-8c51-4eb4-9900-edd4d4e6e25c`); `cloudflared` bekommt den Ursprung per `--url http://app:3000` (`98c7fb8`). DNS für `ideamap.moinsen.dev` zeigt noch nicht darauf: Live-Änderung, erst nach Rechtsfreigabe.
+- Secrets in Secretariat `moinsen/idea-map/production` (tunnel_token, turnstile_secret, client_hash_secret neu erzeugt), Profil `idea-map`. Turnstile-Widget „Idea Map submissions“ und Access-App „Idea Map account actions“ existieren weiter.
+- Ziel-Host AX41: `/opt/idea-map` braucht einmal root (`sudo install -d -o udi -g udi -m 750 /opt/idea-map`); Port 3000 ist belegt, `APP_PORT=3110` verwenden.
+- Rechtliche Entscheidungen offen: `docs/19-rechtliche-entscheidungsvorlage.md`.
+
 ## Executive state
 
 This branch is the isolated V1/schema-3 release candidate. It was reconstructed
