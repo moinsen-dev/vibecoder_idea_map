@@ -1,0 +1,12 @@
+{"id":"liva.team","chars":4317,"expected":"publish","actual":"publish","ok":true,"sec":38.754}
+{"id":"kajuto.com","chars":12000,"expected":"publish","actual":"publish","ok":true,"sec":63.658}
+{"id":"tinideas.app","chars":8523,"expected":"publish","actual":"publish","ok":true,"sec":67.766}
+{"id":"testerpaykit.com","chars":7743,"expected":"publish","actual":"publish","ok":true,"sec":46.948}
+{"id":"secretariat.moinsen.dev","chars":12000,"expected":"publish","actual":"publish","ok":true,"sec":62.512}
+{"id":"feedbackcafe.app","chars":6388,"expected":"publish","actual":"publish","ok":true,"sec":70.553}
+{"id":"umkreis.moinsen.dev","chars":12000,"expected":"publish","actual":"publish","ok":true,"sec":76.889}
+{"id":"adventurist.moinsen.dev_de_","chars":1805,"expected":"publish","actual":"publish","ok":true,"sec":21.969}
+{"id":"bonblick.app","chars":9624,"expected":"publish","actual":"publish","ok":true,"sec":58.075}
+{"id":"kinpal.app","chars":12000,"expected":"publish","actual":"publish","ok":true,"sec":68.867}
+{"id":"cenavo.app","chars":6296,"expected":"publish","actual":"publish","ok":true,"sec":54.337}
+{"model":"qwen3.5-4b-spec-ngram","cases":11,"failed":0}

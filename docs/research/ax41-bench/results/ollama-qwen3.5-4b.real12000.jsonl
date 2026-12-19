@@ -1,0 +1,12 @@
+{"id":"liva.team","chars":4317,"expected":"publish","actual":"publish","ok":true,"sec":46.154}
+{"id":"kajuto.com","chars":12000,"expected":"publish","actual":"error: The local model timed out; the submission remains unpublished.","ok":false,"sec":90.001}
+{"id":"tinideas.app","chars":8523,"expected":"publish","actual":"publish","ok":true,"sec":67.27}
+{"id":"testerpaykit.com","chars":7743,"expected":"publish","actual":"publish","ok":true,"sec":71.918}
+{"id":"secretariat.moinsen.dev","chars":12000,"expected":"publish","actual":"error: The local model timed out; the submission remains unpublished.","ok":false,"sec":90.002}
+{"id":"feedbackcafe.app","chars":6388,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":80.221}
+{"id":"umkreis.moinsen.dev","chars":12000,"expected":"publish","actual":"error: The local model timed out; the submission remains unpublished.","ok":false,"sec":90.001}
+{"id":"adventurist.moinsen.dev_de_","chars":1805,"expected":"publish","actual":"publish","ok":true,"sec":34.845}
+{"id":"bonblick.app","chars":9624,"expected":"publish","actual":"publish","ok":true,"sec":79.477}
+{"id":"kinpal.app","chars":12000,"expected":"publish","actual":"publish","ok":true,"sec":83.604}
+{"id":"cenavo.app","chars":6296,"expected":"publish","actual":"publish","ok":true,"sec":53.971}
+{"model":"qwen3.5:4b","cases":11,"failed":4}

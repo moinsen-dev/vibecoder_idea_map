@@ -1,0 +1,12 @@
+{"id":"liva.team","chars":4317,"expected":"publish","actual":"publish","ok":true,"sec":55.025}
+{"id":"kajuto.com","chars":12000,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":82.411}
+{"id":"tinideas.app","chars":8523,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":72.157}
+{"id":"testerpaykit.com","chars":7743,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":67.466}
+{"id":"secretariat.moinsen.dev","chars":12000,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":83.322}
+{"id":"feedbackcafe.app","chars":6388,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":67.302}
+{"id":"umkreis.moinsen.dev","chars":12000,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":83.755}
+{"id":"adventurist.moinsen.dev_de_","chars":1805,"expected":"publish","actual":"publish","ok":true,"sec":43.641}
+{"id":"bonblick.app","chars":9624,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":78.737}
+{"id":"kinpal.app","chars":12000,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":89.91}
+{"id":"cenavo.app","chars":6296,"expected":"publish","actual":"publish","ok":true,"sec":54.94}
+{"model":"gemma4-e4b","cases":11,"failed":8}
