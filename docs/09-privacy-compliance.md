@@ -79,8 +79,8 @@ published person data, or retention requires a same-release text review.
   or standard contractual clauses from the current DPA during each annual
   review.
 - The checked-in local targets are native Ollama with `qwen3.5:4b-mlx` on the
-  development Mac and Ollama with `qwen3.5:4b` inside the private production
-  Compose network. The last verified live production model is still
+  development Mac and Ollama with `gemma4-e2b-ax41` (Gemma 4 E2B, Apache 2.0) inside the private
+  production Compose network. The last verified live production model is still
   `qwen2.5:3b`; see `STATE.md`. No variant sends source text to a third party.
   Checked-in Docker configuration also sets `OLLAMA_NO_CLOUD=1` so Ollama cloud
   models and web search are unavailable in that runtime.

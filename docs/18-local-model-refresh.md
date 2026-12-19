@@ -10,8 +10,10 @@ Idea Map now has two explicit local-model targets:
 
 - `qwen3.5:4b-mlx` for native Ollama on Apple silicon, reached by the app
   container through `host.docker.internal` in `compose.mac.yaml`;
-- `qwen3.5:4b` for the private Ollama service in normal and production Docker
-  Compose.
+- `gemma4-e2b-ax41` for the private Ollama service in normal and production
+  Docker Compose (2026-12-19 update; replaces `qwen3.5:4b`, which cannot meet the
+  90-second boundary on the CPU-only AX41: see
+  `docs/research/2026-12-19-ax41-lokales-modell.md`).
 
 The Mac target passed the full decision corpus and the authenticated
 publication smoke. The Docker target is installed and its checked-in default is
@@ -37,9 +39,10 @@ by Idea Map's MIT license. Both selected Qwen 3.5 variants receive only bounded
 extracted source text, have no tools or network access, run with thinking
 disabled and temperature zero, and must return the existing strict JSON schema.
 
-The Docker runtime is pinned to official `ollama/ollama:0.32.5` at multi-arch
+The Docker runtime is pinned to official `ollama/ollama:0.40.22` at multi-arch
 registry digest
-`sha256:4dea9fb511947e24a84237bb636b0203abcb2ff0d3fbc7b4ff865deb91362131`.
+`sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06`
+(updated 2026-12-19; 0.32.5 was never tested with Gemma 4).
 It sets `OLLAMA_NO_CLOUD=1`, disabling Ollama cloud models and web search in
 the container runtime.
 The previous `0.15.4` image could not pull Qwen 3.5 and failed closed with an
@@ -67,7 +70,8 @@ case to match, so a full run requires 20/20 rather than allowing 18/20.
 
 On the exact proposed Linux host or candidate container:
 
-1. confirm the pinned Ollama image and `qwen3.5:4b` artifact;
+1. confirm the pinned Ollama image and the `gemma4-e2b-ax41` artifact
+   (`deploy/ollama/gemma4-e2b-ax41.Modelfile`);
 2. run all 20 cases with `AI_TIMEOUT_MS=90000` and require 20/20 with no
    malformed output, schema error, or timeout;
 3. record warm latency and peak memory;
@@ -85,7 +89,7 @@ AI_TIMEOUT_MS=90000 \
 npm run ai:eval
 ```
 
-The Docker verification profile selects `qwen3.5:4b` by default:
+The Docker verification profile selects `gemma4-e2b-ax41` by default:
 
 ```bash
 CLIENT_HASH_SECRET=test-only-model-eval-secret-at-least-32 \
@@ -106,3 +110,16 @@ daemon, but is an operator decision because it also affects other applications
 using that Ollama installation. Ollama documents `OLLAMA_NO_CLOUD=1` and the
 equivalent `disable_ollama_cloud` server setting in its
 [official FAQ](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+## 2026-12-19 update: Docker target moved to `gemma4-e2b-ax41`
+
+Measured on the Hetzner AX41 (Ryzen 5 3600, CPU only, no GPU), `qwen3.5:4b`
+passes the 20-case corpus but misses the 90-second boundary on real landing
+pages (prompt processing about 53 tokens/s). `gemma4-e2b-ax41` passes the
+corpus 20/20 and all 11 real pages in 10 to 31 seconds when the app allows at
+most three ideas, 800 output tokens and 12 000 characters of source text (all
+three now implemented). Ollama is pinned to 0.40.22, the only version tested
+with Gemma 4. The Docker release gate above still has to be repeated on the
+AX41 with the final stack; the measurements are evidence for the choice, not
+the gate result. Full data, losers and caveats:
+`docs/research/2026-12-19-ax41-lokales-modell.md`.

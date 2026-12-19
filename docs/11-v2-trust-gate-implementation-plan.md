@@ -626,7 +626,7 @@ npm run release:rehearse-v2
 ```
 
 Container or release work additionally validates every applicable Compose
-file and repeats the real-model gates with `qwen3.5:4b` inside the exact target
+file and repeats the real-model gates with `gemma4-e2b-ax41` inside the exact target
 Docker topology. Database work additionally proves backup integrity, manifest/SHA-256,
 safe pruning, migration survival, and post-restore rights replay with
 disposable data.

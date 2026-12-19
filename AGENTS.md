@@ -70,7 +70,7 @@ explicit product and privacy decision.
 
 - Node.js 22+, React/Vite client, Express API, SQLite, Docker, and local Ollama
   are the supported baseline. The checked-in targets are `qwen3.5:4b-mlx` for
-  native macOS inference and `qwen3.5:4b` for Docker/Linux. The Docker target is
+  native macOS inference and `gemma4-e2b-ax41` (Gemma 4 E2B Q4_K_M, Modelfile in `deploy/ollama/`) for Docker/Linux. The Docker target is
   not release-approved until the exact deployment host passes the full corpus,
   publication, latency, and memory gates in `docs/18-local-model-refresh.md`.
 - Production AI and fetched source text stay on the private server. The model
@@ -136,7 +136,7 @@ npm run ai:eval
 ```
 
 For a Docker or deployment candidate, repeat the corpus with
-`OLLAMA_MODEL=qwen3.5:4b` inside the target container topology. A Mac-host MLX
+`OLLAMA_MODEL=gemma4-e2b-ax41` inside the target container topology. A Mac-host MLX
 pass does not prove the Docker gate.
 
 Browser work requires an actual browser flow at desktop and mobile widths.

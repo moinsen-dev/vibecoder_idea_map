@@ -54,7 +54,7 @@ inspection is not evidence of runtime behavior.
 - All golden-corpus results validate against the JSON schema.
 - All 20 curated concrete/reject/spam cases receive the expected publication
   decision with temperature zero and the selected pinned local model. The Mac
-  target is `qwen3.5:4b-mlx`; the Docker/Linux target is `qwen3.5:4b`, and each
+  target is `qwen3.5:4b-mlx`; the Docker/Linux target is `gemma4-e2b-ax41`, and each
   shipped topology must pass independently inside the 90-second job boundary.
 - Missing or timed-out Ollama returns an explicit unavailable state and does
   not silently use an external provider.

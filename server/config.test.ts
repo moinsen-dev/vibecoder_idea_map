@@ -16,7 +16,7 @@ const production = {
 
 describe('production configuration', () => {
   it('defaults to the Docker Qwen 3.5 model', () => {
-    expect(loadConfig({ NODE_ENV: 'test' }).ollamaModel).toBe('qwen3.5:4b');
+    expect(loadConfig({ NODE_ENV: 'test' }).ollamaModel).toBe('gemma4-e2b-ax41');
   });
 
   it('requires a private client hash secret', () => {

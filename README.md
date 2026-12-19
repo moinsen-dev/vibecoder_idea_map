@@ -70,7 +70,7 @@ Open `http://localhost:3000`. Inspect health with:
 curl --fail http://localhost:3000/api/health
 ```
 
-The setup profile downloads the pinned `qwen3.5:4b` open-weight model once into
+The setup profile downloads the open-weight Gemma 4 E2B model (`gemma4-e2b-ax41`, built from `deploy/ollama/gemma4-e2b-ax41.Modelfile`) once into
 the `ollama-data` volume. Normal starts do not redownload it. Ollama itself is
 pinned by version and registry digest, and its cloud features are disabled with
 `OLLAMA_NO_CLOUD=1`. This fully containerized path is intended

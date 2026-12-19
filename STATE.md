@@ -4,6 +4,18 @@ Last updated: 2026-12-19, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-19 (same branch, uncommitted): the Docker/Linux model target moved from
+`qwen3.5:4b` to `gemma4-e2b-ax41` after measurements on the Hetzner AX41
+(`docs/research/2026-12-19-ax41-lokales-modell.md`). Ollama image pinned to
+0.40.22, `OLLAMA_NUM_PARALLEL=1`; `ideas.maxItems` 3, `num_predict` 800, source
+text limit 12 000 characters. `npm run check` is green (138 tests). Final stack
+(Ollama 0.40.22 on the AX41, Modelfile from the repo, app code as checked in):
+`npm run ai:eval` 20/20, 11 real landing pages 11/11 in 10 to 31 s (run from the
+Mac against the AX41 over the Tailnet). Not yet run: `npm run ai:publication`
+(config rejects a non-local Ollama host by design, so it has to run inside the
+AX41 container topology) and the Idea Map restart there (the peer session owns
+it). Raw results: `docs/research/ax41-bench/results/final-*`.
+
 2026-12-19 (branch `agent/security-deps-2026-12`, local only, not pushed or
 deployed): every dependency raised to its latest release except
 `@types/node`, which deliberately stays on 24 while the runtime is Node 22.
