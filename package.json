@@ -21,7 +21,9 @@
     "privacy": "node dist-server/privacy-ops.js",
     "claim-proof:dev": "tsx server/claim-proof-response.ts",
     "claim-proof": "node dist-server/claim-proof-response.js",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "operator:dev": "tsx server/operator-ingest.ts",
+    "operator": "node dist-server/operator-ingest.js"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
