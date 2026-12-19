@@ -288,6 +288,11 @@ test('separates private folder names from user-approved publication proposals', 
 });
 
 test('renders the living map and publishes fixture ideas', async ({ page }, testInfo) => {
+  // A missing MapLibre worker still reports the map as ready but leaves the globe without land.
+  const mapErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /worker/i.test(message.text())) mapErrors.push(message.text());
+  });
   await gotoApp(page);
 
   await expect(page.getByText('IDEA MAP', { exact: true })).toBeVisible();
@@ -319,6 +324,7 @@ test('renders the living map and publishes fixture ideas', async ({ page }, test
   const centerAfterPublication = centerFrom(await globe.getAttribute('data-center'));
   expect(longitudeDistance(centerBeforePublication[0], centerAfterPublication[0])).toBeLessThan(0.08);
   expect(Math.abs(centerBeforePublication[1] - centerAfterPublication[1])).toBeLessThan(0.08);
+  expect(mapErrors).toEqual([]);
 });
 
 test('publishes an unlocated idea to the feed without creating a map point', async ({ page }, testInfo) => {

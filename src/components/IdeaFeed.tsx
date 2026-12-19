@@ -43,10 +43,11 @@ export function IdeaFeed({ ideas, latestId, onSelect }: IdeaFeedProps) {
           const color = colorForCategory(idea.category);
           return (
             <li className={idea.id === latestId ? 'is-latest' : ''} key={idea.id} style={{ '--idea-color': color } as React.CSSProperties}>
-              <button className="idea-row" type="button" onClick={() => onSelect(idea)} aria-label={`View AI interpretation for ${idea.title}`}>
+              <button className="idea-row" type="button" onClick={() => onSelect(idea)}>
                 <span className="idea-dot" aria-hidden="true" />
                 <span className="idea-copy">
                   <time dateTime={idea.publishedAt}>{relativeTime(idea.publishedAt)}</time>
+                  <span className="sr-only">View AI interpretation for </span>
                   <strong>{idea.title}</strong>
                   <span className="idea-meta">
                     <em>{idea.category}</em>

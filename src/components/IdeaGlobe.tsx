@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
+import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, Point, Position } from 'geojson';
@@ -21,6 +22,9 @@ interface IdeaGlobeProps {
 
 type Atlas = { objects: { countries: unknown } };
 type GlobeMotionState = 'idle' | 'dragging' | 'coasting' | 'paused' | 'reduced';
+
+// MapLibre 6 resolves its worker from a runtime URL that bundlers cannot follow; point it at the emitted asset.
+setWorkerUrl(maplibreWorkerUrl);
 
 const countries = feature(
   worldAtlas as Parameters<typeof feature>[0],
@@ -104,7 +108,7 @@ function createPulseElement(): HTMLDivElement {
 export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const pulseRef = useRef<maplibregl.Marker | null>(null);
+  const pulseRef = useRef<Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [interacted, setInteracted] = useState(false);
   const points = useMemo(() => pointCollection(ideas), [ideas]);
@@ -120,7 +124,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     container.dataset.angularSpeed = '0.000';
     const stageWidth = container.clientWidth;
     const globeZoom = Math.max(0.95, Math.min(2.7, 1.35 + Math.log2((stageWidth * 0.86) / 400)));
-    const map = new maplibregl.Map({
+    const map = new MapLibreMap({
       container: containerRef.current,
       style: {
         version: 8,
@@ -139,7 +143,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
       canvasContextAttributes: { antialias: true },
     });
     mapRef.current = map;
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
+    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-left');
 
     let animationFrame = 0;
     let resumeTimer = 0;
@@ -379,7 +383,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     if (containerRef.current) delete containerRef.current.dataset.pulseId;
     if (!coordinates) return;
     if (containerRef.current) containerRef.current.dataset.pulseId = latestId;
-    pulseRef.current = new maplibregl.Marker({ element: createPulseElement(), anchor: 'center' })
+    pulseRef.current = new Marker({ element: createPulseElement(), anchor: 'center' })
       .setLngLat(coordinates)
       .addTo(map);
     const timer = window.setTimeout(() => {

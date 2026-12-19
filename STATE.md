@@ -1,6 +1,43 @@
 # Idea Map Project State
 
-Last updated: 2026-08-11, Europe/Berlin.
+Last updated: 2026-12-19, Europe/Berlin.
+
+## Übergabe
+
+2026-12-19 (branch `agent/security-deps-2026-12`, local only, not pushed or
+deployed): every dependency raised to its latest release except
+`@types/node`, which deliberately stays on 24 while the runtime is Node 22.
+Major moves: vite 8 + `@vitejs/plugin-react` 6, vitest 5, TypeScript 7,
+concurrently 10, maplibre-gl 6, lucide-react 1, jsdom 31, helmet 9,
+better-sqlite3 13, jest-dom 8. `npm audit` reports zero vulnerabilities.
+
+Fixed while making the app run again:
+
+- maplibre-gl 6 has no default export and loads its worker from a runtime URL
+  bundlers cannot follow; `IdeaGlobe.tsx` now sets it via `setWorkerUrl` and a
+  `?url` import. Without it the globe renders without land while still
+  reporting `data-ready`; the map e2e test now fails on worker console errors.
+- Demo seeding crashed on restart (`UNIQUE submissions.canonical_url`) once
+  retention had replaced the `__seed__` client key with `expired:<id>`; the
+  check now matches the fixed seed IDs (regression test in
+  `retention.test.ts`).
+- axe 4.14 flags `label-content-name-mismatch` (WCAG 2.5.3) on idea rows; the
+  visible title is now part of the accessible name.
+
+Verified locally: `npm run check` (138/138, build), `npm run test:e2e`
+(41 passed, 2 skipped, 1 load-related timeout in the focus test that passes
+6/6 alone), `npm run ai:eval` with `qwen3.5:4b-mlx` 20/20 in about 60 s,
+`npm run ai:publication` with the real model, production build served with
+CSP and the globe visible, desktop and mobile browser checks.
+
+Local dev notes: Vite 8 allows only one dev server per project, so stop
+`npm run dev` before `npm run test:e2e`. On this Mac port 3000 belongs to
+another service; `.claude/launch.json` runs the API on 3100. npm 10.9.8
+crashes on this tree (`reading 'edgesOut'`); use `npx npm@11` for lockfile
+changes, then `npm ci`.
+
+Nothing here changes the release boundary below: no push, no deploy, and the
+legal, deployment, and claim gates remain open.
 
 ## Executive state
 
