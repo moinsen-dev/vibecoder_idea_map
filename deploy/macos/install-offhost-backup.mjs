@@ -15,8 +15,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LABEL = 'dev.moinsen.idea-map-offhost-backup';
-const REMOTE_HOST = 'root@ubuntu-16gb-nbg1-1.tail7979ee.ts.net';
-const REMOTE_DIRECTORY = '/opt/idea-map/backups';
+const REMOTE_HOST = 'udi@ubuntu-resolute-latest-amd64-base';
+const REMOTE_DIRECTORY = '/home/udi/idea-map/backups';
 
 function xmlEscape(value) {
   return value

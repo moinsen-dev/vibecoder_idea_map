@@ -24,8 +24,8 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const SNAPSHOT_PATTERN = /^idea-map-\d{8}T\d{6}Z\.sqlite$/;
-const DEFAULT_REMOTE_HOST = 'root@ubuntu-16gb-nbg1-1.tail7979ee.ts.net';
-const DEFAULT_REMOTE_DIRECTORY = '/opt/idea-map/backups';
+const DEFAULT_REMOTE_HOST = 'udi@ubuntu-resolute-latest-amd64-base';
+const DEFAULT_REMOTE_DIRECTORY = '/home/udi/idea-map/backups';
 const DEFAULT_DESTINATION = join(
   homedir(),
   'Library',
