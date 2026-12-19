@@ -1,0 +1,287 @@
+{
+  "decision": {
+    "decided_at": "2026-11-10T06:47:51Z",
+    "reason": "Decided by you",
+    "retired_before": false,
+    "review_at": "2027-02-08T06:47:51Z",
+    "source": "user",
+    "verdict": "park"
+  },
+  "git": {
+    "github_url": "https://github.com/moinsen-dev/vibecoder_idea_map",
+    "has_uncommitted_changes": false,
+    "is_repo": true
+  },
+  "project_path": "/Users/udi/work/moinsen/ideas/vibecoder_idea_map",
+  "pumuckl_version": 1,
+  "report": {
+    "accent": "#2E8B7A",
+    "ai_note": "Technisch gesund nach 130 Tagen: Typecheck, 137/137 Unit-Tests und Build grün. Schulden sind 9 Prod-Schwachstellen (2 kritisch) mit verfügbaren Fixes; der Rest bis live sind Owner-Gates (Rechtsprüfung, Deploy-Freigabe, Claim auf echter Domain).",
+    "ai_suggestion": "Erst `npm audit fix` mit Express 5.3 und maplibre 5.24.2, dann `npm run check` und `npm run test:e2e`; danach Branch nach develop mergen und STATE.md aktualisieren.",
+    "effort_to_complete": 40,
+    "impact": 65,
+    "overall_gem_score": 66,
+    "progress": 80,
+    "re_entry_action": "Sicherheits-Updates einspielen (npm audit fix, Express 5.3.0, maplibre-gl 5.24.2) und mit npm run check plus test:e2e belegen.",
+    "re_entry_effort": "ca. 20 Min",
+    "re_entry_why": "Code steht und läuft; die einzigen agentlösbaren Blocker vor jedem Deploy sind zwei kritische Abhängigkeitslücken (proxy-addr trifft den HMAC-Rate-Limit-Key).",
+    "recency": 20,
+    "resumption_ease": 80,
+    "vision": "Eine gemeinnützige, selbst gehostete Live-Karte konkreter Apps, Tools und Experimente aus öffentlichen Links – komplett ohne bezahlte KI, Tracking oder Karten-APIs.",
+    "score_breakdown": [
+      {
+        "k": "Installation",
+        "v": 95,
+        "c": "#2E8B57"
+      },
+      {
+        "k": "Typecheck",
+        "v": 100,
+        "c": "#2E8B57"
+      },
+      {
+        "k": "Unit-Tests 137/137",
+        "v": 100,
+        "c": "#2E8B57"
+      },
+      {
+        "k": "Build",
+        "v": 95,
+        "c": "#2E8B57"
+      },
+      {
+        "k": "Abhängigkeiten",
+        "v": 45,
+        "c": "#E67E22"
+      },
+      {
+        "k": "Architektur",
+        "v": 75,
+        "c": "#2E8B57"
+      },
+      {
+        "k": "Weg zum Release",
+        "v": 40,
+        "c": "#C0392B"
+      }
+    ],
+    "last_state": [
+      {
+        "msg": "Adopt Qwen 3.5 local model split (99b2361)",
+        "meta": "2026-08-11 · Branch agent/add-mit-license-and-model-review, gepusht, 2 vor develop",
+        "wip": false
+      },
+      {
+        "msg": "Add MIT license and model refresh plan (7470ab6)",
+        "meta": "2026-08-11",
+        "wip": false
+      },
+      {
+        "msg": "Gesundheitscheck 2026-12-19: npm ci 11 s, Typecheck 0 Fehler, 137/137 Tests, Build 3,9 s",
+        "meta": "e2e, Docker, ai:eval nicht geprüft",
+        "wip": false
+      }
+    ],
+    "threads": [
+      {
+        "icon": "shield",
+        "c": "#C0392B",
+        "t": "9 Prod-Schwachstellen, 2 kritisch",
+        "s": "proxy-addr (IP-Spoofing trifft Rate-Limit-HMAC) und maplibre-gl (XSS-Sanitizer). Fix per npm audit fix; docs/security-review.md behauptet noch 0."
+      },
+      {
+        "icon": "scale",
+        "c": "#C0392B",
+        "t": "Rechtsprüfung offen (docs/14)",
+        "s": "Owner-Gate: Art. 13/14, DSA, KI-Verordnung, Verarbeiterverzeichnis. Ohne sie kein Deploy."
+      },
+      {
+        "icon": "server",
+        "c": "#C0392B",
+        "t": "Produktion steht auf Schema 2",
+        "s": "Release-Kandidat ist release/schema3-v1, nie develop. Live-Stand zuletzt 2026-08-09 geprüft."
+      },
+      {
+        "icon": "shield-check",
+        "c": "#E67E22",
+        "t": "Claim-Beweis auf echter Domain (F1)",
+        "s": "Responder fertig, braucht Deploy und echten Challenge-Durchlauf."
+      },
+      {
+        "icon": "list-checks",
+        "c": "#E67E22",
+        "t": "Korpus: 257 Workspaces, 0 freigegeben",
+        "s": "Ingestion-Vertrag für 10er-Canary fehlt (agentlösbar); Freigabe je Projekt bleibt beim Owner."
+      },
+      {
+        "icon": "cpu",
+        "c": "#E67E22",
+        "t": "Docker-Modell qwen3.5:4b nicht freigegeben",
+        "s": "CPU-VM im 90-s-Timeout; 20/20 auf Zielhardware fehlt, qwen2.5:3b bleibt Rollback."
+      },
+      {
+        "icon": "database",
+        "c": "#7F8C8D",
+        "t": "God-Module server/database.ts",
+        "s": "2636 Zeilen, rund 82 Methoden; vor weiteren V2-Stufen nach Domänen teilen."
+      },
+      {
+        "icon": "trash",
+        "c": "#7F8C8D",
+        "t": "Repo-Ballast rund 30 MB",
+        "s": "output/, mockup/, prototypes/, agentic-testing-Logs im öffentlichen Repo; Logs auf interne Hostnamen prüfen."
+      }
+    ],
+    "roadmap": [
+      {
+        "t": "Sicherheits-Updates und Grün-Beweis",
+        "d": "npm audit fix (Express 5.3.0, maplibre-gl 5.24.2, compression, zod), dann npm run check und npm run test:e2e; security-review.md neu datieren.",
+        "tag": "AGENT",
+        "next": true
+      },
+      {
+        "t": "Branch mergen, STATE.md auf heute",
+        "d": "agent/add-mit-license-and-model-review (2 Commits) per PR nach develop; Live-Angaben von August neu prüfen.",
+        "tag": "AGENT",
+        "next": false
+      },
+      {
+        "t": "Ingestion-Vertrag für die 10er-Canary (F4)",
+        "d": "Authentifizierter Serverpfad für freigegebene Manifest-Einträge durch Abruf und lokale KI, gleiche Limits und Provenienz, kein öffentlicher Bulk-Endpunkt.",
+        "tag": "AGENT",
+        "next": false
+      },
+      {
+        "t": "Rechtsprüfung abschließen",
+        "d": "Entscheidungen in docs/14 treffen und qualifizierte Prüfung beauftragen; Agent bereitet Fragenliste vor.",
+        "tag": "OWNER",
+        "next": false
+      },
+      {
+        "t": "schema3-v1 deployen und öffentlich prüfen",
+        "d": "Nach Rechtsfreigabe und Deploy-Autorisierung: Backup, Migration 2→3, Legal/Report/Turnstile auf Desktop und Mobil, Rollback-Snapshot.",
+        "tag": "OWNER",
+        "next": false
+      },
+      {
+        "t": "Claim live (F1/F2), danach V2.1 und Batch",
+        "d": "Echter Claim auf ideamap.moinsen.dev, ein Projekt durch den Loop; später Docker-Modell-Gate, V2.1-Rechtstexte, Batch-Import.",
+        "tag": "LATER",
+        "next": false
+      }
+    ],
+    "architecture": [
+      {
+        "lbl": "Client (React 19 + Vite)",
+        "mods": [
+          "App.tsx",
+          "IdeaGlobe, IdeaFeed, ExploreView, StatsView, IdeaDetail",
+          "AccountPanel, TrustCenter, TrustWorkspace",
+          "CorpusReview (browser-lokal)",
+          "api.ts, styles.css"
+        ]
+      },
+      {
+        "lbl": "HTTP-API (Express 5)",
+        "mods": [
+          "app.ts (rund 30 Routen)",
+          "index.ts (Worker)",
+          "config.ts (fail-closed)",
+          "events.ts (SSE)"
+        ]
+      },
+      {
+        "lbl": "Sicherheit und Zugang",
+        "mods": [
+          "auth.ts (Access-JWT via jose)",
+          "csrf.ts",
+          "turnstile.ts",
+          "abuse.ts + ip.ts (HMAC-Keys)",
+          "url-policy.ts (SSRF)"
+        ]
+      },
+      {
+        "lbl": "Ingestion-Pipeline",
+        "mods": [
+          "fetcher.ts (DNS-Pinning, Limits)",
+          "extract.ts (Readability)",
+          "processor.ts",
+          "ai.ts + ai-schema.ts (Ollama qwen3.5)"
+        ]
+      },
+      {
+        "lbl": "Trust-Domäne V2.1 (lokal)",
+        "mods": [
+          "member-service.ts",
+          "claim-proof.ts",
+          "organization-proof.ts",
+          "operator-commands.ts",
+          "rights-replay.ts"
+        ]
+      },
+      {
+        "lbl": "Persistenz",
+        "mods": [
+          "database.ts (2636 Zeilen)",
+          "migrations.ts (Schema 3–7, Checksummen)",
+          "SQLite (better-sqlite3)",
+          "backup.ts"
+        ]
+      },
+      {
+        "lbl": "Betrieb",
+        "mods": [
+          "privacy-ops.ts",
+          "corpus-audit.ts",
+          "ai-corpus.ts",
+          "v2-release-rehearsal.ts",
+          "Dockerfile, compose*.yaml, deploy/"
+        ]
+      }
+    ],
+    "stack": [
+      {
+        "n": "TypeScript / Node 22",
+        "p": "78%"
+      },
+      {
+        "n": "React 19 + Vite",
+        "p": "12%"
+      },
+      {
+        "n": "CSS",
+        "p": "4%"
+      },
+      {
+        "n": "SQLite",
+        "p": "3%"
+      },
+      {
+        "n": "Docker / Compose",
+        "p": "2%"
+      },
+      {
+        "n": "Ollama (qwen3.5)",
+        "p": "1%"
+      }
+    ],
+    "history": [
+      "2026-08-08 V2-Produktvertrag freigegeben",
+      "2026-08-09 V2.1 lokaler Release-Kandidat (Schema 7)",
+      "2026-08-10 Founder-first-Leiter gewählt, Portfolio Command Center",
+      "2026-08-11 MIT-Lizenz, Qwen-3.5-Split",
+      "2026-11-10 geparkt (Prüfung 2027-02-08)",
+      "2026-12-19 Deep-Dive: gesund, Abhängigkeits-Sicherheit offen"
+    ]
+  },
+  "retired": true,
+  "scoring": {
+    "ai_note": "Technisch gesund nach 130 Tagen: Typecheck, 137/137 Unit-Tests und Build grün. Schulden sind 9 Prod-Schwachstellen (2 kritisch) mit verfügbaren Fixes; der Rest bis live sind Owner-Gates (Rechtsprüfung, Deploy-Freigabe, Claim auf echter Domain).",
+    "ai_suggestion": "Erst `npm audit fix` mit Express 5.3 und maplibre 5.24.2, dann `npm run check` und `npm run test:e2e`; danach Branch nach develop mergen und STATE.md aktualisieren.",
+    "effort_to_complete": 40,
+    "impact": 65,
+    "overall_gem_score": 66,
+    "progress": 80,
+    "recency": 20
+  }
+}
