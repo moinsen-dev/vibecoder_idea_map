@@ -1,5 +1,5 @@
 export type IdeaType = 'app' | 'tool' | 'automation' | 'experiment' | 'other';
-export type AppView = 'live' | 'explore' | 'stats' | 'portfolio' | 'trust';
+export type AppView = 'live' | 'explore' | 'stats' | 'mine' | 'portfolio' | 'trust';
 
 export interface Idea {
   id: string;
@@ -19,7 +19,7 @@ export interface Idea {
   publishedAt: string;
   trust: {
     submission: 'legacy_unverified_submitter' | 'verified_member_submitter';
-    interpretation: 'ai_generated';
+    interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
 }
@@ -124,3 +124,51 @@ export type SubmissionState =
   | { kind: 'processing'; message: string }
   | { kind: 'published'; message: string }
   | { kind: 'rejected' | 'unreadable' | 'limited' | 'unavailable' | 'error'; message: string };
+
+export interface CountBucket { key: string; count: number }
+
+/** Server-side statistics over every published idea (GET /api/stats). */
+export interface StatsDetail {
+  totalIdeas: number;
+  countries: number;
+  today: number;
+  cities: number;
+  thisWeek: number;
+  unlocated: number;
+  byType: CountBucket[];
+  byCategory: CountBucket[];
+  byCountry: CountBucket[];
+  byCity: Array<CountBucket & { country: string }>;
+  topTags: CountBucket[];
+  weekly: Array<{ weekStart: string; count: number }>;
+  newestCountries: Array<{ country: string; firstSeenAt: string }>;
+}
+
+/** Explore filters; every field maps 1:1 to a GET /api/ideas query parameter. */
+export interface ExploreFilter {
+  q?: string;
+  type?: IdeaType;
+  category?: string;
+  country?: string;
+  city?: string;
+  tag?: string;
+}
+
+export interface MemberIdea extends Idea {
+  visibility: 'published' | 'archived';
+  archivedBy: 'operator' | 'submitter' | null;
+  revision: number;
+  canManage: boolean;
+}
+
+export interface MemberSubmission {
+  id: string;
+  url: string;
+  sourceDomain: string;
+  status: string;
+  reason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  ideas: MemberIdea[];
+  refresh: { status: 'queued' | 'processing' | 'updated' | 'unchanged' | 'failed'; resultCode: string | null; updatedAt: string } | null;
+}

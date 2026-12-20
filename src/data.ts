@@ -13,3 +13,26 @@ export function colorForCategory(category: string): string {
   const hash = [...category].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   return colors[hash % colors.length];
 }
+
+export const ideaTypes = ['app', 'tool', 'automation', 'experiment', 'other'] as const;
+
+/** Globe, legend, feed and Explore all colour an idea by its type: five fixed colours a visitor can learn. */
+export const typeColors: Record<(typeof ideaTypes)[number], string> = {
+  app: '#ceff28',
+  tool: '#63d5f3',
+  automation: '#ff7668',
+  experiment: '#9d8cff',
+  other: '#ffd966',
+};
+
+export const typeLabels: Record<(typeof ideaTypes)[number], string> = {
+  app: 'Apps',
+  tool: 'Tools',
+  automation: 'Automations',
+  experiment: 'Experiments',
+  other: 'Other',
+};
+
+export function colorForType(type: string): string {
+  return typeColors[type as keyof typeof typeColors] ?? typeColors.other;
+}

@@ -44,20 +44,10 @@ describe('production configuration', () => {
       .toBe('http://host.docker.internal:11434');
   });
 
-  it('requires complete Cloudflare Access and Turnstile configuration when enabled', () => {
+  it('requires complete Cloudflare Access configuration when enabled', () => {
     expect(() => loadConfig({ ...production, CLOUDFLARE_ACCESS_TEAM_DOMAIN: undefined }))
       .toThrow(/CLOUDFLARE_ACCESS_TEAM_DOMAIN/);
-    expect(() => loadConfig({ ...production, TURNSTILE_REQUIRED: '1' }))
-      .toThrow(/Turnstile/);
-    const config = loadConfig({
-      ...production,
-      TURNSTILE_REQUIRED: '1',
-      TURNSTILE_SITE_KEY: 'site-key',
-      TURNSTILE_SECRET: 'secret',
-      TURNSTILE_EXPECTED_HOSTNAMES: 'ideamap.moinsen.dev,localhost',
-    });
-    expect(config.authMode).toBe('cloudflare');
-    expect(config.turnstileHostnames).toEqual(['ideamap.moinsen.dev', 'localhost']);
+    expect(loadConfig(production).authMode).toBe('cloudflare');
   });
 
   it('fails closed for production auth/policy gaps and contains fixture auth', () => {

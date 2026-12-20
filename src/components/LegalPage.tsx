@@ -87,10 +87,10 @@ function Privacy() {
       </section>
 
       <section>
-        <h2>6. Cloudflare Turnstile</h2>
-        <p>Zum Schutz der Einreichungs- und Meldeformulare verwenden wir Cloudflare Turnstile. Turnstile verarbeitet nach Angaben von Cloudflare unter anderem IP-Adresse, TLS-Fingerprint, User-Agent, Sitekey und Herkunftsseite, um Menschen von automatisierten Zugriffen zu unterscheiden. Bei der serverseitigen Verifikation wird die IP-Adresse an Cloudflare übermittelt.</p>
-        <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Soweit Turnstile technisch erforderliche Informationen auf dem Endgerät nutzt, erfolgt dies nach § 25 Abs. 2 Nr. 2 TDDDG. Turnstile wird nicht zu Werbung oder Reichweitenmessung eingesetzt.</p>
-        <p><External href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</External></p>
+        <h2>6. Missbrauchsschutz, eigene Ideen und maschinelles Lesen</h2>
+        <p>Einreichungen sind nur mit einem aktivierten Mitgliedskonto möglich und durch Kontingente je Konto und je pseudonymisiertem Client-Schlüssel begrenzt; Meldungen bleiben ohne Konto möglich und sind je Client-Schlüssel begrenzt. Bei der Aktivierung eines Kontos prüfen wir den Domainteil der E-Mail-Adresse gegen eine lokal gespeicherte Liste bekannter Wegwerf-Anbieter; dabei werden keine Daten an Dritte übermittelt. Konten mit solchen Adressen können nicht aktiviert werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
+        <p>Wer eine Idee eingereicht hat, kann sie über das eigene Konto bearbeiten, die Quelle erneut analysieren lassen oder die Idee zurückziehen, solange niemand anderes einen verifizierten Claim auf sie hält. Jede Änderung erzeugt eine neue Revision; öffentlich wird nur angezeigt, dass die aktuelle Fassung vom Einreichenden bearbeitet wurde, nicht von wem. Zurückgezogene Ideen werden nicht mehr öffentlich angezeigt; ihre Revisionen bleiben nach Abschnitt 12 gespeichert.</p>
+        <p>Die öffentlichen Inhalte (Ideen, Statistiken) stehen auch Programmen und KI-Agenten zum Lesen zur Verfügung, etwa über <code>/llms.txt</code>, <code>/api/ideas</code> und einzelne Ideen-Seiten. Diese Schnittstellen enthalten ausschließlich die öffentlichen Felder einer Idee und keine Konten, E-Mail-Adressen oder Meldungen.</p>
       </section>
 
       <section>
@@ -123,7 +123,7 @@ function Privacy() {
 
       <section>
         <h2>11. Empfänger und Drittlandverarbeitung</h2>
-        <p>Auftragsverarbeiter sind Hetzner Online GmbH für den Serverbetrieb und Cloudflare, Inc. für Netzwerk-, Sicherheits-, Turnstile- und Access-Dienste. Cloudflare und Unterauftragsverarbeiter können Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Absicherung erfolgt nach dem Cloudflare Data Processing Addendum insbesondere über Angemessenheitsbeschlüsse oder EU-Standardvertragsklauseln.</p>
+        <p>Auftragsverarbeiter sind Hetzner Online GmbH für den Serverbetrieb und Cloudflare, Inc. für Netzwerk-, Sicherheits- und Access-Dienste. Cloudflare und Unterauftragsverarbeiter können Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Absicherung erfolgt nach dem Cloudflare Data Processing Addendum insbesondere über Angemessenheitsbeschlüsse oder EU-Standardvertragsklauseln.</p>
         <p><External href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare Data Processing Addendum</External> · <External href="https://www.cloudflare.com/gdpr/subprocessors/">Cloudflare-Unterauftragsverarbeiter</External></p>
       </section>
 

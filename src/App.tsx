@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Header } from './components/Header';
 import { AccountPanel } from './components/AccountPanel';
@@ -7,17 +7,45 @@ import { IdeaGlobe } from './components/IdeaGlobe';
 import { IdeaFeed } from './components/IdeaFeed';
 import { Metrics } from './components/Metrics';
 import { IdeaDetail } from './components/IdeaDetail';
-import { ExploreView } from './components/ExploreView';
+import { ExploreView, filterFromSearch, filterToSearch } from './components/ExploreView';
+import { GlobeLegend } from './components/GlobeLegend';
+import { MyIdeas } from './components/MyIdeas';
 import { StatsView } from './components/StatsView';
 import { CorpusReview } from './components/CorpusReview';
 import { TrustCenter } from './components/TrustCenter';
 import { LegalPage } from './components/LegalPage';
 import { SiteFooter, type LegalPageId } from './components/SiteFooter';
 import { accountPanelRequested, pathWithoutAccountRequest } from './account-navigation';
-import { extractAccountSession, extractIdeas, extractMetrics, idFrom, messageFrom, readJson, statusFrom } from './api';
-import type { AccountSession, AccountState, AppView, Idea, Metrics as MetricsType, SubmissionState } from './types';
+import { extractAccountSession, extractIdeas, extractMetrics, extractStats, idFrom, messageFrom, normalizeIdea, readJson, statusFrom } from './api';
+import type { AccountSession, AccountState, AppView, ExploreFilter, Idea, IdeaType, Metrics as MetricsType, StatsDetail, SubmissionState } from './types';
 
 const finalStatuses = new Set(['published', 'publish', 'rejected', 'reject', 'unreadable', 'insufficient_content', 'failed', 'error']);
+
+const FEED_LIMIT = 200;
+
+/** The product views own a path each, so every screen and every filtered list can be linked and shared. */
+function viewFromPath(pathname: string): AppView {
+  const value = pathname.replace(/\/+$/, '') || '/';
+  if (value === '/explore') return 'explore';
+  if (value === '/stats') return 'stats';
+  if (value === '/mine') return 'mine';
+  return 'live';
+}
+
+function ideaIdFromPath(pathname: string): string | null {
+  const match = /^\/i\/([^/]+)\/?$/.exec(pathname);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function pathForView(view: AppView, filter: ExploreFilter): string {
+  if (view === 'explore') {
+    const search = filterToSearch(filter);
+    return `/explore${search ? `?${search}` : ''}`;
+  }
+  if (view === 'stats') return '/stats';
+  if (view === 'mine') return '/mine';
+  return '/';
+}
 
 function legalPageFromPath(pathname: string): LegalPageId | null {
   const value = pathname.replace(/\/+$/, '') || '/';
@@ -59,7 +87,10 @@ function stateForResponse(value: unknown): SubmissionState {
 }
 
 function App() {
-  const [active, setActive] = useState<AppView>('live');
+  const [active, setActive] = useState<AppView>(() => viewFromPath(window.location.pathname));
+  const [exploreFilter, setExploreFilter] = useState<ExploreFilter>(() => filterFromSearch(window.location.search));
+  const [stats, setStats] = useState<StatsDetail | null>(null);
+  const [hiddenTypes, setHiddenTypes] = useState<Set<IdeaType>>(() => new Set());
   const [legalPage, setLegalPage] = useState<LegalPageId | null>(() => legalPageFromPath(window.location.pathname));
   const [url, setUrl] = useState('');
   const [ideas, setIdeas] = useState<Idea[]>([]);
@@ -71,7 +102,6 @@ function App() {
   const [latestId, setLatestId] = useState<string | null>(null);
   const [submission, setSubmission] = useState<SubmissionState>({ kind: 'idle', message: '' });
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [account, setAccount] = useState<AccountState>({ kind: 'loading' });
   const [accountOpen, setAccountOpen] = useState(() => accountPanelRequested(window.location.search));
   const pollTimer = useRef<number | null>(null);
@@ -88,15 +118,22 @@ function App() {
     return incoming;
   }, []);
 
+  const visibleIdeas = useMemo(
+    () => (hiddenTypes.size ? ideas.filter((idea) => !hiddenTypes.has(idea.type)) : ideas),
+    [hiddenTypes, ideas],
+  );
+
   const refreshMetrics = useCallback(async () => {
     const response = await fetch('/api/stats');
     const value = await readJson(response);
     const next = extractMetrics(value);
     if (next) setMetrics(next);
+    const detail = extractStats(value);
+    if (detail) setStats(detail);
   }, []);
 
   const refreshIdeas = useCallback(async () => {
-    const value = await fetch('/api/ideas?limit=30').then(readJson);
+    const value = await fetch(`/api/ideas?limit=${FEED_LIMIT}`).then(readJson);
     const loaded = extractIdeas(value);
     setIdeas(loaded);
     setSelectedIdea((current) => current
@@ -152,7 +189,7 @@ function App() {
   useEffect(() => {
     if (!isProductPage) return;
     let cancelled = false;
-    Promise.allSettled([fetch('/api/ideas?limit=30').then(readJson), fetch('/api/stats').then(readJson)])
+    Promise.allSettled([fetch(`/api/ideas?limit=${FEED_LIMIT}`).then(readJson), fetch('/api/stats').then(readJson)])
       .then(([ideasResult, metricsResult]) => {
         if (cancelled) return;
         if (ideasResult.status === 'fulfilled') {
@@ -163,6 +200,8 @@ function App() {
         if (metricsResult.status === 'fulfilled') {
           const loaded = extractMetrics(metricsResult.value);
           if (loaded) setMetrics(loaded);
+          const detail = extractStats(metricsResult.value);
+          if (detail) setStats(detail);
         }
       });
     return () => { cancelled = true; };
@@ -190,9 +229,71 @@ function App() {
   }, [applyPayload, isProductPage, refreshMetrics]);
 
   useEffect(() => {
-    const onPopState = () => setLegalPage(legalPageFromPath(window.location.pathname));
+    const onPopState = () => {
+      setLegalPage(legalPageFromPath(window.location.pathname));
+      setActive(viewFromPath(window.location.pathname));
+      setExploreFilter(filterFromSearch(window.location.search));
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // /i/<id> opens that idea over the map; the server already rendered it for agents and link previews.
+  useEffect(() => {
+    const id = ideaIdFromPath(window.location.pathname);
+    if (!id) return;
+    let cancelled = false;
+    fetch(`/api/ideas/${encodeURIComponent(id)}`).then(readJson).then((value) => {
+      const body = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+      const idea = normalizeIdea(body.idea);
+      if (!cancelled && idea) setSelectedIdea(idea);
+    }).catch(() => {
+      if (!cancelled) window.history.replaceState({}, '', '/');
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const selectIdea = useCallback((idea: Idea | null) => {
+    setSelectedIdea(idea);
+    const onIdeaPath = ideaIdFromPath(window.location.pathname) !== null;
+    if (idea) {
+      const target = `/i/${encodeURIComponent(idea.id)}`;
+      if (onIdeaPath) window.history.replaceState({ returnTo: window.history.state?.returnTo ?? '/' }, '', target);
+      else window.history.pushState({ returnTo: `${window.location.pathname}${window.location.search}` }, '', target);
+    } else if (onIdeaPath) {
+      const returnTo = typeof window.history.state?.returnTo === 'string' ? window.history.state.returnTo : '/';
+      window.history.replaceState({}, '', returnTo);
+    }
+  }, []);
+
+  const selectIdeaById = useCallback((id: string) => {
+    const idea = ideas.find((candidate) => candidate.id === id);
+    if (idea) selectIdea(idea);
+  }, [ideas, selectIdea]);
+
+  const showExplore = useCallback((filter: ExploreFilter) => {
+    setExploreFilter(filter);
+    setActive('explore');
+    setSelectedIdea(null);
+    window.history.pushState({}, '', pathForView('explore', filter));
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const changeExploreFilter = useCallback((filter: ExploreFilter) => {
+    setExploreFilter(filter);
+    window.history.replaceState({}, '', pathForView('explore', filter));
+  }, []);
+
+  const toggleType = useCallback((type: IdeaType) => {
+    setHiddenTypes((current) => {
+      const next = new Set(current);
+      if (next.has(type)) next.delete(type); else next.add(type);
+      return next.size === 5 ? new Set() : next;
+    });
+  }, []);
+
+  const showOnlyType = useCallback((type: IdeaType) => {
+    setHiddenTypes(new Set((['app', 'tool', 'automation', 'experiment', 'other'] as IdeaType[]).filter((value) => value !== type)));
   }, []);
 
   useEffect(() => {
@@ -202,6 +303,12 @@ function App() {
         ? 'Datenschutz · Idea Map'
         : legalPage === 'nutzungsbedingungen'
           ? 'Nutzungsbedingungen · Idea Map'
+          : active === 'mine'
+            ? 'My ideas · Idea Map'
+            : active === 'explore'
+              ? 'Explore · Idea Map'
+              : active === 'stats'
+                ? 'Stats · Idea Map'
           : active === 'portfolio'
             ? 'Portfolio · Idea Map'
             : active === 'trust'
@@ -242,7 +349,7 @@ function App() {
     pollTimer.current = window.setTimeout(() => void pollSubmission(id, attempt + 1), 1000);
   }, [applyPayload, refreshMetrics]);
 
-  const submit = async (event: FormEvent<HTMLFormElement>, turnstileToken?: string) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (account.kind !== 'member' || !account.session.canPublish) {
       setAccountOpen(true);
@@ -265,7 +372,7 @@ function App() {
           'content-type': 'application/json',
           'x-idea-map-csrf': account.session.csrfToken,
         },
-        body: JSON.stringify({ url: parsed.toString(), ...(turnstileToken ? { turnstileToken } : {}) }),
+        body: JSON.stringify({ url: parsed.toString() }),
       }).then(readJson);
       const incoming = applyPayload(payload);
       const state = stateForResponse(payload);
@@ -288,8 +395,6 @@ function App() {
       else if (status === 422) setSubmission(stateForResponse(details.body));
       else if (status === 503) setSubmission({ kind: 'unavailable', message: messageFrom(details.body, 'The local AI is unavailable. Nothing was published.') });
       else setSubmission({ kind: 'error', message: details.message || 'The link could not be submitted.' });
-    } finally {
-      setTurnstileResetKey((value) => value + 1);
     }
   };
 
@@ -305,21 +410,21 @@ function App() {
   }, []);
 
   const openAccount = useCallback(() => {
-    setSelectedIdea(null);
+    selectIdea(null);
     setAccountOpen(true);
   }, []);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
 
   const navigate = (target: AppView) => {
-    if ((target === 'portfolio' || target === 'trust')
-      && (account.kind !== 'member' || account.session.account.status !== 'active')) {
+    if ((target === 'portfolio' || target === 'trust' || target === 'mine')
+      && (account.kind !== 'member' || account.session.account.status === 'pending')) {
       setAccountOpen(true);
       return;
     }
-    if (legalPage) {
-      window.history.pushState({}, '', '/');
-      setLegalPage(null);
-    }
+    if (legalPage) setLegalPage(null);
+    const path = pathForView(target, exploreFilter);
+    if (`${window.location.pathname}${window.location.search}` !== path) window.history.pushState({}, '', path);
+    setSelectedIdea(null);
     setAccountOpen(false);
     setActive(target);
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -344,23 +449,53 @@ function App() {
               url={url}
               onUrlChange={setUrl}
               onSubmit={submit}
-              turnstileResetKey={turnstileResetKey}
               account={account}
               onAccount={openAccount}
             />
+            <p className="live-intro">
+              <strong>What people are building with AI, worldwide.</strong>
+              <span> Every point is a real app, tool or automation read from a public link. Click one, filter with the legend, or add your own.</span>
+            </p>
             <div className="live-grid">
-              <IdeaGlobe ideas={ideas} latestId={latestId} />
+              <IdeaGlobe ideas={visibleIdeas} latestId={latestId} onSelectIdea={selectIdeaById}>
+                <GlobeLegend
+                  stats={stats}
+                  hidden={hiddenTypes}
+                  onToggle={toggleType}
+                  onShowOnly={showOnlyType}
+                  onStats={() => navigate('stats')}
+                />
+              </IdeaGlobe>
               <div className="desktop-feed-status" aria-live="polite">
                 {submission.kind === 'published' ? <CheckCircle2 aria-hidden="true" /> : null}
                 <span>{submission.message || 'Watching for new ideas around the world.'}</span>
               </div>
-              <IdeaFeed ideas={ideas} latestId={latestId} onSelect={setSelectedIdea} />
+              <IdeaFeed ideas={visibleIdeas} latestId={latestId} onSelect={selectIdea} />
             </div>
             <Metrics metrics={metrics} />
           </>
         ) : null}
-        {!legalPage && active === 'explore' ? <ExploreView ideas={ideas} onSelect={setSelectedIdea} /> : null}
-        {!legalPage && active === 'stats' ? <StatsView ideas={ideas} metrics={metrics} /> : null}
+        {!legalPage && active === 'explore'
+          ? <ExploreView filter={exploreFilter} stats={stats} onFilter={changeExploreFilter} onSelect={selectIdea} />
+          : null}
+        {!legalPage && active === 'stats' ? <StatsView stats={stats} onExplore={showExplore} /> : null}
+        {!legalPage && active === 'mine' && account.kind === 'member' && account.session.account.status !== 'pending'
+          ? <MyIdeas
+            session={account.session}
+            onOpenIdea={selectIdea}
+            onChanged={() => {
+              void refreshIdeas();
+              void refreshMetrics().catch(() => undefined);
+            }}
+            onSubmitNew={() => navigate('live')}
+          />
+          : null}
+        {!legalPage && active === 'mine' && account.kind !== 'member' ? (
+          <section className="my-ideas"><div className="my-ideas-empty">
+            <strong>{account.kind === 'loading' ? 'Checking your account…' : 'Sign in to see your ideas.'}</strong>
+            {account.kind !== 'loading' ? <button type="button" onClick={openAccount}>Sign in</button> : null}
+          </div></section>
+        ) : null}
         {!legalPage && active === 'portfolio' && account.kind === 'member' && account.session.account.status === 'active'
           ? <CorpusReview />
           : null}
@@ -376,10 +511,11 @@ function App() {
       <IdeaDetail
         idea={selectedIdea}
         account={account}
-        onClose={() => setSelectedIdea(null)}
+        onClose={() => selectIdea(null)}
+        onSelect={selectIdea}
         onAccount={openAccount}
         onTrust={() => {
-          setSelectedIdea(null);
+          selectIdea(null);
           navigate('trust');
         }}
         onTrustChanged={() => void refreshIdeas()}

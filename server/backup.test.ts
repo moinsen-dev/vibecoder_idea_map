@@ -181,7 +181,7 @@ describe('version-aware backups', () => {
       sha256: string; snapshotStartedAt: string; createdAt: string;
     };
 
-    expect(result.schemaVersion).toBe(8);
+    expect(result.schemaVersion).toBe(9);
     expect(result.counts).toMatchObject({
       actors: 3,
       identities: 2,
@@ -212,7 +212,7 @@ describe('version-aware backups', () => {
     expect(Date.parse(manifest.snapshotStartedAt)).toBeLessThanOrEqual(Date.parse(manifest.createdAt));
   });
 
-  it('restores a schema-8 snapshot and atomically replays newer rights actions', () => {
+  it('restores a schema-9 snapshot and atomically replays newer rights actions', () => {
     const directory = temporaryDirectory();
     const databasePath = join(directory, 'source.sqlite');
     const backupDirectory = join(directory, 'backups');

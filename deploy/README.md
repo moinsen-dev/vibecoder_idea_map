@@ -10,8 +10,11 @@ Do not expose container port 3000 on a public interface.
    (`9450f5df-378c-417a-9edd-45121cab8990`) routes
    `ideamap.moinsen.dev` to `http://app:3000`; the proxied DNS record already
    targets the tunnel.
-2. Create a managed Turnstile widget for `ideamap.moinsen.dev`, `localhost`, and
-   `127.0.0.1`.
+2. No Turnstile widget is used any more (removed 2026-12-20). If one still
+   exists for `ideamap.moinsen.dev`, it can be deleted after the release that
+   removes it is live. For agents to read the map, the zone's bot challenge must
+   skip the public read paths listed in `AGENTS.md`; that is a live zone change
+   and needs the user's yes.
 3. The Access self-hosted application `Idea Map account actions` protects only
    `ideamap.moinsen.dev/api/account/*`; its policy uses the existing Email OTP
    identity provider. The main hostname stays public.

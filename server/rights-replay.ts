@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { z } from 'zod';
+import { latestSchemaVersion } from './migrations.js';
 import type { IdeaDatabase } from './database.js';
 
 const MAX_MANIFEST_BYTES = 64 * 1024;
@@ -86,7 +87,7 @@ const backupManifestSchema = z.object({
   snapshotStartedAt: timestamp,
   databaseFile: z.string().regex(/^idea-map-\d{8}T\d{6}Z\.sqlite$/),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  schemaVersion: z.literal(8),
+  schemaVersion: z.literal(latestSchemaVersion),
   integrity: z.literal('ok'),
 }).passthrough();
 
@@ -138,7 +139,7 @@ export function prepareRightsReplay(
     throw new Error('Backup manifest is not valid JSON');
   }
   const manifestResult = backupManifestSchema.safeParse(manifestInput);
-  if (!manifestResult.success) throw new Error('Backup manifest is not a valid schema-8 manifest');
+  if (!manifestResult.success) throw new Error(`Backup manifest is not a valid schema-${latestSchemaVersion} manifest`);
   const manifest = manifestResult.data;
   const restoredDigest = createHash('sha256')
     .update(readFileSync(restoredDatabasePath))

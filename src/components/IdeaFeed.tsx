@@ -1,6 +1,6 @@
 import { Bot, ChevronRight, GripHorizontal, ShieldCheck } from 'lucide-react';
 import type { Idea } from '../types';
-import { colorForCategory } from '../data';
+import { colorForType } from '../data';
 
 interface IdeaFeedProps {
   ideas: Idea[];
@@ -40,7 +40,7 @@ export function IdeaFeed({ ideas, latestId, onSelect }: IdeaFeedProps) {
           </li>
         ) : null}
         {ideas.slice(0, 12).map((idea) => {
-          const color = colorForCategory(idea.category);
+          const color = colorForType(idea.type);
           return (
             <li className={idea.id === latestId ? 'is-latest' : ''} key={idea.id} style={{ '--idea-color': color } as React.CSSProperties}>
               <button className="idea-row" type="button" onClick={() => onSelect(idea)}>
@@ -50,13 +50,13 @@ export function IdeaFeed({ ideas, latestId, onSelect }: IdeaFeedProps) {
                   <span className="sr-only">View AI interpretation for </span>
                   <strong>{idea.title}</strong>
                   <span className="idea-meta">
-                    <em>{idea.category}</em>
+                    <em>{idea.type} · {idea.category}</em>
                     <i aria-hidden="true">•</i>
                     <span>{idea.city ? `${idea.city}, ${countryName(idea.countryCode)}` : countryName(idea.countryCode)}</span>
                   </span>
                   <span className="idea-trust">
                     <span><ShieldCheck aria-hidden="true" />{idea.trust.submission === 'verified_member_submitter' ? 'Verified member' : 'Legacy submission'}</span>
-                    <span><Bot aria-hidden="true" />AI interpretation</span>
+                    <span><Bot aria-hidden="true" />{idea.trust.interpretation === 'submitter_edited' ? 'Edited by submitter' : 'AI interpretation'}</span>
                   </span>
                 </span>
                 <span className="mini-pulse" aria-hidden="true"><i /></span>

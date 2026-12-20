@@ -54,12 +54,14 @@ published person data, or retention requires a same-release text review.
 | Activity | Data | Purpose and legal basis | Recipients | Retention |
 | --- | --- | --- | --- | --- |
 | Website delivery | IP and HTTP/TLS metadata | Stable and secure delivery; Art. 6(1)(f) | Hetzner, Cloudflare | Provider/security policy; app stores no raw IP |
-| Verified-member link submission (local, not deployed) | Canonical URL, domain, timestamps, status, private actor link, member counter, HMAC client key | Requested analysis Art. 6(1)(b); accountability, publication and abuse protection Art. 6(1)(f) | Hetzner, Cloudflare Access and Turnstile | failures 30 days; published HMAC/counters expire after 32 days; private attribution detaches on account deletion; public idea/revisions survive |
+| Verified-member link submission (local, not deployed) | Canonical URL, domain, timestamps, status, private actor link, member counter, HMAC client key | Requested analysis Art. 6(1)(b); accountability, publication and abuse protection Art. 6(1)(f) | Hetzner, Cloudflare Access | failures 30 days; published HMAC/counters expire after 32 days; private attribution detaches on account deletion; public idea/revisions survive |
 | Local AI analysis | Bounded readable public source text | Identify a concrete idea; Art. 6(1)(b)/(f) | Local Ollama only | source text not persisted |
 | Public idea | Title, summary, category, type, tags, country, optional city and city-level display coordinates (rounded to 0.01°): the AI may only name a city that the source states for the creator or organization; coordinates always come from the offline GeoNames gazetteer (CC BY 4.0) or from the operator via `set-idea-city`/`set-idea-location`, never from the model or a visitor, source URL, provenance, AI label, bounded submission/claim trust enums | Public idea index, accountability context and correction history; Art. 6(1)(f) | Public internet | until archival, removal, or purpose ends |
 | Abuse prevention | HMAC network key, counters, block score | Security and service availability; Art. 6(1)(f) | none beyond host | no more than 32 days after activity |
-| Turnstile | IP, TLS fingerprint, user agent, sitekey/origin, token | Bot protection; Art. 6(1)(f), § 25(2)(2) TDDDG | Cloudflare | Cloudflare service policy |
-| Reports and rights requests | Idea, reason, optional details/email, HMAC client key; for unlawful-content notices also good-faith declaration and generally name/email, subject to the narrow child-sexual-abuse/exploitation exception | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner, Cloudflare Turnstile | pending until handled; then 90 days |
+| Disposable-email check (local, not deployed) | Domain part of the verified email | Abuse prevention at activation and publication; Art. 6(1)(f) | none: checked against a bundled list (`disposable-email-domains-js`, CC0) inside the app | not stored beyond the account email itself |
+| Submitter edits, re-reads and withdrawals (local, not deployed) | New idea revision (title, summary, tags, country, city), private actor link on the revision, refresh request with status and timestamps | Requested correction of one's own submission Art. 6(1)(b); accountability Art. 6(1)(f) | Public sees only the revised fields and the label "edited by submitter"; actor link stays private | revisions like other revisions; actor link detaches on account deletion; finished refresh requests deleted with expired events |
+| Machine-readable public reading (local, not deployed) | Only already public idea fields; HMAC network key for an in-memory read limit | Discoverability for people, search engines and AI agents; Art. 6(1)(f) | Public internet | read counters only in memory, at most one minute |
+| Reports and rights requests | Idea, reason, optional details/email, HMAC client key; for unlawful-content notices also good-faith declaration and generally name/email, subject to the narrow child-sexual-abuse/exploitation exception | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner | pending until handled; then 90 days |
 | Publication account (local, not deployed) | Access issuer/subject, verified email, timestamps, member state/tier, versioned terms/privacy/adult events, private submission links, counters and bounded account actions | Requested publication/account features Art. 6(1)(b); security, moderation and abuse prevention Art. 6(1)(f) | Cloudflare Access; otherwise private host storage | until account deletion/request; an active actor hold may retain only a scrubbed tombstone and pseudonymous submission link until release/expiry; bounded account actions 180 days; durable public content/revisions are separate |
 | Project-control claim (local, not deployed) | Private claimant actor, claimant kind, state, method, bounded decision, one-time challenge digest and public proof URL, evidence digest/URL, lifecycle events | Requested claim feature Art. 6(1)(b); source accountability, conflict handling and defense Art. 6(1)(f) | Private host; public receives only bounded trust enum | challenge 24 hours; challenge row and evidence URL 30 days after resolution/expiry; terminal claim and proof result up to 90 days unless pending appeal/hold; active result while purpose remains |
 | Organization control (local, not deployed) | Organization name, private owner/admin memberships, domain, proof digest, state, method, bounded decision, timestamps | Requested organization claim Art. 6(1)(b); accountability and abuse prevention Art. 6(1)(f) | Private host; verified-organization enum is public | proof digest 30 days after resolution; revoked membership and terminal verification up to 90 days; active records while purpose remains |
@@ -95,13 +97,13 @@ published person data, or retention requires a same-release text review.
 - SSRF-safe source acquisition with DNS, redirect, protocol, MIME, time, and
   byte limits; no browser execution.
 - Raw IP excluded from SQLite. IPv6 is normalized to `/64` before keyed HMAC.
-- Turnstile verified server-side with expected action and hostname.
+- No human-verification widget: submissions need an active member with a non-disposable email; reports rely on pseudonymous limits and duplicate checks.
 - Cloudflare Access JWT verified again at the origin for account routes.
 - Production account configuration fails closed without the exact public
   origin, Access issuer/audience, current policy versions, and HMAC secret.
 - Every account mutation is JSON-only and requires exact-origin fetch metadata
   plus a short-lived HMAC token bound to the Access issuer and subject.
-- Anonymous publication returns before Turnstile, rate-limit consumption,
+- Anonymous publication returns before rate-limit consumption,
   queueing, source fetch, or AI inference. Public browsing and reporting do not
   require an account.
 - Local AI has no browser, network, database, or tool access and output is
@@ -181,7 +183,7 @@ only after a fresh snapshot has passed integrity verification. Before each
 public release verify:
 
 - legal routes return HTML and footer links work on mobile and desktop;
-- Turnstile and Access products named in the text match production;
+- Access and the absence of Turnstile named in the text match production, and `V2_PRIVACY_VERSION` was raised for the changed privacy text;
 - no Cloudflare Web Analytics beacon or other analytics was enabled;
 - the monitored contact mailbox works;
 - pending reports have an owner and age is reviewed;

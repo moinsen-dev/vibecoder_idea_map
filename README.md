@@ -141,9 +141,12 @@ binds only to loopback and remains reachable privately over Headscale. Browsing,
 source opening, stats, events, and public correction/rights reports stay public.
 New publication and private job status use `/api/account/*`, protected by
 Cloudflare Access Email OTP while the origin also validates the Access JWT.
-An active member, exact current policy records, same-origin CSRF, Turnstile,
-member limits, and pseudonymous network limits must all pass before a source is
-queued. See `deploy/README.md` and `compose.production.yaml`.
+An active member with a non-disposable email address, exact current policy
+records, same-origin CSRF, member limits, and pseudonymous network limits must
+all pass before a source is queued. Members see, correct, re-read and withdraw
+their own submissions under "My ideas". Agents read the map without a browser
+through `/llms.txt`, `/api/ideas`, `/api/stats`, `/i/<id>`, `/sitemap.xml`,
+`/feed.xml` and `/openapi.json`. See `deploy/README.md` and `compose.production.yaml`.
 
 ## Verification
 

@@ -10,7 +10,13 @@ export default defineConfig({
     port: webPort,
     strictPort: true,
     proxy: {
-      '/api': `http://127.0.0.1:${apiPort}`
+      '/api': `http://127.0.0.1:${apiPort}`,
+      '^/(llms\\.txt|robots\\.txt|sitemap\\.xml|feed\\.xml|openapi\\.json)$': `http://127.0.0.1:${apiPort}`,
+      // Idea pages: agents get the server-rendered page, browsers in dev get the SPA (which opens the idea itself).
+      '/i/': {
+        target: `http://127.0.0.1:${apiPort}`,
+        bypass: (request) => (request.headers.accept?.includes('text/html') ? '/index.html' : undefined),
+      },
     }
   },
   build: {

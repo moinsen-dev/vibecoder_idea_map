@@ -157,7 +157,7 @@ describe('Idea Map HTTP API', () => {
     ))).toBe(true);
     expect(JSON.stringify(feed.body)).not.toContain('@example.test');
     const metrics = await request(runtime.app).get('/api/metrics').expect(200);
-    expect(metrics.body).toEqual({ totalIdeas: 2, countries: 1, today: 2 });
+    expect(metrics.body).toMatchObject({ totalIdeas: 2, countries: 1, today: 2 });
     await request(runtime.app).get('/api/stats').expect(200, metrics.body);
   });
 
@@ -170,16 +170,12 @@ describe('Idea Map HTTP API', () => {
     expect((await request(runtime.app).get('/api/ideas')).body.ideas).toEqual([]);
   });
 
-  it('fails anonymous submission closed before verification, limits, or queue writes', async () => {
-    const verify = vi.fn(async () => undefined);
+  it('fails anonymous submission closed before limits or queue writes', async () => {
     const runtime = fixtureRuntime();
-    const guarded = createIdeaMap({ config: runtime.config, database: runtime.database, humanVerifier: { required: true, verify } });
-    runtimes.push(guarded);
 
-    await request(guarded.app).post('/api/submissions')
-      .send({ url: 'https://fixture.ideamap.local/no-idea', turnstileToken: 'unused' })
+    await request(runtime.app).post('/api/submissions')
+      .send({ url: 'https://fixture.ideamap.local/no-idea' })
       .expect(401).expect(({ body }) => expect(body.error.code).toBe('AUTH_REQUIRED'));
-    expect(verify).not.toHaveBeenCalled();
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 0 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM client_limits').get()).toEqual({ count: 0 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM member_limits').get()).toEqual({ count: 0 });
@@ -271,22 +267,20 @@ describe('Idea Map HTTP API', () => {
     await request(runtime.app).get(`/api/submissions/${accepted.body.submission.id}`).expect(404);
   });
 
-  it('blocks a suspended member before human verification or queue side effects', async () => {
-    const verify = vi.fn(async () => undefined);
+  it('blocks a suspended member before queue side effects', async () => {
     const config = loadConfig({
       NODE_ENV: 'test', IDEA_MAP_FIXTURES: '1', IDEA_MAP_SEED: '0', AUTH_MODE: 'fixture',
       PUBLIC_ORIGIN: ORIGIN, CLIENT_HASH_SECRET: 'test-client-hash-secret-at-least-32', DATABASE_PATH: ':memory:',
     });
-    const runtime = createIdeaMap({ config, humanVerifier: { required: true, verify } });
+    const runtime = createIdeaMap({ config });
     runtimes.push(runtime);
     const session = await activate(runtime, 'suspended-member');
     expect(runtime.database.suspendMember(session.actor.id, 'risk_review', Date.now() + 86_400_000)).toBe(true);
 
     await request(runtime.app).post('/api/account/submissions')
       .set(mutationHeaders(session, 'suspended-member'))
-      .send({ url: 'https://fixture.ideamap.local/no-idea', turnstileToken: 'unused' })
+      .send({ url: 'https://fixture.ideamap.local/no-idea' })
       .expect(403).expect(({ body }) => expect(body.error.code).toBe('ACCOUNT_SUSPENDED'));
-    expect(verify).not.toHaveBeenCalled();
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 0 });
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM member_limits').get()).toEqual({ count: 0 });
   });
@@ -425,22 +419,28 @@ describe('Idea Map HTTP API', () => {
     });
   });
 
-  it('gates active member submissions through the injected human verifier', async () => {
-    const verify = vi.fn(async (token: string | undefined) => {
-      if (token !== 'human-token') throw new AppError('HUMAN_CHECK_FAILED', 'failed', 403);
-    });
+  it('refuses to activate or publish with a disposable email address', async () => {
     const config = loadConfig({
       NODE_ENV: 'test', IDEA_MAP_FIXTURES: '1', IDEA_MAP_SEED: '0', AUTH_MODE: 'fixture',
       PUBLIC_ORIGIN: ORIGIN, CLIENT_HASH_SECRET: 'test-client-hash-secret-at-least-32', DATABASE_PATH: ':memory:',
     });
-    const runtime = createIdeaMap({ config, humanVerifier: { required: true, verify } });
+    const runtime = createIdeaMap({
+      config,
+      authenticator: {
+        enabled: true,
+        authenticate: async () => ({
+          provider: 'cloudflare-access', issuer: 'https://fixture.ideamap.local',
+          subject: 'throwaway', email: 'someone@mailinator.com',
+        }),
+      },
+    });
     runtimes.push(runtime);
-    const session = await activate(runtime);
-    await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session))
-      .send({ url: 'https://fixture.ideamap.local/no-idea' }).expect(403);
-    await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session))
-      .send({ url: 'https://fixture.ideamap.local/no-idea', turnstileToken: 'human-token' }).expect(202);
-    expect(verify).toHaveBeenCalledTimes(2);
+    const pending = await getSession(runtime);
+    await request(runtime.app).post('/api/account/activation')
+      .set(mutationHeaders(pending))
+      .send({ termsAccepted: true, privacyAcknowledged: true, adultDeclared: true, versions: pending.policyVersions })
+      .expect(422).expect(({ body }) => expect(body.error.code).toBe('DISPOSABLE_EMAIL'));
+    expect(runtime.database.raw.prepare("SELECT status FROM member_accounts").get()).toEqual({ status: 'pending' });
   });
 
   it('maps a verified identity to durable creator records and deletes private account data', async () => {

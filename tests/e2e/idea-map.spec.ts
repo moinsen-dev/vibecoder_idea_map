@@ -76,7 +76,7 @@ function longitudeDistance(a: number, b: number): number {
 }
 
 test('renders an honest empty state instead of decorative demo data', async ({ page }) => {
-  await page.route('**/api/ideas?limit=30', (route) => route.fulfill({
+  await page.route('**/api/ideas?limit=200', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ ideas: [] }),
@@ -459,16 +459,24 @@ test('mobile layout avoids horizontal overflow', async ({ page }, testInfo) => {
 test('provides real Explore and Stats views and opens interpretation before the source', async ({ page }) => {
   await gotoApp(page);
 
-  const liveUrl = page.url();
   await page.getByRole('button', { name: /View AI interpretation for/ }).first().click();
   let dialog = page.getByRole('dialog', { name: /.+/ });
   await expect(dialog).toBeVisible();
-  expect(page.url()).toBe(liveUrl);
+  // Every opened idea has its own shareable address, and closing returns to the view it came from.
+  await expect(page).toHaveURL(/\/i\/[^/]+$/);
+  const ideaUrl = page.url();
+  await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await gotoApp(page, new URL(ideaUrl).pathname);
+  dialog = page.getByRole('dialog', { name: /.+/ });
+  await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
 
   await page.getByRole('button', { name: 'Explore', exact: true }).click();
+  await expect(page).toHaveURL(/\/explore$/);
   await expect(page.getByRole('heading', { name: 'Explore discoveries' })).toBeVisible();
-  await expect(page.getByPlaceholder('Search ideas, tags, categories')).toBeVisible();
+  await expect(page.getByPlaceholder('Search ideas, tags, places')).toBeVisible();
 
   await page.getByRole('button', { name: /View AI interpretation for/ }).first().click();
   dialog = page.getByRole('dialog', { name: /.+/ });
@@ -482,11 +490,96 @@ test('provides real Explore and Stats views and opens interpretation before the 
   await expect(source).toHaveAttribute('href', /^https:\/\//);
   await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
   await expect(dialog).not.toBeVisible();
+  await expect(page).toHaveURL(/\/explore$/);
 
   await page.getByRole('button', { name: 'Stats', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Stats across the map' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Category signals' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Location signals' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New ideas per week' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What people build' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Countries' })).toBeVisible();
+
+  // A stats row is a filter: it opens Explore narrowed to the ideas behind the number.
+  await page.getByRole('heading', { name: 'Categories' }).locator('xpath=ancestor::section[1]')
+    .getByRole('button').first().click();
+  await expect(page).toHaveURL(/\/explore\?category=/);
+  await expect(page.getByRole('button', { name: /^Remove filter / })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page).toHaveURL(/\/explore$/);
+});
+
+test('filters the globe by idea type through the legend', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await gotoApp(page);
+  const globe = page.getByTestId('globe');
+  await expect(globe).toHaveAttribute('data-ready', 'true');
+  const legend = page.getByRole('region', { name: 'Map legend' });
+  if (testInfo.project.name === 'desktop') await expect(legend.getByText(/\d+ ideas · \d+ countr/)).toBeVisible();
+  const before = Number(await globe.getAttribute('data-point-count'));
+  const apps = legend.getByRole('button', { name: /^Apps \d+$/ });
+  await expect(apps).toHaveAttribute('aria-pressed', 'true');
+  await apps.click();
+  await expect(apps).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => Number(await globe.getAttribute('data-point-count'))).toBeLessThan(before);
+  await apps.click();
+  await expect.poll(async () => Number(await globe.getAttribute('data-point-count'))).toBe(before);
+});
+
+test('lets a member edit, re-read, withdraw and restore their own idea', async ({ page }, testInfo) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  await gotoApp(page);
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
+    `https://fixture.ideamap.local/family-recipes?mine=${testInfo.project.name}`
+  );
+  await page.getByRole('button', { name: 'Discover' }).click();
+  await expect(page.getByText('Leftover Recipe Planner').first()).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'My ideas', exact: true }).click();
+  await expect(page).toHaveURL(/\/mine$/);
+  await expect(page.getByRole('heading', { name: 'My ideas' })).toBeVisible();
+  const submission = page.locator('.my-submission').first();
+  await expect(submission.getByText('Published', { exact: true })).toBeVisible();
+  const idea = submission.locator('.my-idea').filter({ hasText: 'Leftover Recipe Planner' });
+  await expect(idea).toBeVisible();
+
+  await idea.getByRole('button', { name: 'Edit' }).click();
+  await idea.getByLabel('Title').fill('Leftover Recipe Planner for families');
+  await idea.getByLabel('City').fill('Hamburg');
+  await idea.getByRole('button', { name: 'Save' }).click();
+  const edited = submission.locator('.my-idea').filter({ hasText: 'Leftover Recipe Planner for families' });
+  await expect(edited.getByText('Saved as a new revision.')).toBeVisible();
+  await expect(edited.getByText(/Hamburg, DE .* revision 2 .* edited by you/)).toBeVisible();
+
+  await edited.getByRole('button', { name: 'Read source again' }).click();
+  await expect(submission.getByText('Updated from a new reading of the source.')).toBeVisible({ timeout: 20_000 });
+
+  const reread = submission.locator('.my-idea').filter({ hasText: 'Leftover Recipe Planner' }).first();
+  await reread.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(reread.getByText(/withdrawn by you/)).toBeVisible();
+  await reread.getByRole('button', { name: 'Restore' }).click();
+  await expect(reread.getByText('Back on the map.')).toBeVisible();
+  if (testInfo.project.name === 'desktop') {
+    await page.screenshot({ path: resolve('output', 'my-ideas-desktop.png'), fullPage: true });
+  } else {
+    await page.screenshot({ path: resolve('output', 'my-ideas-mobile.png'), fullPage: true });
+  }
+});
+
+test('serves public machine-readable views without a browser', async ({ request }) => {
+  const llms = await request.get('/llms.txt');
+  expect(llms.ok()).toBe(true);
+  expect(llms.headers()['content-type']).toContain('text/plain');
+  expect(await llms.text()).toContain('/api/ideas');
+  const robots = await request.get('/robots.txt');
+  expect(await robots.text()).toContain('Sitemap:');
+  const ideas = await request.get('/api/ideas?limit=5');
+  const body = await ideas.json() as { ideas: { id: string; title: string }[] };
+  expect(body.ideas.length).toBeGreaterThan(0);
+  // The dev proxy hands browsers the SPA; the API origin is what serves the prerendered page in production.
+  const page = await request.get(`http://127.0.0.1:43000/i/${encodeURIComponent(body.ideas[0].id)}`, { headers: { Accept: 'text/html' } });
+  expect(page.ok()).toBe(true);
+  const html = await page.text();
+  expect(html).toContain('<article');
+  expect(html).toContain('application/ld+json');
 });
 
 test('provides directly addressable legal pages and persistent legal navigation', async ({ page }, testInfo) => {
@@ -501,7 +594,7 @@ test('provides directly addressable legal pages and persistent legal navigation'
   await page.getByRole('link', { name: 'Datenschutz' }).click();
   await expect(page).toHaveURL(/\/datenschutz$/);
   await expect(page.getByRole('heading', { name: 'Datenschutzerklärung' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '6. Cloudflare Turnstile' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '6. Missbrauchsschutz, eigene Ideen und maschinelles Lesen' })).toBeVisible();
   const accountPrivacyHeading = page.getByRole('heading', { name: '8. Mitgliedskonto und geschützter Bereich' });
   await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
   await accountPrivacyHeading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
@@ -673,7 +766,7 @@ test('renders 1,000 local markers and remains interactive', async ({ page }) => 
     publishedAt: new Date(1_800_000_000_000 - index * 1_000).toISOString()
   }));
 
-  await page.route('**/api/ideas?limit=30', (route) => route.fulfill({
+  await page.route('**/api/ideas?limit=200', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ ideas })

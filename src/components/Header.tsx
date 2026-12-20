@@ -1,4 +1,4 @@
-import { BarChart3, CircleUserRound, Compass, FolderSearch, Radio, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { BarChart3, CircleUserRound, Compass, FolderSearch, Lightbulb, Radio, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Brand } from './Brand';
 import type { AccountState, AppView } from '../types';
 
@@ -13,6 +13,7 @@ const navItems: Array<{ id: AppView; label: string; Icon: typeof Radio }> = [
   { id: 'live', label: 'Live', Icon: Radio },
   { id: 'explore', label: 'Explore', Icon: Compass },
   { id: 'stats', label: 'Stats', Icon: BarChart3 },
+  { id: 'mine', label: 'My ideas', Icon: Lightbulb },
   { id: 'portfolio', label: 'Portfolio', Icon: FolderSearch },
 ];
 

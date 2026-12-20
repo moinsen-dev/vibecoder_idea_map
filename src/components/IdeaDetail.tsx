@@ -1,9 +1,8 @@
-import { Bot, Building2, ExternalLink, Flag, Link2, Send, ShieldCheck, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Bot, Building2, Check, Copy, ExternalLink, Flag, Link2, Send, ShieldCheck, Sparkles, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AccountState, Idea, MemberOrganization } from '../types';
-import { colorForCategory } from '../data';
-import { messageFrom, readJson, reportIdFrom } from '../api';
-import { TurnstileWidget } from './TurnstileWidget';
+import { colorForType } from '../data';
+import { messageFrom, normalizeIdea, readJson, reportIdFrom } from '../api';
 import { useModalFocusTrap } from './useModalFocusTrap';
 
 interface IdeaDetailProps {
@@ -13,7 +12,10 @@ interface IdeaDetailProps {
   onAccount: () => void;
   onTrust: () => void;
   onTrustChanged: () => void;
+  onSelect: (idea: Idea) => void;
 }
+
+type SimilarIdea = Idea & { reasons: string[] };
 
 function countryName(code: string | null): string {
   if (!code) return 'Worldwide / not stated';
@@ -21,7 +23,9 @@ function countryName(code: string | null): string {
   catch { return code; }
 }
 
-export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrustChanged }: IdeaDetailProps) {
+export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrustChanged, onSelect }: IdeaDetailProps) {
+  const [similar, setSimilar] = useState<SimilarIdea[]>([]);
+  const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const reportPanel = useRef<HTMLElement>(null);
@@ -32,14 +36,10 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
   const [reportName, setReportName] = useState('');
   const [reportGoodFaith, setReportGoodFaith] = useState(false);
   const [reportSensitiveOffence, setReportSensitiveOffence] = useState(false);
-  const [reportToken, setReportToken] = useState<string | null>(null);
-  const [reportResetKey, setReportResetKey] = useState(0);
   const [reportState, setReportState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; message: string }>({ kind: 'idle', message: '' });
   const [claimControllerId, setClaimControllerId] = useState('');
   const [claimOrganizations, setClaimOrganizations] = useState<MemberOrganization[]>([]);
   const [claimState, setClaimState] = useState<{ kind: 'idle' | 'sending' | 'sent' | 'error'; message: string }>({ kind: 'idle', message: '' });
-  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
-  const receiveReportToken = useCallback((token: string | null) => setReportToken(token), []);
 
   useModalFocusTrap({ open: Boolean(idea), dialogRef: dialog, initialFocusRef: closeButton, onClose });
 
@@ -59,7 +59,6 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
     setReportName('');
     setReportGoodFaith(false);
     setReportSensitiveOffence(false);
-    setReportToken(null);
     setReportState({ kind: 'idle', message: '' });
     setClaimState({ kind: 'idle', message: '' });
   }, [idea?.id]);
@@ -89,6 +88,37 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
   }, [account]);
 
   useEffect(() => {
+    setSimilar([]);
+    setCopied(false);
+    if (!idea) return;
+    let cancelled = false;
+    fetch(`/api/ideas/${encodeURIComponent(idea.id)}`).then(readJson).then((value) => {
+      if (cancelled) return;
+      const body = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+      const list = Array.isArray(body.similar) ? body.similar : [];
+      setSimilar(list.flatMap((entry) => {
+        const normalized = normalizeIdea(entry);
+        const reasons = entry && typeof entry === 'object' && Array.isArray((entry as { reasons?: unknown }).reasons)
+          ? ((entry as { reasons: unknown[] }).reasons.filter((reason): reason is string => typeof reason === 'string'))
+          : [];
+        return normalized ? [{ ...normalized, reasons }] : [];
+      }));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [idea?.id]);
+
+  const copyLink = async () => {
+    if (!idea) return;
+    const link = `${window.location.origin}/i/${encodeURIComponent(idea.id)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      window.prompt('Copy this link', link);
+    }
+  };
+
+  useEffect(() => {
     if (reportOpen) reportPanel.current?.scrollIntoView({ block: 'start' });
   }, [reportOpen]);
 
@@ -106,7 +136,6 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
           ...(!reportSensitiveOffence && reportEmail.trim() ? { email: reportEmail.trim() } : {}),
           ...(reportKind === 'illegal' && !reportSensitiveOffence && reportName.trim() ? { name: reportName.trim() } : {}),
           ...(reportKind === 'illegal' ? { goodFaith: reportGoodFaith, sensitiveOffence: reportSensitiveOffence } : {}),
-          ...(reportToken ? { turnstileToken: reportToken } : {}),
         }),
       }).then(readJson);
       const reportId = reportIdFrom(result);
@@ -117,12 +146,9 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
           : 'Report received. We will review the idea and its source.',
       });
       setReportDetails('');
-      setReportToken(null);
     } catch (error) {
       const details = error as Error & { body?: unknown };
       setReportState({ kind: 'error', message: messageFrom(details.body, details.message || 'The report could not be sent.') });
-    } finally {
-      setReportResetKey((value) => value + 1);
     }
   };
 
@@ -162,7 +188,8 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
   };
 
   if (!idea) return null;
-  const color = colorForCategory(idea.category);
+  const color = colorForType(idea.type);
+  const edited = idea.trust.interpretation === 'submitter_edited';
   const confidence = idea.confidence === null ? 'Not scored' : `${Math.round(idea.confidence * 100)}%`;
   const claimLabel = idea.trust.claim === 'verified_creator'
     ? 'Verified creator'
@@ -190,7 +217,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
       >
         <header className="idea-detail-header">
           <div>
-            <span>AI interpretation</span>
+            <span>{edited ? 'Edited by its submitter' : 'AI interpretation'}</span>
             <p>{idea.sourceDomain}</p>
           </div>
           <button ref={closeButton} type="button" onClick={onClose} aria-label="Close idea interpretation">
@@ -205,7 +232,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
 
           <section className="detail-trust" aria-label="Public trust signals">
             <span><ShieldCheck aria-hidden="true" /><b>{idea.trust.submission === 'verified_member_submitter' ? 'Verified member submission' : 'Legacy submission'}</b><em>Identity remains private</em></span>
-            <span><Bot aria-hidden="true" /><b>AI interpretation</b><em>Check the original source</em></span>
+            <span><Bot aria-hidden="true" /><b>{edited ? 'Edited by submitter' : 'AI interpretation'}</b><em>Check the original source</em></span>
             <span><UserRound aria-hidden="true" /><b>{claimLabel}</b><em>Creator claim status</em></span>
           </section>
 
@@ -220,6 +247,22 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
             <div className="detail-tags" aria-label="Idea tags">
               {idea.tags.map((tag) => <span key={tag}>{tag}</span>)}
             </div>
+          ) : null}
+
+          {similar.length ? (
+            <section className="similar-ideas" aria-labelledby="similar-heading">
+              <h3 id="similar-heading"><Sparkles aria-hidden="true" />Similar ideas</h3>
+              <ul>
+                {similar.map((item) => (
+                  <li key={item.id} style={{ '--idea-color': colorForType(item.type) } as React.CSSProperties}>
+                    <button type="button" onClick={() => onSelect(item)}>
+                      <strong>{item.title}</strong>
+                      <em>{item.reasons.join(' · ')}</em>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
 
           {reportOpen ? (
@@ -276,9 +319,8 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
                       <span>I confirm in good faith that the information in this notice is accurate and complete.</span>
                     </label>
                   ) : null}
-                  {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={reportResetKey} onToken={receiveReportToken} /> : null}
                   {reportState.message ? <p className={`report-message ${reportState.kind}`} role="status">{reportState.message}</p> : null}
-                  <button className="report-submit" type="submit" disabled={reportState.kind === 'sending' || Boolean(siteKey && !reportToken)}>
+                  <button className="report-submit" type="submit" disabled={reportState.kind === 'sending'}>
                     <Send aria-hidden="true" />Send report
                   </button>
                 </form>
@@ -325,6 +367,9 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
         <footer className="idea-detail-footer">
           <span><Link2 aria-hidden="true" />{idea.sourceDomain}</span>
           <div>
+            <button type="button" onClick={() => void copyLink()}>
+              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? 'Link copied' : 'Copy link'}
+            </button>
             <button type="button" onClick={() => setReportOpen(true)}><Flag aria-hidden="true" />Report or correct</button>
             <a href={idea.sourceUrl} target="_blank" rel="noreferrer">
               Open original source <ExternalLink aria-hidden="true" />

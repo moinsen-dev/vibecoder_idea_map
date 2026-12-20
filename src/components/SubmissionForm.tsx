@@ -1,19 +1,17 @@
 import { ArrowRight, Link2, LoaderCircle } from 'lucide-react';
-import { useCallback, useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import type { AccountState, SubmissionState } from '../types';
-import { TurnstileWidget } from './TurnstileWidget';
 
 interface SubmissionFormProps {
   state: SubmissionState;
   url: string;
   onUrlChange: (value: string) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>, turnstileToken?: string) => void;
-  turnstileResetKey: number;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   account: AccountState;
   onAccount: () => void;
 }
 
-export function SubmissionForm({ state, url, onUrlChange, onSubmit, turnstileResetKey, account, onAccount }: SubmissionFormProps) {
+export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onAccount }: SubmissionFormProps) {
   const busy = state.kind === 'processing';
   const canPublish = account.kind === 'member' && account.session.canPublish;
   const suspended = account.kind === 'member' && account.session.account.status === 'suspended';
@@ -26,12 +24,9 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, turnstileRes
       : account.kind === 'member'
         ? 'Discover'
         : 'Sign in to submit';
-  const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? '';
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const receiveToken = useCallback((token: string | null) => setTurnstileToken(token), []);
   return (
     <section className="submission-region" aria-label="Discover an idea">
-      <form className="submission-form" onSubmit={(event) => onSubmit(event, turnstileToken ?? undefined)}>
+      <form className="submission-form" onSubmit={onSubmit}>
         <label className="url-field">
           <span className="sr-only">Public idea URL</span>
           <Link2 aria-hidden="true" />
@@ -47,13 +42,12 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, turnstileRes
           />
           <span className="compact-placeholder" aria-hidden="true">{canPublish ? 'Paste a link...' : 'Account needed'}</span>
         </label>
-        <button className="discover-button" type={canPublish ? 'submit' : 'button'} onClick={canPublish ? undefined : onAccount} disabled={busy || account.kind === 'loading' || (canPublish && Boolean(siteKey && !turnstileToken))}>
+        <button className="discover-button" type={canPublish ? 'submit' : 'button'} onClick={canPublish ? undefined : onAccount} disabled={busy || account.kind === 'loading'}>
           {busy ? <LoaderCircle className="spinner" aria-hidden="true" /> : null}
           <span>{busy ? 'Analyzing' : actionLabel}</span>
           {!busy ? <ArrowRight aria-hidden="true" /> : null}
         </button>
       </form>
-      {siteKey ? <TurnstileWidget siteKey={siteKey} resetKey={turnstileResetKey} onToken={receiveToken} /> : null}
       <p className="submission-trust">
         {canPublish
           ? 'Verified member submission · AI interpretation'

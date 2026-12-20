@@ -44,11 +44,42 @@ export class SubmissionProcessor {
     await new Promise<void>((resolve) => this.idleResolvers.push(resolve));
   }
 
+  /** Re-reads a published source on its manager's request; failures never touch the published ideas. */
+  private async refresh(id: string, canonicalUrl: string): Promise<void> {
+    this.database.setRefreshStatus(id, 'processing');
+    try {
+      const source = await this.acquirer.acquire(new URL(canonicalUrl));
+      const document = extractReadableDocument(source);
+      if (!this.database.consumeInference(Date.now(), this.config.globalDailyInferenceLimit)) {
+        throw new AppError('DAILY_INFERENCE_LIMIT', 'The local daily AI capacity has been reached.', 503);
+      }
+      const output = await this.ai.analyze(document);
+      if (output.decision !== 'publish') {
+        this.database.setRefreshStatus(id, 'unchanged', output.reason_code);
+        return;
+      }
+      this.database.applyRefresh(id, output, Date.now(), {
+        modelName: this.config.ollamaModel,
+        promptVersion: 'idea-map-v1',
+        extractorVersion: 'readability-v1',
+        sourceFingerprint: createHash('sha256').update(document.text).digest('hex'),
+      });
+    } catch (error) {
+      const code = error instanceof AppError ? error.code.toLowerCase() : 'internal_error';
+      this.database.setRefreshStatus(id, 'failed', code);
+    }
+  }
+
   private async drain(): Promise<void> {
     try {
       while (!this.stopped) {
         const submission = this.database.nextQueuedSubmission();
-        if (!submission) break;
+        if (!submission) {
+          const refresh = this.database.nextRefreshRequest();
+          if (!refresh) break;
+          await this.refresh(refresh.id, refresh.canonical_url);
+          continue;
+        }
         this.database.setSubmissionStatus(submission.id, 'processing');
         try {
           const source = await this.acquirer.acquire(new URL(submission.canonical_url));
@@ -91,7 +122,7 @@ export class SubmissionProcessor {
       this.draining = false;
       const resolvers = this.idleResolvers.splice(0);
       resolvers.forEach((resolve) => resolve());
-      if (!this.stopped && this.database.nextQueuedSubmission()) this.wake();
+      if (!this.stopped && (this.database.nextQueuedSubmission() || this.database.nextRefreshRequest())) this.wake();
     }
   }
 }

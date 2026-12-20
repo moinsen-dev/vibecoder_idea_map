@@ -3,6 +3,7 @@ import type { AppConfig } from './config.js';
 import type { PublicActor, SubmissionRow } from './database.js';
 import { IdeaDatabase } from './database.js';
 import type { AbuseGuard } from './abuse.js';
+import { isDisposableEmail } from 'disposable-email-domains-js';
 import { AppError } from './errors.js';
 import type { MemberAccount, MemberLimitRow } from './trust-types.js';
 
@@ -17,6 +18,17 @@ export type PrivateMemberSession = {
   policyVersions: AppConfig['policyVersions'];
   canPublish: boolean;
 };
+
+/** Accounts are only as strong as their inbox: addresses from known throwaway providers never activate or publish. */
+export function assertPersonalEmail(email: string): void {
+  if (isDisposableEmail(email)) {
+    throw new AppError(
+      'DISPOSABLE_EMAIL',
+      'Disposable email addresses cannot be used for an account. Sign in with a personal or work address.',
+      422,
+    );
+  }
+}
 
 export class MemberService {
   constructor(
@@ -53,6 +65,7 @@ export class MemberService {
       || versions.adult !== this.config.policyVersions.adult) {
       throw new AppError('POLICY_VERSION_MISMATCH', 'Refresh the account setup and accept the current policies.', 409);
     }
+    assertPersonalEmail(identity.email);
     try {
       this.database.activateMember(actor.id, versions, now);
     } catch (error) {
@@ -63,6 +76,7 @@ export class MemberService {
 
   requirePublishable(actor: PublicActor, identity: AccessIdentity): PrivateMemberSession {
     const session = this.session(actor, identity);
+    assertPersonalEmail(identity.email);
     if (session.account.status === 'suspended') {
       throw new AppError('ACCOUNT_SUSPENDED', 'This account is paused. Review or appeal the account restriction.', 403);
     }

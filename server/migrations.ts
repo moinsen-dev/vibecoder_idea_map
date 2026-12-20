@@ -500,6 +500,40 @@ const migrations: Migration[] = [
         CHECK (city IS NULL OR length(city) BETWEEN 1 AND 80);
     `,
   },
+  {
+    version: 9,
+    name: 'submitter-managed-ideas',
+    // The member who submitted a source may edit, refresh or withdraw its ideas while nobody else holds a
+    // verified claim. Every change is a new immutable revision; the public only learns that the current text was
+    // edited by the submitter, never by whom.
+    sql: `
+      ALTER TABLE idea_revisions ADD COLUMN revision_source TEXT NOT NULL DEFAULT 'ai'
+        CHECK (revision_source IN ('ai', 'submitter', 'operator'));
+      ALTER TABLE idea_revisions ADD COLUMN city TEXT;
+      ALTER TABLE idea_revisions ADD COLUMN actor_id TEXT REFERENCES actors(id) ON DELETE SET NULL;
+      ALTER TABLE ideas ADD COLUMN interpretation TEXT NOT NULL DEFAULT 'ai_generated'
+        CHECK (interpretation IN ('ai_generated', 'submitter_edited'));
+      ALTER TABLE ideas ADD COLUMN updated_at INTEGER;
+      ALTER TABLE ideas ADD COLUMN archived_by TEXT
+        CHECK (archived_by IS NULL OR archived_by IN ('operator', 'submitter'));
+      UPDATE ideas SET archived_by = 'operator' WHERE visibility_status = 'archived';
+
+      CREATE TABLE idea_refresh_requests (
+        id TEXT PRIMARY KEY,
+        submission_id TEXT NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+        actor_id TEXT REFERENCES actors(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'queued'
+          CHECK (status IN ('queued', 'processing', 'updated', 'unchanged', 'failed')),
+        result_code TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX idea_refresh_requests_status_created
+        ON idea_refresh_requests(status, created_at);
+      CREATE UNIQUE INDEX idea_refresh_requests_one_active
+        ON idea_refresh_requests(submission_id) WHERE status IN ('queued', 'processing');
+    `,
+  },
 ];
 
 export const latestSchemaVersion = migrations.at(-1)?.version ?? 0;

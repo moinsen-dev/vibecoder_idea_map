@@ -23,7 +23,7 @@ Idea Map is a free, self-hosted map of concrete apps, tools, automations, and
 experiments extracted from public links. The implemented runtime remains the
 V1/schema-3 core; the local database target additionally contains the non-live
 V2.1 trust foundation in schema versions 4–7, plus the city-level display
-location of schema 8 (the model names a city, coordinates come only from the offline
+location of schema 8 and the submitter-managed ideas of schema 9 (the model names a city, coordinates come only from the offline
 GeoNames gazetteer in `server/data/` or from the operator):
 
 - public URL submission;
@@ -88,9 +88,16 @@ explicit product and privacy decision.
   response-time, and decoded/raw byte limits. Fixture hosts must never enable a
   general network bypass, especially in production.
 - Production must never seed or render decorative demo ideas.
-- In the current runtime, Cloudflare Tunnel protects the public origin,
-  Turnstile protects submission and report forms, and Access applies only to
-  `/api/account/*`, with JWT validation repeated at the origin. V2 publication
+- In the current runtime, Cloudflare Tunnel protects the public origin and
+  Access applies only to `/api/account/*`, with JWT validation repeated at the
+  origin. Submissions require an active member whose email is not on the local
+  disposable-domain list; public reports rely on the pseudonymous network limit
+  and duplicate check. There is no human-verification widget (Turnstile was
+  removed on 2026-12-20). Public read paths (`/api/ideas`, `/api/stats`,
+  `/i/:id`, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, `/feed.xml`,
+  `/openapi.json`) are open to agents with a pseudonymous read limit; opening
+  them past the Cloudflare bot challenge is a live zone change that needs the
+  user's explicit yes. V2 publication
   authentication must be designed and verified at the origin without making
   browsing or public rights/illegal-content reporting account-dependent.
 - Maintain keyboard access, reduced-motion behavior, mobile layout, and the
@@ -98,7 +105,7 @@ explicit product and privacy decision.
 
 ## Data and privacy invariants
 
-- Current local schema target is version 8; the last verified live database is
+- Current local schema target is version 9; the last verified live database is
   version 2. See `STATE.md` before making any runtime or migration claim.
 - Published idea and revision history must survive retention. Retention may
   remove failed submissions, expired events/counters, resolved reports, and

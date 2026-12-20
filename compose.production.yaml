@@ -4,8 +4,6 @@ services:
   app:
     build:
       context: .
-      args:
-        VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?Set TURNSTILE_SITE_KEY}
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -24,10 +22,6 @@ services:
       V2_PRIVACY_VERSION: ${V2_PRIVACY_VERSION:?Set V2_PRIVACY_VERSION to the reviewed deployed privacy version}
       V2_ADULT_VERSION: ${V2_ADULT_VERSION:?Set V2_ADULT_VERSION to the reviewed adult declaration version}
       CSRF_TTL_SECONDS: ${CSRF_TTL_SECONDS:-600}
-      TURNSTILE_REQUIRED: "1"
-      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?Set TURNSTILE_SITE_KEY}
-      TURNSTILE_SECRET: ${TURNSTILE_SECRET:?Set TURNSTILE_SECRET}
-      TURNSTILE_EXPECTED_HOSTNAMES: ideamap.moinsen.dev
       HOURLY_LIMIT: ${HOURLY_LIMIT:-3}
       DAILY_LIMIT: ${DAILY_LIMIT:-10}
       GLOBAL_DAILY_INFERENCE_LIMIT: ${GLOBAL_DAILY_INFERENCE_LIMIT:-100}

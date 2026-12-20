@@ -1,4 +1,4 @@
-import type { AccountSession, Idea, Metrics } from './types';
+import type { AccountSession, CountBucket, Idea, Metrics, StatsDetail } from './types';
 
 const asObject = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
@@ -49,7 +49,7 @@ export function normalizeIdea(value: unknown): Idea | null {
     publishedAt: text(item.publishedAt ?? item.published_at ?? item.createdAt ?? item.created_at, new Date().toISOString()),
     trust: {
       submission: submissionTrust,
-      interpretation: 'ai_generated',
+      interpretation: text(trust?.interpretation) === 'submitter_edited' ? 'submitter_edited' : 'ai_generated',
       claim: claimTrust,
     },
   };
@@ -115,6 +115,49 @@ export function extractMetrics(value: unknown): Metrics | null {
     totalIdeas: totalIdeas ?? 0,
     representedCountries: representedCountries ?? 0,
     ideasToday: ideasToday ?? 0,
+  };
+}
+
+function buckets(value: unknown): CountBucket[] {
+  return Array.isArray(value)
+    ? value.flatMap((entry) => {
+      const item = asObject(entry);
+      const key = text(item?.key);
+      const count = number(item?.count);
+      return key && count !== null ? [{ ...item, key, count } as CountBucket] : [];
+    })
+    : [];
+}
+
+/** Reads GET /api/stats; older servers without breakdowns yield null and the UI keeps the plain totals. */
+export function extractStats(value: unknown): StatsDetail | null {
+  const body = asObject(value);
+  if (!body || !Array.isArray(body.byType) || !Array.isArray(body.weekly)) return null;
+  return {
+    totalIdeas: number(body.totalIdeas) ?? 0,
+    countries: number(body.countries) ?? 0,
+    today: number(body.today) ?? 0,
+    cities: number(body.cities) ?? 0,
+    thisWeek: number(body.thisWeek) ?? 0,
+    unlocated: number(body.unlocated) ?? 0,
+    byType: buckets(body.byType),
+    byCategory: buckets(body.byCategory),
+    byCountry: buckets(body.byCountry),
+    byCity: buckets(body.byCity).filter((bucket): bucket is CountBucket & { country: string } =>
+      typeof (bucket as { country?: unknown }).country === 'string'),
+    topTags: buckets(body.topTags),
+    weekly: body.weekly.flatMap((entry) => {
+      const item = asObject(entry);
+      const weekStart = text(item?.weekStart);
+      const count = number(item?.count);
+      return weekStart && count !== null ? [{ weekStart, count }] : [];
+    }),
+    newestCountries: Array.isArray(body.newestCountries)
+      ? body.newestCountries.flatMap((entry) => {
+        const item = asObject(entry);
+        return text(item?.country) ? [{ country: text(item?.country), firstSeenAt: text(item?.firstSeenAt) }] : [];
+      })
+      : [],
   };
 }
 

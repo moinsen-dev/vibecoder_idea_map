@@ -1,8 +1,21 @@
 # Idea Map Project State
 
-Last updated: 2026-12-19, Europe/Berlin.
+Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
+
+2026-12-20, **Paket 1–3 aus `docs/21` lokal gebaut, nicht deployt** (Schema 9, nur auf `develop`):
+Turnstile ganz entfernt (Server, Client, Compose, Dockerfile, CSP ohne Cloudflare-Skript); Einreichen nur mit aktivem
+Konto, Wegwerf-Mail-Adressen werden bei Aktivierung und Einreichung abgelehnt (`disposable-email-domains-js`, lokal).
+Lesen für Agenten: `/llms.txt`, `/robots.txt`, `/sitemap.xml`, `/feed.xml`, `/openapi.json`, gefilterte `/api/ideas`,
+`/api/ideas/:id` mit ähnlichen Ideen, `/i/<id>` vorgerendert (OG, JSON-LD); CORS `*` und 240/Min nur auf diesen Pfaden.
+Oberfläche: Legende nach Typ zum Ein-/Ausblenden, Punkte anklickbar, Stats mit Wochen, Städten, Tags (jede Zeile filtert
+Explore), Explore mit Filter-Adresse, eigene Adresse je Idee, „My ideas“ (Status, bearbeiten = neue Revision, Quelle neu lesen,
+zurückziehen, wiederherstellen). Belege: `npm run check` grün (149 Unit-Tests), `npm run test:e2e` 50 grün / 2 übersprungen,
+Browser-Sicht Desktop und Handy geprüft.
+**Vor einem Deploy:** Migration 9 (vorher sichern), `V2_PRIVACY_VERSION` erhöhen (Datenschutztext geändert),
+`TURNSTILE_*` aus der Server-`.env` entfernen. **Für Agenten live:** Cloudflare-Bot-Challenge muss die Lesepfade
+auslassen (Zonen-Änderung, braucht Ulis Ja).
 
 2026-12-20, **Server ist auf `develop` (Schema 8) umgezogen** (Commit `6e03600`, Image `idea-map-app:develop-6e03600`).
 Vorher Sicherung `idea-map-20261220T101752Z.sqlite` (Schema 3, SHA-256 `eaa779b5…`, Integrität ok, Kopie auf dem Mac geprüft).
@@ -21,7 +34,7 @@ Hamburg). Beim ersten Versuch von Uli (testerpaykit.com) kam „already been sub
 2026-12-19 als `ai_unavailable` (Modell-Timeout bei den Messungen) in der Datenbank und blockierten über die eindeutige URL jeden
 neuen Versuch. Fix `e611707` (technisch gescheiterte Einreichungen werden für den neuen Absender neu eingereiht, beurteilte
 blockieren weiter) ist live (Image `develop-e611707`), Gesundheit ok, Schema 8, Integrität ok, 3 Ideen.
-**Offen:** eine kontrollierte echte Veröffentlichung über die Seite (Turnstile verlangt einen Menschen).
+**Offen:** eine kontrollierte echte Veröffentlichung über die Seite (live verlangt noch Turnstile einen Menschen; auf `develop` entfernt).
 
 2026-12-20, Umzug auf `develop` (Schema 8) vorbereitet, **nicht ausgeführt**: Runbook `docs/20-develop-migration-runbook.md`.
 Neu auf `develop`: Schema 8 (Stadt und Anzeige-Koordinaten je Idee; das Modell nennt nur die Stadt, die

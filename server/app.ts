@@ -28,7 +28,7 @@ import {
 } from './claim-proof-response.js';
 import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
-import { TurnstileVerifier, type HumanVerifier } from './turnstile.js';
+import { publicReadRouter } from './public-read.js';
 
 export type AppDependencies = {
   config?: AppConfig;
@@ -36,7 +36,6 @@ export type AppDependencies = {
   acquirer?: SourceAcquirer;
   ai?: AiProvider;
   authenticator?: IdentityAuthenticator;
-  humanVerifier?: HumanVerifier;
   claimProofAcquirer?: ClaimProofAcquirer;
   claimProofResponseToken?: () => string | null;
   startProcessor?: boolean;
@@ -44,7 +43,6 @@ export type AppDependencies = {
 
 const submissionBodySchema = z.object({
   url: z.string().trim().min(1).max(2048),
-  turnstileToken: z.string().max(2048).optional(),
 }).strict();
 const activationBodySchema = z.object({
   termsAccepted: z.literal(true),
@@ -61,6 +59,13 @@ const creatorClaimSchema = z.object({
   claimantActorId: z.string().uuid().optional(),
 }).strict();
 const emptyMutationSchema = z.object({}).strict();
+const ideaEditSchema = z.object({
+  title: z.string().trim().min(3).max(90),
+  summary: z.string().trim().min(12).max(280),
+  tags: z.array(z.string().trim().min(1).max(28)).max(6),
+  country: z.string().trim().regex(/^[A-Z]{2}$/).nullable(),
+  city: z.string().trim().min(2).max(80).nullable(),
+}).strict();
 const claimTransferSchema = z.object({ targetActorId: z.string().uuid() }).strict();
 const claimAppealSchema = z.object({
   reason: z.enum(['decision_incorrect', 'new_evidence', 'control_restored', 'other']),
@@ -81,7 +86,6 @@ const ideaReportSchema = z.object({
   name: z.string().trim().min(1).max(160).optional(),
   goodFaith: z.boolean().optional(),
   sensitiveOffence: z.boolean().optional(),
-  turnstileToken: z.string().max(2048).optional(),
 }).strict().superRefine((value, context) => {
   if (value.kind === 'illegal') {
     if (!value.details) {
@@ -132,7 +136,6 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const ai = dependencies.ai ?? (config.fixtureMode ? new FixtureAiProvider() : new OllamaProvider(config));
   const abuse = new AbuseGuard(database, config);
   const authenticator = dependencies.authenticator ?? createIdentityAuthenticator(config);
-  const humanVerifier = dependencies.humanVerifier ?? new TurnstileVerifier(config);
   const csrf = new CsrfService(config);
   const events = new EventStream(database);
   const processor = new SubmissionProcessor(database, acquirer, ai, events, abuse, config);
@@ -149,12 +152,12 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", 'https://challenges.cloudflare.com'],
+        scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
         workerSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'", 'https://challenges.cloudflare.com'],
-        frameSrc: ['https://challenges.cloudflare.com'],
+        connectSrc: ["'self'"],
+        frameSrc: ["'none'"],
       },
     },
     crossOriginEmbedderPolicy: false,
@@ -190,24 +193,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     });
   });
 
-  app.get('/api/ideas', (request, response, next) => {
-    try {
-      const limit = request.query.limit === undefined ? 50 : Number(request.query.limit);
-      const before = request.query.before === undefined ? undefined : Date.parse(String(request.query.before));
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !Number.isFinite(before))) {
-        throw new AppError('INVALID_INPUT', 'Invalid ideas query.', 400);
-      }
-      response.json({ ideas: database.listIdeas(limit, before) });
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  const metricsHandler: express.RequestHandler = (_request, response) => {
-    response.json(database.stats());
-  };
-  app.get('/api/stats', metricsHandler);
-  app.get('/api/metrics', metricsHandler);
+  app.use(publicReadRouter(database, config, (request) => clientAddress(request, config.trustProxy)));
 
   app.post('/api/submissions', async (request, response, next) => {
     try {
@@ -222,7 +208,6 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const body = ideaReportSchema.safeParse(request.body ?? {});
       if (!body.success) throw new AppError('INVALID_INPUT', 'Invalid report.', 400);
       const address = clientAddress(request, config.trustProxy);
-      await humanVerifier.verify(body.data.turnstileToken, address);
       const clientKey = deriveClientKey(address, config.secret);
       const now = Date.now();
       if (database.countRecentReports(clientKey, now - 60 * 60 * 1000) >= 3) {
@@ -651,7 +636,6 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       members.requirePublishable(actor, identity);
       const url = normalizePublicUrl(body.data.url);
       const address = clientAddress(request, config.trustProxy);
-      await humanVerifier.verify(body.data.turnstileToken, address);
       const key = deriveClientKey(address, config.secret);
       const submission = members.queueSubmission({
         actor,
@@ -684,6 +668,115 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
           ...(ideas ? { ideas } : {}),
         },
       });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/submissions', async (request, response, next) => {
+    try {
+      const { identity, actor } = await accountContext(request);
+      members.session(actor, identity);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({
+        submissions: database.listSubmissionsForActor(actor.id),
+        managedIdeas: database.listManagedIdeasForActor(actor.id),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const ideaActionFailed = (error: unknown): never => {
+    if (error instanceof AppError) throw error;
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'refresh_pending') throw new AppError('REFRESH_PENDING', 'This source is already being read again.', 409);
+    if (code === 'city_unknown') throw new AppError('INVALID_INPUT', 'That city is not known in this country. Check the spelling or leave the city empty.', 400);
+    if (code === 'city_without_country') throw new AppError('INVALID_INPUT', 'Choose a country for the city.', 400);
+    if (code === 'not_published') throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'Only published ideas can be changed. Restore it first.', 409);
+    throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'Only the person who submitted this idea, or its verified creator, can change it.', 403);
+  };
+
+  /** Managing an idea needs an active account; a suspended member keeps read access to their list only. */
+  const ideaManager = async (request: Request) => {
+    const { identity, actor } = await accountContext(request);
+    csrf.assertMutation(request, identity);
+    members.requirePublishable(actor, identity);
+    return actor;
+  };
+
+  app.patch('/api/account/ideas/:id', async (request, response, next) => {
+    try {
+      const body = ideaEditSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Title 3-90, summary 12-280 characters, at most 6 tags.', 400);
+      const actor = await ideaManager(request);
+      let idea;
+      try {
+        idea = database.editIdea(request.params.id, actor.id, {
+          ...body.data,
+          tags: [...new Set(body.data.tags.map((tag) => tag.toLowerCase()))],
+        });
+      } catch (error) {
+        ideaActionFailed(error);
+      }
+      response.json({ idea });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/ideas/:id/refresh', async (request, response, next) => {
+    try {
+      if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
+      const actor = await ideaManager(request);
+      if (database.countRecentRefreshes(actor.id, Date.now() - 24 * 60 * 60 * 1000) >= 10) {
+        throw new AppError('MEMBER_RATE_LIMITED', 'You can request 10 new readings per day.', 429, 3600);
+      }
+      if (database.countActiveQueue() >= config.queueLimit) {
+        throw new AppError('QUEUE_FULL', 'The local processing queue is full. Try again later.', 503, 60);
+      }
+      let refresh;
+      try {
+        refresh = database.requestRefresh(request.params.id, actor.id);
+      } catch (error) {
+        ideaActionFailed(error);
+      }
+      processor.wake();
+      response.status(202).json({ refresh });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/ideas/:id/withdraw', async (request, response, next) => {
+    try {
+      if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
+      const actor = await ideaManager(request);
+      try {
+        if (!database.withdrawIdea(request.params.id, actor.id)) {
+          throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'This idea is not published.', 409);
+        }
+      } catch (error) {
+        ideaActionFailed(error);
+      }
+      response.json({ idea: database.getMemberIdea(request.params.id, actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/ideas/:id/restore', async (request, response, next) => {
+    try {
+      if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
+      const actor = await ideaManager(request);
+      try {
+        if (!database.restoreIdea(request.params.id, actor.id)) {
+          throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'Only an idea you withdrew yourself can be restored.', 409);
+        }
+      } catch (error) {
+        ideaActionFailed(error);
+      }
+      response.json({ idea: database.getMemberIdea(request.params.id, actor.id) });
     } catch (error) {
       next(error);
     }

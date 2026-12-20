@@ -75,8 +75,25 @@ Raw IP addresses and complete source documents are not stored.
 
 `idea_reports` records correction, personal-data, rights, and legality reports.
 Reporter email and details are optional and never returned by the public API.
-Reports are protected by Turnstile, a separate three-per-hour pseudonymous
-network limit, and a 24-hour duplicate check per idea.
+Reports are protected by a separate three-per-hour pseudonymous network limit
+and a 24-hour duplicate check per idea; there is no human-verification widget.
+
+Schema version 9 lets the submitter manage their own ideas: every edit is a new
+immutable revision with `revision_source` `submitter` (AI re-reads are `ai`,
+operator changes `operator`), `ideas.interpretation` becomes
+`submitter_edited`, `ideas.archived_by` separates a submitter withdrawal from
+an operator archive (only the former can be restored by the submitter), and
+`idea_refresh_requests` queues a new reading of the source that updates the
+existing ideas by position without adding or removing any. A verified claim by
+someone else takes these controls away from the submitter.
+
+`server/public-read.ts` serves the public read surface for people and agents:
+filtered `/api/ideas`, `/api/ideas/:id` with similar ideas, detailed
+`/api/stats`, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, `/feed.xml`,
+`/openapi.json`, and `/i/:id`, which returns JSON for JSON clients and
+otherwise the app shell with prerendered article, Open Graph and JSON-LD.
+Only these paths carry `Access-Control-Allow-Origin: *` and spend the
+in-memory read limit of 240 requests per minute per pseudonymous client key.
 
 Schema versions 4–6 add the V2.1 private trust data foundation: member lifecycle
 and policy events, private submission attribution and member limits,

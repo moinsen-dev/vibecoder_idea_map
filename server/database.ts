@@ -46,12 +46,82 @@ export type PublicIdea = {
   publishedAt: string;
   trust: {
     submission: 'legacy_unverified_submitter' | 'verified_member_submitter';
-    interpretation: 'ai_generated';
+    interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
 };
 
 export type PublicStats = { totalIdeas: number; countries: number; today: number };
+
+export type CountBucket = { key: string; count: number };
+
+/** Database-wide public statistics: every number is a count over published live ideas, nothing about visitors. */
+export type PublicStatsDetail = PublicStats & {
+  cities: number;
+  thisWeek: number;
+  byType: CountBucket[];
+  byCategory: CountBucket[];
+  byCountry: CountBucket[];
+  byCity: Array<CountBucket & { country: string }>;
+  topTags: CountBucket[];
+  weekly: Array<{ weekStart: string; count: number }>;
+  newestCountries: Array<{ country: string; firstSeenAt: string }>;
+  unlocated: number;
+};
+
+export type IdeaQuery = {
+  limit?: number;
+  before?: number;
+  since?: number;
+  type?: string;
+  category?: string;
+  country?: string;
+  city?: string;
+  tag?: string;
+  q?: string;
+};
+
+export type IdeaEdit = {
+  title: string;
+  summary: string;
+  tags: string[];
+  country: string | null;
+  city: string | null;
+};
+
+export type MemberIdea = PublicIdea & {
+  visibility: 'published' | 'archived';
+  archivedBy: 'operator' | 'submitter' | null;
+  revision: number;
+  canManage: boolean;
+};
+
+export type MemberSubmission = {
+  id: string;
+  url: string;
+  sourceDomain: string;
+  status: SubmissionStatus;
+  reason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  ideas: MemberIdea[];
+  refresh: { status: RefreshStatus; resultCode: string | null; updatedAt: string } | null;
+};
+
+export type RefreshStatus = 'queued' | 'processing' | 'updated' | 'unchanged' | 'failed';
+
+export type RefreshRequestRow = {
+  id: string;
+  submission_id: string;
+  actor_id: string | null;
+  status: RefreshStatus;
+  canonical_url: string;
+};
+
+/** Escapes LIKE wildcards so a visitor's search text matches literally. */
+function likePattern(value: string): string {
+  return `%${value.toLowerCase().replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}
 
 type IdeaRow = {
   id: string;
@@ -70,6 +140,7 @@ type IdeaRow = {
   source_url: string;
   source_domain: string;
   published_at: number;
+  interpretation?: 'ai_generated' | 'submitter_edited';
 };
 
 export type SubmissionRow = {
@@ -460,7 +531,10 @@ export class IdeaDatabase {
   }
 
   countActiveQueue(): number {
-    const row = this.raw.prepare("SELECT COUNT(*) AS count FROM submissions WHERE status IN ('queued','processing')").get() as { count: number };
+    const row = this.raw.prepare(`
+      SELECT (SELECT COUNT(*) FROM submissions WHERE status IN ('queued','processing'))
+        + (SELECT COUNT(*) FROM idea_refresh_requests WHERE status IN ('queued','processing')) AS count
+    `).get() as { count: number };
     return row.count;
   }
 
@@ -568,6 +642,7 @@ export class IdeaDatabase {
   }
 
   recoverInterruptedSubmissions(now = Date.now()): number {
+    this.raw.prepare("UPDATE idea_refresh_requests SET status = 'queued', updated_at = ? WHERE status = 'processing'").run(now);
     return this.raw.prepare("UPDATE submissions SET status = 'queued', updated_at = ? WHERE status = 'processing'").run(now).changes;
   }
 
@@ -592,15 +667,373 @@ export class IdeaDatabase {
     const rows = (before
       ? this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} AND published_at < ? ORDER BY published_at DESC LIMIT ?`).all(before, safeLimit)
       : this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} ORDER BY published_at DESC LIMIT ?`).all(safeLimit)) as IdeaRow[];
-    return rows.map((row) => toIdea(row, this.publicTrust(row.id, row.submission_id)));
+    return rows.map((row) => toIdea(row, this.publicTrust(row)));
+  }
+
+  private publicVisibility(alias = 'ideas'): string {
+    return this.includeDemoData
+      ? `${alias}.visibility_status = 'published'`
+      : `${alias}.record_kind = 'live' AND ${alias}.visibility_status = 'published'`;
+  }
+
+  /** Public search used by the map, Explore, the JSON API and agents. All filters are optional and combine with AND. */
+  searchIdeas(query: IdeaQuery = {}): PublicIdea[] {
+    const where = [this.publicVisibility()];
+    const values: Array<string | number> = [];
+    if (query.before !== undefined) { where.push('ideas.published_at < ?'); values.push(query.before); }
+    if (query.since !== undefined) { where.push('ideas.published_at >= ?'); values.push(query.since); }
+    if (query.type) { where.push('ideas.type = ?'); values.push(query.type); }
+    if (query.category) { where.push('lower(ideas.category) = lower(?)'); values.push(query.category); }
+    if (query.country) {
+      if (query.country === 'none') where.push('ideas.country IS NULL');
+      else { where.push('ideas.country = ?'); values.push(query.country.toUpperCase()); }
+    }
+    if (query.city) { where.push('lower(ideas.city) = lower(?)'); values.push(query.city); }
+    if (query.tag) {
+      where.push('EXISTS (SELECT 1 FROM json_each(ideas.tags_json) WHERE lower(json_each.value) = lower(?))');
+      values.push(query.tag);
+    }
+    if (query.q) {
+      where.push(`(lower(ideas.title) LIKE ? ESCAPE '\\' OR lower(ideas.summary) LIKE ? ESCAPE '\\'
+        OR lower(ideas.category) LIKE ? ESCAPE '\\' OR lower(ideas.tags_json) LIKE ? ESCAPE '\\'
+        OR lower(COALESCE(ideas.city, '')) LIKE ? ESCAPE '\\' OR lower(ideas.source_domain) LIKE ? ESCAPE '\\')`);
+      const pattern = likePattern(query.q);
+      values.push(pattern, pattern, pattern, pattern, pattern, pattern);
+    }
+    const limit = Math.max(1, Math.min(query.limit ?? 50, 200));
+    const rows = this.raw.prepare(`
+      SELECT * FROM ideas WHERE ${where.join(' AND ')} ORDER BY ideas.published_at DESC LIMIT ?
+    `).all(...values, limit) as IdeaRow[];
+    return rows.map((row) => toIdea(row, this.publicTrust(row)));
+  }
+
+  getPublicIdea(id: string): PublicIdea | null {
+    const row = this.raw.prepare(`SELECT * FROM ideas WHERE id = ? AND ${this.publicVisibility()}`).get(id) as IdeaRow | undefined;
+    return row ? toIdea(row, this.publicTrust(row)) : null;
+  }
+
+  /** Ideas that share the category, type or at least one tag, with the strongest overlap first. */
+  similarIdeas(id: string, limit = 4): Array<PublicIdea & { reasons: string[] }> {
+    const idea = this.getPublicIdea(id);
+    if (!idea) return [];
+    const tags = idea.tags.map((tag) => tag.toLowerCase());
+    const candidates = this.searchIdeas({ limit: 200 }).filter((candidate) => candidate.id !== id);
+    return candidates.map((candidate) => {
+      const reasons: string[] = [];
+      const shared = candidate.tags.filter((tag) => tags.includes(tag.toLowerCase()));
+      if (shared.length) reasons.push(`shared tag${shared.length > 1 ? 's' : ''}: ${shared.join(', ')}`);
+      if (candidate.category.toLowerCase() === idea.category.toLowerCase()) reasons.push(`same category: ${idea.category}`);
+      if (candidate.type === idea.type) reasons.push(`also a${/^[aeiou]/.test(idea.type) ? 'n' : ''} ${idea.type}`);
+      const score = shared.length * 3 + (reasons.some((reason) => reason.startsWith('same category')) ? 2 : 0)
+        + (candidate.type === idea.type ? 1 : 0);
+      return { candidate, reasons, score };
+    })
+      .filter((entry) => entry.score >= 2)
+      .sort((a, b) => b.score - a.score || b.candidate.publishedAt.localeCompare(a.candidate.publishedAt))
+      .slice(0, limit)
+      .map((entry) => ({ ...entry.candidate, reasons: entry.reasons }));
+  }
+
+  detailedStats(now = Date.now()): PublicStatsDetail {
+    const base = this.stats(now);
+    const visible = this.publicVisibility();
+    const day = 24 * 60 * 60 * 1000;
+    const buckets = (column: string, limit: number) => (this.raw.prepare(`
+      SELECT ${column} AS key, COUNT(*) AS count FROM ideas
+      WHERE ${visible} AND ${column} IS NOT NULL
+      GROUP BY ${column} ORDER BY count DESC, key ASC LIMIT ?
+    `).all(limit) as CountBucket[]);
+    const byCity = this.raw.prepare(`
+      SELECT city AS key, country, COUNT(*) AS count FROM ideas
+      WHERE ${visible} AND city IS NOT NULL AND country IS NOT NULL
+      GROUP BY city, country ORDER BY count DESC, key ASC LIMIT 20
+    `).all() as Array<CountBucket & { country: string }>;
+    const topTags = this.raw.prepare(`
+      SELECT lower(json_each.value) AS key, COUNT(*) AS count FROM ideas, json_each(ideas.tags_json)
+      WHERE ${visible}
+      GROUP BY lower(json_each.value) ORDER BY count DESC, key ASC LIMIT 20
+    `).all() as CountBucket[];
+    // Twelve ISO weeks ending with the current one; weeks without ideas are reported as zero.
+    const today = new Date(now);
+    today.setUTCHours(0, 0, 0, 0);
+    const weekStart = today.getTime() - ((today.getUTCDay() + 6) % 7) * day;
+    const firstWeek = weekStart - 11 * 7 * day;
+    const weeklyRows = this.raw.prepare(`
+      SELECT CAST((published_at - ?) / ? AS INTEGER) AS week, COUNT(*) AS count FROM ideas
+      WHERE ${visible} AND published_at >= ? GROUP BY week
+    `).all(firstWeek, 7 * day, firstWeek) as Array<{ week: number; count: number }>;
+    const weekly = Array.from({ length: 12 }, (_, index) => ({
+      weekStart: new Date(firstWeek + index * 7 * day).toISOString().slice(0, 10),
+      count: weeklyRows.find((row) => row.week === index)?.count ?? 0,
+    }));
+    const newestCountries = (this.raw.prepare(`
+      SELECT country, MIN(published_at) AS first FROM ideas
+      WHERE ${visible} AND country IS NOT NULL GROUP BY country ORDER BY first DESC LIMIT 5
+    `).all() as Array<{ country: string; first: number }>)
+      .map((row) => ({ country: row.country, firstSeenAt: new Date(row.first).toISOString() }));
+    const extra = this.raw.prepare(`
+      SELECT COUNT(DISTINCT CASE WHEN city IS NOT NULL THEN country || '|' || city END) AS cities,
+        SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) AS thisWeek,
+        SUM(CASE WHEN country IS NULL THEN 1 ELSE 0 END) AS unlocated
+      FROM ideas WHERE ${visible}
+    `).get(weekStart) as { cities: number; thisWeek: number | null; unlocated: number | null };
+    return {
+      ...base,
+      cities: extra.cities,
+      thisWeek: extra.thisWeek ?? 0,
+      unlocated: extra.unlocated ?? 0,
+      byType: buckets('type', 10),
+      byCategory: buckets('category', 20),
+      byCountry: buckets('country', 50),
+      byCity,
+      topTags,
+      weekly,
+      newestCountries,
+    };
+  }
+
+  /** Who may change an idea: a verified claimant, or its submitter while nobody else holds a verified claim. */
+  canManageIdea(ideaId: string, actorId: string): boolean {
+    const row = this.raw.prepare(`
+      SELECT i.id, sa.actor_id AS submitter FROM ideas i
+      LEFT JOIN submission_actors sa ON sa.submission_id = i.submission_id
+      WHERE i.id = ? AND i.record_kind = 'live'
+    `).get(ideaId) as { id: string; submitter: string | null } | undefined;
+    if (!row) return false;
+    const verified = this.raw.prepare(`
+      SELECT claimant_actor_id FROM project_claims_v2 WHERE idea_id = ? AND status = 'verified'
+    `).get(ideaId) as { claimant_actor_id: string | null } | undefined;
+    if (verified) {
+      if (verified.claimant_actor_id === actorId) return true;
+      return Boolean(verified.claimant_actor_id && this.raw.prepare(`
+        SELECT 1 FROM organization_memberships
+        WHERE organization_actor_id = ? AND member_actor_id = ? AND status = 'active'
+      `).get(verified.claimant_actor_id, actorId));
+    }
+    return row.submitter === actorId;
+  }
+
+  private memberIdea(row: IdeaRow & {
+    visibility_status: 'published' | 'archived';
+    archived_by: 'operator' | 'submitter' | null;
+    current_revision: number;
+  }, actorId: string): MemberIdea {
+    return {
+      ...toIdea(row, this.publicTrust(row)),
+      visibility: row.visibility_status,
+      archivedBy: row.archived_by,
+      revision: row.current_revision,
+      canManage: this.canManageIdea(row.id, actorId),
+    };
+  }
+
+  /** The member's own submissions, newest first, with their ideas (also withdrawn ones) and the last refresh. */
+  listSubmissionsForActor(actorId: string, limit = 100): MemberSubmission[] {
+    const rows = this.raw.prepare(`
+      SELECT s.* FROM submissions s
+      JOIN submission_actors sa ON sa.submission_id = s.id
+      WHERE sa.actor_id = ?
+      ORDER BY s.created_at DESC LIMIT ?
+    `).all(actorId, Math.max(1, Math.min(limit, 200))) as SubmissionRow[];
+    return rows.map((row) => this.memberSubmission(row, actorId));
+  }
+
+  /** Ideas the member may manage but did not submit themselves (verified claims). */
+  listManagedIdeasForActor(actorId: string): MemberIdea[] {
+    const rows = this.raw.prepare(`
+      SELECT i.* FROM ideas i
+      JOIN project_claims_v2 c ON c.idea_id = i.id AND c.status = 'verified'
+      LEFT JOIN submission_actors sa ON sa.submission_id = i.submission_id
+      WHERE i.record_kind = 'live' AND (sa.actor_id IS NULL OR sa.actor_id != ?)
+      ORDER BY i.published_at DESC
+    `).all(actorId) as Array<Parameters<IdeaDatabase['memberIdea']>[0]>;
+    return rows.map((row) => this.memberIdea(row, actorId)).filter((idea) => idea.canManage);
+  }
+
+  private memberSubmission(row: SubmissionRow, actorId: string): MemberSubmission {
+    const ideas = (this.raw.prepare(`
+      SELECT * FROM ideas WHERE submission_id = ? AND record_kind = 'live' ORDER BY rowid
+    `).all(row.id) as Array<Parameters<IdeaDatabase['memberIdea']>[0]>).map((idea) => this.memberIdea(idea, actorId));
+    const refresh = this.raw.prepare(`
+      SELECT status, result_code, updated_at FROM idea_refresh_requests
+      WHERE submission_id = ? ORDER BY created_at DESC LIMIT 1
+    `).get(row.id) as { status: RefreshStatus; result_code: string | null; updated_at: number } | undefined;
+    return {
+      id: row.id,
+      url: row.canonical_url,
+      sourceDomain: row.source_domain,
+      status: row.status,
+      reason: row.reason_code ?? row.error_code ?? null,
+      createdAt: new Date(row.created_at).toISOString(),
+      updatedAt: new Date(row.updated_at).toISOString(),
+      ideas,
+      refresh: refresh
+        ? { status: refresh.status, resultCode: refresh.result_code, updatedAt: new Date(refresh.updated_at).toISOString() }
+        : null,
+    };
+  }
+
+  getMemberIdea(ideaId: string, actorId: string): MemberIdea | null {
+    const row = this.raw.prepare("SELECT * FROM ideas WHERE id = ? AND record_kind = 'live'")
+      .get(ideaId) as Parameters<IdeaDatabase['memberIdea']>[0] | undefined;
+    return row ? this.memberIdea(row, actorId) : null;
+  }
+
+  /** A manual correction becomes a new revision; location coordinates still come only from the gazetteer. */
+  editIdea(ideaId: string, actorId: string, edit: IdeaEdit, now = Date.now()): MemberIdea {
+    return this.raw.transaction(() => {
+      if (!this.canManageIdea(ideaId, actorId)) throw new Error('not_allowed');
+      const current = this.raw.prepare(`
+        SELECT * FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+      `).get(ideaId) as (IdeaRow & { current_revision: number; model_name: string | null; prompt_version: string | null;
+        extractor_version: string | null; source_fingerprint: string | null }) | undefined;
+      if (!current) throw new Error('not_published');
+      let place: { city: string; latitude: number; longitude: number } | null = null;
+      if (edit.city) {
+        if (!edit.country) throw new Error('city_without_country');
+        place = resolveCity(edit.country, edit.city);
+        if (!place) throw new Error('city_unknown');
+      }
+      const revision = current.current_revision + 1;
+      const tags = JSON.stringify(edit.tags);
+      const locationConfidence = edit.country ? 1 : 0;
+      this.raw.prepare(`
+        UPDATE ideas SET title = ?, summary = ?, tags_json = ?, country = ?, city = ?, latitude = ?, longitude = ?,
+          location_confidence = ?, current_revision = ?, interpretation = 'submitter_edited', updated_at = ?
+        WHERE id = ?
+      `).run(edit.title, edit.summary, tags, edit.country, place?.city ?? null, place?.latitude ?? null,
+        place?.longitude ?? null, locationConfidence, revision, now, ideaId);
+      this.raw.prepare(`
+        INSERT INTO idea_revisions
+          (idea_id, revision, title, summary, category, type, tags_json, country, location_confidence, confidence,
+           model_name, prompt_version, extractor_version, source_fingerprint, created_at, revision_source, city, actor_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitter', ?, ?)
+      `).run(ideaId, revision, edit.title, edit.summary, current.category, current.type, tags, edit.country,
+        locationConfidence, current.confidence, current.model_name, current.prompt_version,
+        current.extractor_version, current.source_fingerprint, now, place?.city ?? null, actorId);
+      return this.getMemberIdea(ideaId, actorId)!;
+    })();
+  }
+
+  withdrawIdea(ideaId: string, actorId: string, now = Date.now()): boolean {
+    return this.raw.transaction(() => {
+      if (!this.canManageIdea(ideaId, actorId)) throw new Error('not_allowed');
+      return this.raw.prepare(`
+        UPDATE ideas SET visibility_status = 'archived', archived_at = ?, archived_by = 'submitter', updated_at = ?
+        WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+      `).run(now, now, ideaId).changes === 1;
+    })();
+  }
+
+  /** Only the submitter's own withdrawal can be undone; an operator or rights archive stays in force. */
+  restoreIdea(ideaId: string, actorId: string, now = Date.now()): boolean {
+    return this.raw.transaction(() => {
+      if (!this.canManageIdea(ideaId, actorId)) throw new Error('not_allowed');
+      return this.raw.prepare(`
+        UPDATE ideas SET visibility_status = 'published', archived_at = NULL, archived_by = NULL, updated_at = ?
+        WHERE id = ? AND record_kind = 'live' AND visibility_status = 'archived' AND archived_by = 'submitter'
+      `).run(now, ideaId).changes === 1;
+    })();
+  }
+
+  requestRefresh(ideaId: string, actorId: string, now = Date.now()): { id: string; status: RefreshStatus } {
+    return this.raw.transaction(() => {
+      if (!this.canManageIdea(ideaId, actorId)) throw new Error('not_allowed');
+      const idea = this.raw.prepare(`
+        SELECT submission_id FROM ideas WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+      `).get(ideaId) as { submission_id: string } | undefined;
+      if (!idea) throw new Error('not_published');
+      const active = this.raw.prepare(`
+        SELECT 1 FROM idea_refresh_requests WHERE submission_id = ? AND status IN ('queued', 'processing')
+      `).get(idea.submission_id);
+      if (active) throw new Error('refresh_pending');
+      const id = randomUUID();
+      this.raw.prepare(`
+        INSERT INTO idea_refresh_requests (id, submission_id, actor_id, status, created_at, updated_at)
+        VALUES (?, ?, ?, 'queued', ?, ?)
+      `).run(id, idea.submission_id, actorId, now, now);
+      return { id, status: 'queued' as const };
+    })();
+  }
+
+  countRecentRefreshes(actorId: string, since: number): number {
+    return (this.raw.prepare(`
+      SELECT COUNT(*) AS count FROM idea_refresh_requests WHERE actor_id = ? AND created_at >= ?
+    `).get(actorId, since) as { count: number }).count;
+  }
+
+  nextRefreshRequest(): RefreshRequestRow | undefined {
+    return this.raw.prepare(`
+      SELECT r.id, r.submission_id, r.actor_id, r.status, s.canonical_url FROM idea_refresh_requests r
+      JOIN submissions s ON s.id = r.submission_id
+      WHERE r.status = 'queued' ORDER BY r.created_at LIMIT 1
+    `).get() as RefreshRequestRow | undefined;
+  }
+
+  setRefreshStatus(id: string, status: RefreshStatus, resultCode: string | null = null, now = Date.now()): void {
+    this.raw.prepare('UPDATE idea_refresh_requests SET status = ?, result_code = ?, updated_at = ? WHERE id = ?')
+      .run(status, resultCode, now, id);
+  }
+
+  /**
+   * A fresh AI reading of the same source replaces the text of the submission's published ideas, matched by
+   * position, as new revisions. New extra ideas are not added and nothing is removed: a refresh never changes
+   * which ideas exist, only what they say.
+   */
+  applyRefresh(
+    requestId: string,
+    output: AiOutput,
+    now = Date.now(),
+    provenance: { modelName?: string; promptVersion?: string; extractorVersion?: string; sourceFingerprint?: string } = {},
+  ): number {
+    return this.raw.transaction(() => {
+      const request = this.raw.prepare('SELECT submission_id FROM idea_refresh_requests WHERE id = ?')
+        .get(requestId) as { submission_id: string } | undefined;
+      if (!request) throw new Error('Refresh request not found');
+      const existing = this.raw.prepare(`
+        SELECT id, current_revision FROM ideas
+        WHERE submission_id = ? AND record_kind = 'live' AND visibility_status = 'published' ORDER BY rowid
+      `).all(request.submission_id) as Array<{ id: string; current_revision: number }>;
+      let updated = 0;
+      existing.forEach((row, index) => {
+        const idea = output.ideas[index];
+        if (!idea) return;
+        const place = resolveCity(idea.country, idea.city ?? null);
+        const revision = row.current_revision + 1;
+        this.raw.prepare(`
+          UPDATE ideas SET title = ?, summary = ?, category = ?, type = ?, tags_json = ?, country = ?, city = ?,
+            latitude = ?, longitude = ?, location_confidence = ?, confidence = ?, current_revision = ?,
+            interpretation = 'ai_generated', model_name = ?, prompt_version = ?, extractor_version = ?,
+            source_fingerprint = ?, updated_at = ?
+          WHERE id = ?
+        `).run(idea.title, idea.summary, idea.category, idea.type, JSON.stringify(idea.tags), idea.country,
+          place?.city ?? null, place?.latitude ?? null, place?.longitude ?? null, idea.location_confidence,
+          idea.confidence, revision, provenance.modelName ?? null, provenance.promptVersion ?? null,
+          provenance.extractorVersion ?? null, provenance.sourceFingerprint ?? null, now, row.id);
+        this.raw.prepare(`
+          INSERT INTO idea_revisions
+            (idea_id, revision, title, summary, category, type, tags_json, country, location_confidence, confidence,
+             model_name, prompt_version, extractor_version, source_fingerprint, created_at, revision_source, city)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ai', ?)
+        `).run(row.id, revision, idea.title, idea.summary, idea.category, idea.type, JSON.stringify(idea.tags),
+          idea.country, idea.location_confidence, idea.confidence, provenance.modelName ?? null,
+          provenance.promptVersion ?? null, provenance.extractorVersion ?? null,
+          provenance.sourceFingerprint ?? null, now, place?.city ?? null);
+        updated += 1;
+      });
+      this.setRefreshStatus(requestId, updated ? 'updated' : 'unchanged', updated ? `updated_${updated}` : 'no_match', now);
+      return updated;
+    })();
   }
 
   ideasForSubmission(submissionId: string): PublicIdea[] {
     return (this.raw.prepare('SELECT * FROM ideas WHERE submission_id = ? ORDER BY rowid').all(submissionId) as IdeaRow[])
-      .map((row) => toIdea(row, this.publicTrust(row.id, row.submission_id)));
+      .map((row) => toIdea(row, this.publicTrust(row)));
   }
 
-  private publicTrust(ideaId: string, submissionId: string): PublicIdea['trust'] {
+  private publicTrust(row: Pick<IdeaRow, 'id' | 'submission_id' | 'interpretation'>): PublicIdea['trust'] {
+    const ideaId = row.id;
+    const submissionId = row.submission_id;
     const verifiedMemberGate = Boolean(this.raw.prepare(`
       SELECT 1 FROM submission_accountability
       WHERE submission_id = ? AND trust_gate = 'verified_member' LIMIT 1
@@ -631,7 +1064,7 @@ export class IdeaDatabase {
           : 'unclaimed';
     return {
       submission: verifiedMemberGate ? 'verified_member_submitter' : 'legacy_unverified_submitter',
-      interpretation: 'ai_generated',
+      interpretation: row.interpretation ?? 'ai_generated',
       claim: claimState,
     };
   }
@@ -793,6 +1226,9 @@ export class IdeaDatabase {
         WHERE status = 'published' AND updated_at < ? AND client_key NOT LIKE 'expired:%'
       `).run(clientCutoff).changes;
       const deletedEvents = this.raw.prepare('DELETE FROM events WHERE created_at < ?').run(eventCutoff).changes;
+      this.raw.prepare(`
+        DELETE FROM idea_refresh_requests WHERE status IN ('updated', 'unchanged', 'failed') AND updated_at < ?
+      `).run(eventCutoff);
       const deletedInferenceDays = this.raw.prepare('DELETE FROM inference_days WHERE day < ?').run(inferenceCutoff).changes;
       const deletedReports = this.raw.prepare(`
         DELETE FROM idea_reports
@@ -2570,8 +3006,9 @@ export class IdeaDatabase {
 
   archiveIdea(id: string, now = Date.now()): boolean {
     return this.raw.prepare(`
-      UPDATE ideas SET visibility_status = 'archived', archived_at = ?
-      WHERE id = ? AND record_kind = 'live' AND visibility_status = 'published'
+      UPDATE ideas SET visibility_status = 'archived', archived_at = COALESCE(archived_at, ?), archived_by = 'operator'
+      WHERE id = ? AND record_kind = 'live'
+        AND (visibility_status = 'published' OR archived_by = 'submitter')
     `).run(now, id).changes === 1;
   }
 
@@ -2684,6 +3121,13 @@ export class IdeaDatabase {
         this.raw.prepare('DELETE FROM account_policy_events WHERE actor_id = ?').run(actorId);
         this.raw.prepare('DELETE FROM member_limits WHERE actor_id = ?').run(actorId);
         this.raw.prepare('DELETE FROM connection_intents WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('UPDATE idea_revisions SET actor_id = NULL WHERE actor_id = ?').run(actorId);
+        this.raw.prepare(`
+          UPDATE idea_refresh_requests SET actor_id = NULL,
+            status = CASE WHEN status IN ('queued', 'processing') THEN 'failed' ELSE status END,
+            result_code = CASE WHEN status IN ('queued', 'processing') THEN 'account_deleted' ELSE result_code END
+          WHERE actor_id = ?
+        `).run(actorId);
         this.raw.prepare('DELETE FROM idea_claims WHERE actor_id = ?').run(actorId);
         this.raw.prepare('DELETE FROM organization_memberships WHERE member_actor_id = ?').run(actorId);
         this.raw.prepare(`

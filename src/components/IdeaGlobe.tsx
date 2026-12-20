@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Point, Position } from 'geojson';
 import type { Idea } from '../types';
-import { colorForCategory } from '../data';
+import { colorForType } from '../data';
 import {
   GLOBE_PHYSICS,
   angularSpeed,
@@ -20,6 +20,8 @@ import {
 interface IdeaGlobeProps {
   ideas: Idea[];
   latestId: string | null;
+  onSelectIdea?: (id: string) => void;
+  children?: ReactNode;
 }
 
 type Atlas = { objects: { countries: unknown } };
@@ -92,7 +94,7 @@ function pointCollection(ideas: Idea[]): FeatureCollection<Point> {
         type: 'Feature',
         id: idea.id,
         geometry: { type: 'Point', coordinates },
-        properties: { id: idea.id, color: colorForCategory(idea.category), title: idea.title },
+        properties: { id: idea.id, color: colorForType(idea.type), title: idea.title },
       }];
     }),
   };
@@ -137,7 +139,9 @@ function createPulseElement(): HTMLDivElement {
   return element;
 }
 
-export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
+export function IdeaGlobe({ ideas, latestId, onSelectIdea, children }: IdeaGlobeProps) {
+  const selectRef = useRef(onSelectIdea);
+  selectRef.current = onSelectIdea;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const pulseRef = useRef<Marker | null>(null);
@@ -189,7 +193,14 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     let lastFrameTime = performance.now();
     let motionState: GlobeMotionState = reduceMotion ? 'reduced' : 'idle';
     let angularVelocity: GlobeVector = { longitude: 0, latitude: 0 };
-    let activePointer: { id: number; x: number; y: number; time: number; moved: boolean } | null = null;
+    // Points are a few pixels wide: a click anywhere within 10 px of one opens it.
+    const pointNear = (point: { x: number; y: number }) => (map.getLayer('idea-points')
+      ? map.queryRenderedFeatures(
+        [[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]],
+        { layers: ['idea-points'] },
+      )[0]
+      : undefined);
+    let activePointer: { id: number; x: number; y: number; time: number; moved: boolean; startX: number; startY: number } | null = null;
 
     const writeAngularSpeed = () => {
       container.dataset.angularSpeed = angularSpeed(angularVelocity).toFixed(3);
@@ -308,6 +319,8 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
         y: event.clientY,
         time: performance.now(),
         moved: false,
+        startX: event.clientX,
+        startY: event.clientY,
       };
       try { container.setPointerCapture(event.pointerId); } catch { /* capture is best-effort */ }
     };
@@ -332,7 +345,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
         writeAngularSpeed();
         setMotion('dragging');
         activePointer = {
-          id: event.pointerId,
+          ...activePointer,
           x: event.clientX,
           y: event.clientY,
           time: now,
@@ -343,6 +356,13 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     const endPointerRotation = (event: PointerEvent) => {
       if (!activePointer || event.pointerId !== activePointer.id) return;
       const moved = activePointer.moved;
+      // Pointer capture keeps MapLibre's own click from firing, so a press that barely moved is the click.
+      if (Math.hypot(event.clientX - activePointer.startX, event.clientY - activePointer.startY) < 6) {
+        const bounds = container.getBoundingClientRect();
+        const hit = pointNear({ x: event.clientX - bounds.left, y: event.clientY - bounds.top });
+        const id = hit?.properties?.id;
+        if (typeof id === 'string') selectRef.current?.(id);
+      }
       activePointer = null;
       try { container.releasePointerCapture(event.pointerId); } catch { /* already released */ }
       if (reduceMotion || !moved) angularVelocity = { longitude: 0, latitude: 0 };
@@ -417,6 +437,9 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
           'circle-stroke-color': '#f7ffd8',
           'circle-stroke-width': 0.5,
         },
+      });
+      map.on('mousemove', (event) => {
+        map.getCanvas().style.cursor = pointNear(event.point) ? 'pointer' : '';
       });
       setReady(true);
       recordCenter();
@@ -493,7 +516,8 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
         data-arc-count={String(arcs.features.length)}
         onPointerDownCapture={() => setInteracted(true)}
       />
-      <p className="globe-help">Drag or flick to spin · Scroll to zoom</p>
+      <p className="globe-help">Drag to spin · Scroll to zoom · Click a point</p>
+      {children}
     </section>
   );
 }

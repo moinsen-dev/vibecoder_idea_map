@@ -38,10 +38,6 @@ const envSchema = z.object({
   V2_PRIVACY_VERSION: z.string().trim().min(1).max(120).optional(),
   V2_ADULT_VERSION: z.string().trim().min(1).max(120).optional(),
   CSRF_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
-  TURNSTILE_REQUIRED: z.enum(['0', '1']).default('0'),
-  TURNSTILE_SITE_KEY: z.string().min(1).optional(),
-  TURNSTILE_SECRET: z.string().min(1).optional(),
-  TURNSTILE_EXPECTED_HOSTNAMES: z.string().optional(),
 });
 
 export type AppConfig = {
@@ -75,10 +71,6 @@ export type AppConfig = {
   publicOrigin: string;
   policyVersions: { terms: string; privacy: string; adult: string };
   csrfTtlSeconds: number;
-  turnstileRequired: boolean;
-  turnstileSiteKey: string | null;
-  turnstileSecret: string | null;
-  turnstileHostnames: string[];
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -108,12 +100,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     && (!parsed.PUBLIC_ORIGIN || !parsed.V2_TERMS_VERSION
       || !parsed.V2_PRIVACY_VERSION || !parsed.V2_ADULT_VERSION)) {
     throw new Error('Production verified publishing requires PUBLIC_ORIGIN and all V2 policy versions');
-  }
-  const turnstileHostnames = (parsed.TURNSTILE_EXPECTED_HOSTNAMES ?? '')
-    .split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
-  if (parsed.TURNSTILE_REQUIRED === '1'
-    && (!parsed.TURNSTILE_SITE_KEY || !parsed.TURNSTILE_SECRET || turnstileHostnames.length === 0)) {
-    throw new Error('Required Turnstile needs site key, secret, and expected hostnames');
   }
   const ollama = new URL(parsed.OLLAMA_URL);
   const localAiHosts = new Set(['ollama', 'localhost', '127.0.0.1', '::1', 'host.docker.internal']);
@@ -169,9 +155,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       adult: parsed.V2_ADULT_VERSION ?? 'adult-v2.1-local',
     },
     csrfTtlSeconds: parsed.CSRF_TTL_SECONDS,
-    turnstileRequired: parsed.TURNSTILE_REQUIRED === '1',
-    turnstileSiteKey: parsed.TURNSTILE_SITE_KEY ?? null,
-    turnstileSecret: parsed.TURNSTILE_SECRET ?? null,
-    turnstileHostnames,
   };
 }
