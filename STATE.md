@@ -13,8 +13,11 @@ Server-Ordner: `~/idea-map` ist jetzt der `develop`-Stand; der alte Schema-3-Sta
 (Rückweg: Tag `schema3-v1-live-20261220b` bauen und die Sicherung einspielen, siehe `docs/20`).
 Beim Live-Check gefunden und behoben: hinter Access wurde die Konto-Probe auf eine fremde Domain umgeleitet und von der CSP
 blockiert, Besucher sahen „Account actions are temporarily unavailable“ ohne Anmelde-Link; jetzt `redirect: 'manual'`
-(Test ergänzt). Der Anmelde-Link führt zur Cloudflare-Access-Anmeldung. **Offen:** echte E-Mail-Code-Anmeldung durch Uli,
-dann eine kontrollierte Veröffentlichung, Wiederherstellungs- und Rights-Replay-Übung, `ai:publication` im Container.
+(Test ergänzt). Der Anmelde-Link führt zur Cloudflare-Access-Anmeldung. Danach geprüft: Anmeldung im eingebauten
+Browser klappt (Access-Sitzung, Profil „Email confirmed“, Veröffentlichen aktiv); `ai:publication` im Live-Image gegen
+`gemma4-e2b-ax41` grün (Schema 8, Integrität ok, 1 Idee/1 Revision, kein Rohtext, keine private Identität öffentlich);
+Sicherung `idea-map-20261220T103905Z` (Schema 8, SHA-256 neu berechnet gleich, isoliert geöffnet: Integrität ok, 3 Ideen,
+Hamburg). **Offen:** eine kontrollierte echte Veröffentlichung über die Seite (Turnstile verlangt einen Menschen).
 
 2026-12-20, Umzug auf `develop` (Schema 8) vorbereitet, **nicht ausgeführt**: Runbook `docs/20-develop-migration-runbook.md`.
 Neu auf `develop`: Schema 8 (Stadt und Anzeige-Koordinaten je Idee; das Modell nennt nur die Stadt, die
