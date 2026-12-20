@@ -112,6 +112,28 @@ test('keeps browsing public while anonymous publishing fails closed', async ({ p
     .toHaveAttribute('href', '/api/account/session?returnTo=%2F%3Faccount%3D1');
 });
 
+test('treats the Cloudflare Access login redirect of the session probe as signed out', async ({ page }) => {
+  // With redirect: 'manual' a browser reports Access's cross-origin login redirect as an opaque redirect
+  // (status 0); Playwright cannot fulfil a 302, so the stand-in is injected at the fetch boundary.
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('/api/account/session') && init?.redirect === 'manual') {
+        return Promise.resolve({ type: 'opaqueredirect', ok: false, status: 0, headers: new Headers() } as Response);
+      }
+      return original(input, init);
+    };
+  });
+  await gotoApp(page);
+
+  await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
+  await page.locator('.account-button').dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
+  await expect(dialog.getByRole('link', { name: 'Sign in now' })).toBeVisible();
+  await expect(dialog.getByText('temporarily unavailable')).toHaveCount(0);
+});
+
 test('returns from sign in to the private account panel instead of raw JSON', async ({ page }) => {
   await gotoApp(page, '/api/account/session?returnTo=%2F%3Faccount%3D1');
 

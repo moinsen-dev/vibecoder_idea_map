@@ -106,10 +106,17 @@ function App() {
 
   const refreshAccount = useCallback(async () => {
     try {
+      // Behind Cloudflare Access an anonymous probe is answered with a cross-origin login redirect that the
+      // page's connect-src would block; read it as "signed out" instead of following it.
       const response = await fetch('/api/account/session', {
         credentials: 'same-origin',
         headers: { accept: 'application/json' },
+        redirect: 'manual',
       });
+      if (response.type === 'opaqueredirect') {
+        setAccount({ kind: 'signed-out' });
+        return;
+      }
       const contentType = response.headers.get('content-type') ?? '';
       if (response.ok && !contentType.includes('application/json')) {
         setAccount({ kind: 'signed-out' });
