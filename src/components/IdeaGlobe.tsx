@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
-import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, Point, Position } from 'geojson';
+import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, LineString, Point, Position } from 'geojson';
 import type { Idea } from '../types';
 import { colorForCategory } from '../data';
+import { greatCircleArc, idleSpeedFactor } from '../globe-motion';
 
 interface IdeaGlobeProps {
   ideas: Idea[];
@@ -83,6 +84,36 @@ function pointCollection(ideas: Idea[]): FeatureCollection<Point> {
   };
 }
 
+const MAX_ARC_IDEAS = 10;
+const ARC_DASH_STEPS: number[][] = [
+  [0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0],
+  [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5],
+];
+
+/** Great-circle links between the newest located ideas; identical or near-identical places produce no arc. */
+function arcCollection(ideas: Idea[]): FeatureCollection<LineString> {
+  const located = ideas
+    .map(ideaCoordinate)
+    .filter((coordinate): coordinate is [number, number] => coordinate !== null)
+    .slice(0, MAX_ARC_IDEAS);
+  const seen = new Set<string>();
+  const features: Feature<LineString>[] = [];
+  for (let index = 1; index < located.length; index += 1) {
+    const from = located[index];
+    const to = located[index - 1];
+    if (Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]) < 0.5) continue;
+    const key = `${from.join(',')}>${to.join(',')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates: greatCircleArc(from, to) },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
 function createPulseElement(): HTMLDivElement {
   const element = document.createElement('div');
   element.className = 'globe-pulse';
@@ -96,9 +127,11 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const pulseRef = useRef<maplibregl.Marker | null>(null);
+  const starfieldRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [interacted, setInteracted] = useState(false);
   const points = useMemo(() => pointCollection(ideas), [ideas]);
+  const arcs = useMemo(() => arcCollection(ideas), [ideas]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -133,19 +166,47 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
     let resumeTimer = 0;
     let interacting = false;
     let lastTime = performance.now();
+    let secondsSinceInteraction = 0;
+    let lastDecorationTime = 0;
+    let dashStep = -1;
     let activePointer: { id: number; x: number; y: number } | null = null;
+
+    // Purely visual ambient motion (breathing glow, flowing arc dashes, drifting starfield).
+    const decorate = (seconds: number) => {
+      if (map.getLayer('idea-glow')) {
+        map.setPaintProperty('idea-glow', 'circle-radius', 8 + 3.5 * Math.sin(seconds * 1.7));
+        map.setPaintProperty('idea-glow', 'circle-opacity', 0.34 + 0.12 * Math.sin(seconds * 1.7 + 1));
+      }
+      const nextStep = Math.floor(seconds * 12) % ARC_DASH_STEPS.length;
+      if (nextStep !== dashStep && map.getLayer('idea-arcs')) {
+        dashStep = nextStep;
+        map.setPaintProperty('idea-arcs', 'line-dasharray', ARC_DASH_STEPS[nextStep]);
+      }
+      const stars = starfieldRef.current;
+      if (stars) {
+        const longitude = map.getCenter().lng;
+        stars.style.backgroundPosition = `${(-longitude * 1.6).toFixed(1)}px 0, ${(29 - longitude * 3.2).toFixed(1)}px 18px`;
+      }
+    };
 
     const rotate = (time: number) => {
       if (!reduceMotion && !interacting && time - lastTime > 30) {
+        const elapsed = Math.min(0.1, (time - lastTime) / 1_000);
+        secondsSinceInteraction += elapsed;
         const center = map.getCenter();
-        center.lng -= 0.012;
+        center.lng -= 2.4 * idleSpeedFactor(secondsSinceInteraction) * elapsed;
         map.setCenter(center);
         lastTime = time;
+      }
+      if (!reduceMotion && time - lastDecorationTime >= 50) {
+        lastDecorationTime = time;
+        decorate(time / 1_000);
       }
       animationFrame = requestAnimationFrame(rotate);
     };
     const pause = () => {
       interacting = true;
+      secondsSinceInteraction = 0;
       setInteracted(true);
       container.dataset.rotationPaused = 'true';
       window.clearTimeout(resumeTimer);
@@ -200,6 +261,21 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
         type: 'line',
         source: 'countries',
         paint: { 'line-color': '#2d77c6', 'line-opacity': 0.82, 'line-width': 0.75 },
+      });
+      map.addSource('arcs', { type: 'geojson', data: arcs });
+      map.addLayer({
+        id: 'idea-arcs-base',
+        type: 'line',
+        source: 'arcs',
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#ceff28', 'line-opacity': 0.14, 'line-width': 1.1 },
+      });
+      map.addLayer({
+        id: 'idea-arcs',
+        type: 'line',
+        source: 'arcs',
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#ceff28', 'line-opacity': 0.7, 'line-width': 1.4, 'line-dasharray': ARC_DASH_STEPS[0] },
       });
       map.addSource('ideas', { type: 'geojson', data: points });
       map.addLayer({
@@ -262,6 +338,12 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map || !ready) return;
+    (map.getSource('arcs') as GeoJSONSource | undefined)?.setData(arcs);
+  }, [arcs, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !ready || !latestId) return;
     const latest = ideas.find((idea) => idea.id === latestId);
     const coordinates = latest ? ideaCoordinate(latest) : null;
@@ -285,7 +367,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
 
   return (
     <section className="globe-stage" aria-label="Interactive live world view" id="live">
-      <div className="starfield" aria-hidden="true" />
+      <div ref={starfieldRef} className="starfield" aria-hidden="true" />
       <div className="globe-halo" aria-hidden="true" />
       <div
         ref={containerRef}
@@ -294,6 +376,7 @@ export function IdeaGlobe({ ideas, latestId }: IdeaGlobeProps) {
         data-ready={String(ready)}
         data-interacted={String(interacted)}
         data-point-count={String(points.features.length)}
+        data-arc-count={String(arcs.features.length)}
         onPointerDownCapture={() => setInteracted(true)}
       />
       <p className="globe-help">Drag to explore · Scroll to zoom</p>

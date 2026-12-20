@@ -50,6 +50,8 @@ test('renders an honest empty state instead of decorative demo data', async ({ p
 });
 
 test('renders the living map and publishes fixture ideas', async ({ page }, testInfo) => {
+  // Publishing must not recenter the globe; without auto-rotation that is measurable exactly.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
 
   await expect(page.getByText('IDEA MAP', { exact: true })).toBeVisible();
