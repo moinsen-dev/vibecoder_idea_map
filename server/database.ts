@@ -503,6 +503,41 @@ export class IdeaDatabase {
     })();
   }
 
+  /**
+   * A submission that ended in a technical failure (model unavailable/timed out, internal error) published
+   * nothing and judged nothing about the source, so the same member may queue it again: the row is reused
+   * (canonical_url is unique) and attributed to the new submitter.
+   */
+  requeueFailedSubmissionForActor(
+    id: string,
+    clientKey: string,
+    actorId: string,
+    now = Date.now(),
+  ): SubmissionRow {
+    return this.raw.transaction(() => {
+      const member = this.raw.prepare('SELECT status FROM member_accounts WHERE actor_id = ?')
+        .get(actorId) as { status: MemberAccount['status'] } | undefined;
+      if (member?.status !== 'active') throw new Error('Active member account required');
+      const changed = this.raw.prepare(`
+        UPDATE submissions SET status = 'queued', client_key = ?, decision = NULL, reason_code = NULL,
+          error_code = NULL, created_at = ?, updated_at = ?
+        WHERE id = ? AND status IN ('ai_unavailable', 'failed')
+      `).run(clientKey, now, now, id).changes;
+      if (changed !== 1) throw new Error('Submission is not retryable');
+      this.raw.prepare(`
+        INSERT INTO submission_actors (submission_id, actor_id, relationship, created_at)
+        VALUES (?, ?, 'submitter', ?)
+        ON CONFLICT(submission_id) DO UPDATE SET actor_id = excluded.actor_id, created_at = excluded.created_at
+      `).run(id, actorId, now);
+      this.raw.prepare(`
+        INSERT INTO submission_accountability (submission_id, trust_gate, recorded_at)
+        VALUES (?, 'verified_member', ?)
+        ON CONFLICT(submission_id) DO UPDATE SET recorded_at = excluded.recorded_at
+      `).run(id, now);
+      return this.getSubmissionRow(id)!;
+    })();
+  }
+
   getSubmissionForActor(id: string, actorId: string): SubmissionRow | undefined {
     return this.raw.prepare(`
       SELECT s.id, s.canonical_url, s.source_domain, s.client_key, s.status,

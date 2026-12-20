@@ -310,6 +310,30 @@ describe('Idea Map HTTP API', () => {
       .toBeGreaterThan(0);
   });
 
+  it('lets a member queue a source again after a technical failure but not after a judged one', async () => {
+    const runtime = fixtureRuntime();
+    const session = await activate(runtime, 'retry-member');
+    const first = await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session, 'retry-member'))
+      .send({ url: 'https://fixture.ideamap.local/no-idea' }).expect(202);
+    await runtime.processor.idle();
+    const id = first.body.submission.id as string;
+
+    // A model timeout judged nothing about the source: the same row is requeued.
+    runtime.database.raw.prepare("UPDATE submissions SET status = 'ai_unavailable', reason_code = NULL, error_code = 'ai_timeout' WHERE id = ?").run(id);
+    const retry = await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session, 'retry-member'))
+      .send({ url: 'https://fixture.ideamap.local/no-idea' }).expect(202);
+    expect(retry.body.submission).toMatchObject({ id, status: 'queued' });
+    await runtime.processor.idle();
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 1 });
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submission_actors WHERE submission_id = ?').get(id))
+      .toEqual({ count: 1 });
+
+    // A real decision (here: the fixture rejected it) still blocks a repeat.
+    await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session, 'retry-member'))
+      .send({ url: 'https://fixture.ideamap.local/no-idea' })
+      .expect(409).expect(({ body }) => expect(body.error.code).toBe('DUPLICATE_SUBMISSION'));
+  });
+
   it('enforces member and network limits as independent conjunctive gates', async () => {
     const runtime = fixtureRuntime({ HOURLY_LIMIT: '1', DAILY_LIMIT: '10' });
     const session = await activate(runtime, 'limited-member');

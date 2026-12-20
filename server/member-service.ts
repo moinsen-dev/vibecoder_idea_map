@@ -144,7 +144,8 @@ export class MemberService {
     const now = input.now ?? Date.now();
     const session = this.requirePublishable(input.actor, input.identity);
     const existing = this.database.findSubmissionByUrl(input.canonicalUrl);
-    if (existing) {
+    const retryable = existing?.status === 'ai_unavailable' || existing?.status === 'failed';
+    if (existing && !retryable) {
       // Duplicate pressure is a network-abuse signal even though no member or
       // queue capacity is consumed. Keep it outside the successful enqueue
       // transaction so throwing the public conflict does not roll it back.
@@ -157,6 +158,9 @@ export class MemberService {
       }
       this.abuse.checkAndConsume(input.clientKey, now);
       this.consumeMemberLimit(session.account, now);
+      if (existing) {
+        return this.database.requeueFailedSubmissionForActor(existing.id, input.clientKey, input.actor.id, now);
+      }
       return this.database.createSubmissionForActor(
         input.canonicalUrl,
         input.sourceDomain,
