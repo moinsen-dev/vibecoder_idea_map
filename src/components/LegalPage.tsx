@@ -7,6 +7,7 @@ interface LegalPageProps {
 }
 
 const email = 'business@moinsen.dev';
+const phone = '+4915161420930';
 
 function External({ href, children }: { href: string; children: React.ReactNode }) {
   return <a href={href} target="_blank" rel="noreferrer">{children}<ExternalLink aria-hidden="true" /></a>;
@@ -19,24 +20,21 @@ function Imprint() {
       <p className="legal-lead">Anbieterkennzeichnung für die Idea Map.</p>
 
       <section>
-        <h2>Angaben gemäß § 5 DDG und § 18 Abs. 1 MStV</h2>
+        <h2>Angaben gemäß § 5 DDG</h2>
         <address>
-          Ulrich Diedrichsen<br />
+          Ulrich Diedrichsen, Einzelunternehmer<br />
           Kippingstraße 27<br />
           20144 Hamburg<br />
           Deutschland
         </address>
-        <p>E-Mail: <a href={`mailto:${email}`}>{email}</a></p>
+        <p>Nicht im Handelsregister eingetragen.</p>
+        <p>E-Mail: <a href={`mailto:${email}`}>{email}</a><br />Telefon: <a href={`tel:${phone}`}>+49 1516 1420930</a></p>
+        <p>Zentrale Kontaktstelle für Behörden sowie für Nutzerinnen und Nutzer im Sinne von Art. 11 und 12 der Verordnung (EU) 2022/2065 (Digital Services Act): <a href={`mailto:${email}`}>{email}</a>. Sprachen: Deutsch und Englisch.</p>
       </section>
 
       <section>
         <h2>Umsatzsteuer-Identifikationsnummer</h2>
         <p>Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz: DE299425124</p>
-      </section>
-
-      <section>
-        <h2>Inhaltlich verantwortlich</h2>
-        <p>Verantwortlich für journalistisch-redaktionell gestaltete Inhalte gemäß § 18 Abs. 2 MStV: Ulrich Diedrichsen, Anschrift wie oben.</p>
       </section>
 
       <section>
@@ -52,7 +50,7 @@ function Privacy() {
   return (
     <>
       <h1>Datenschutzerklärung</h1>
-      <p className="legal-lead">Stand: 10. August 2026</p>
+      <p className="legal-lead">Stand: 20. Dezember 2026</p>
 
       <section>
         <h2>1. Verantwortlicher</h2>
@@ -84,7 +82,7 @@ function Privacy() {
         <h2>5. Veröffentlichte Ideen und öffentliche Quellen</h2>
         <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung, Qualitätswerte, Veröffentlichungszeit und die Original-URL. Zusätzlich erscheinen nur begrenzte Vertrauenshinweise: ob die Einreichung über ein verifiziertes Mitgliedskonto erfolgte, dass die Interpretation KI-erzeugt ist und ob ein Creator- oder Organisations-Claim unbestätigt, ausstehend, verifiziert oder widerrufen ist. Die öffentliche Datenschnittstelle kennzeichnet die Interpretation maschinenlesbar als <code>ai_generated</code>; der Dialog trägt zusätzlich <code>data-ai-generated="true"</code>.</p>
         <p>E-Mail-Adresse, Konto-ID, Beweisdaten, private Entscheidungsgründe und die Identität eines ausstehenden Claimants werden nicht veröffentlicht. Die Einreichung eines Links behauptet keine Urheberschaft. Ein verifizierter Claim belegt nur die geprüfte Kontrolle über die angegebene Quelle beziehungsweise Organisationsdomain und ist keine Empfehlung oder Qualitätsgarantie.</p>
-        <p>Wenn eine öffentliche Quelle personenbezogene Angaben enthält, können diese bei der Analyse vorübergehend verarbeitet oder über die Quell-URL mittelbar erkennbar sein. Die Daten stammen in diesem Fall aus der jeweils verlinkten öffentlichen Quelle. Soweit Art. 14 DSGVO anwendbar ist, stellen wir die Informationen mit dieser Erklärung bereit und prüfen bei konkret identifizierbaren Personen zusätzlich, ob eine individuelle Information erforderlich ist oder eine gesetzliche Ausnahme greift. Betroffene können der Verarbeitung widersprechen sowie Berichtigung oder Entfernung verlangen.</p>
+        <p>Wenn eine öffentliche Quelle personenbezogene Angaben enthält, können diese bei der Analyse vorübergehend verarbeitet oder über die Quell-URL mittelbar erkennbar sein. Die Daten stammen in diesem Fall aus der jeweils verlinkten öffentlichen Quelle. Soweit Art. 14 DSGVO anwendbar ist, erfolgt wegen unverhältnismäßigen Aufwands keine Einzelbenachrichtigung (Art. 14 Abs. 5 lit. b DSGVO); stattdessen stellen wir die Informationen öffentlich mit dieser Erklärung bereit, verlinken die Quelle und entfernen eine Karte auf Zuruf. Betroffene können der Verarbeitung widersprechen sowie Berichtigung oder Entfernung verlangen.</p>
       </section>
 
       <section>
@@ -166,7 +164,7 @@ function Terms() {
   return (
     <>
       <h1>Nutzungsbedingungen</h1>
-      <p className="legal-lead">Stand: 10. August 2026</p>
+      <p className="legal-lead">Stand: 20. Dezember 2026</p>
       <section>
         <h2>1. Angebot</h2>
         <p>Idea Map ist ein kostenloses, nicht auf Gewinnerzielung ausgerichtetes Experiment zur Übersicht öffentlich geteilter Vibe-Coding-, App- und Tool-Ideen. Es besteht kein Anspruch auf Aufnahme, Verfügbarkeit oder dauerhafte Veröffentlichung.</p>
