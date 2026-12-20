@@ -16,9 +16,9 @@
   "pumuckl_version" : 1,
   "rekindled_at" : "2026-12-19T08:50:36Z",
   "report" : {
-    "accent" : "#2E8B7A",
-    "ai_note" : "Technisch gesund nach 130 Tagen: Typecheck, 137\/137 Unit-Tests und Build grün. Schulden sind 9 Prod-Schwachstellen (2 kritisch) mit verfügbaren Fixes; der Rest bis live sind Owner-Gates (Rechtsprüfung, Deploy-Freigabe, Claim auf echter Domain).",
-    "ai_suggestion" : "Erst `npm audit fix` mit Express 5.3 und maplibre 5.24.2, dann `npm run check` und `npm run test:e2e`; danach Branch nach develop mergen und STATE.md aktualisieren.",
+    "accent" : "#0D9488",
+    "ai_note" : "Idea Map has a working foundation and a clear validation milestone for its new local AI model.",
+    "ai_suggestion" : "Run the 20-case corpus and publication smoke test on the intended accelerated Linux server using gemma4-e2b-ax41.",
     "architecture" : [
       {
         "lbl" : "Client (React 19 + Vite)",
@@ -88,7 +88,7 @@
         ]
       }
     ],
-    "effort_to_complete" : 40,
+    "effort_to_complete" : 32,
     "history" : [
       "2026-08-08 V2-Produktvertrag freigegeben",
       "2026-08-09 V2.1 lokaler Release-Kandidat (Schema 7)",
@@ -97,7 +97,7 @@
       "2026-11-10 geparkt (Prüfung 2027-02-08)",
       "2026-12-19 Deep-Dive: gesund, Abhängigkeits-Sicherheit offen"
     ],
-    "impact" : 65,
+    "impact" : 81,
     "last_state" : [
       {
         "meta" : "2026-08-11 · Branch agent\/add-mit-license-and-model-review, gepusht, 2 vor develop",
@@ -115,13 +115,13 @@
         "wip" : false
       }
     ],
-    "overall_gem_score" : 66,
-    "progress" : 80,
-    "re_entry_action" : "Sicherheits-Updates einspielen (npm audit fix, Express 5.3.0, maplibre-gl 5.24.2) und mit npm run check plus test:e2e belegen.",
-    "re_entry_effort" : "ca. 20 Min",
-    "re_entry_why" : "Code steht und läuft; die einzigen agentlösbaren Blocker vor jedem Deploy sind zwei kritische Abhängigkeitslücken (proxy-addr trifft den HMAC-Rate-Limit-Key).",
-    "recency" : 20,
-    "resumption_ease" : 80,
+    "overall_gem_score" : 87,
+    "progress" : 84,
+    "re_entry_action" : "Validate the new Gemma model against the full acceptance suite on the target Linux server.",
+    "re_entry_effort" : "~45 min",
+    "re_entry_why" : "This resolves the documented release uncertainty around inference speed and extraction quality.",
+    "recency" : 100,
+    "resumption_ease" : 93,
     "roadmap" : [
       {
         "d" : "npm audit fix (Express 5.3.0, maplibre-gl 5.24.2, compression, zod), dann npm run check und npm run test:e2e; security-review.md neu datieren.",
@@ -273,16 +273,16 @@
         "t" : "Repo-Ballast rund 30 MB"
       }
     ],
-    "vision" : "Eine gemeinnützige, selbst gehostete Live-Karte konkreter Apps, Tools und Experimente aus öffentlichen Links – komplett ohne bezahlte KI, Tracking oder Karten-APIs."
+    "vision" : "Make real-world app ideas discoverable through a nonprofit, self-hosted live map powered by local AI."
   },
   "retired" : true,
   "scoring" : {
-    "ai_note" : "Technisch gesund nach 130 Tagen: Typecheck, 137\/137 Unit-Tests und Build grün. Schulden sind 9 Prod-Schwachstellen (2 kritisch) mit verfügbaren Fixes; der Rest bis live sind Owner-Gates (Rechtsprüfung, Deploy-Freigabe, Claim auf echter Domain).",
-    "ai_suggestion" : "Erst `npm audit fix` mit Express 5.3 und maplibre 5.24.2, dann `npm run check` und `npm run test:e2e`; danach Branch nach develop mergen und STATE.md aktualisieren.",
-    "effort_to_complete" : 40,
-    "impact" : 65,
-    "overall_gem_score" : 66,
-    "progress" : 80,
-    "recency" : 20
+    "ai_note" : "Idea Map has a working foundation and a clear validation milestone for its new local AI model.",
+    "ai_suggestion" : "Run the 20-case corpus and publication smoke test on the intended accelerated Linux server using gemma4-e2b-ax41.",
+    "effort_to_complete" : 32,
+    "impact" : 81,
+    "overall_gem_score" : 87,
+    "progress" : 84,
+    "recency" : 100
   }
 }
