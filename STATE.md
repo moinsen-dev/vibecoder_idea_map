@@ -4,6 +4,8 @@ Last updated: 2026-08-10, Europe/Berlin.
 
 ## Übergabe
 
+Stand 2026-12-20 (AX41, `release/schema3-v1`, lokal committet, nicht gepusht): Modell auf `gemma4-e2b-ax41` umgestellt (Ollama 0.40.22, max. 3 Ideen, 800 Token, 12 000 Zeichen). Stack `app` + `ollama` läuft auf dem AX41 (healthy, kein Tunnel, DNS unverändert). Korpus im Container: 20/20 (Schwelle 18). Vorher: Quellcode-Sicherung `~/idea-map-src-backup-20261220.tgz`, DB-Kopie `backups/pre-gemma-20261220.sqlite` (gehört root). Rückfall: `OLLAMA_MODEL=qwen2.5:3b` in `.env.production` und den alten Stand aus der Sicherung.
+
 Stand 2026-12-19 (`release/schema3-v1`, nicht gepusht):
 
 - Sicherheits-Lockfile eingespielt (`ec9156e`): `npm audit` 0, `npm run check` 79/79, e2e 26 passed / 2 skipped.
