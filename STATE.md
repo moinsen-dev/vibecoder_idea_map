@@ -4,6 +4,16 @@ Last updated: 2026-12-19, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-20, Aufräumen der Linien: `develop` ist ab jetzt der einzige Zweig. Die abgespeckte
+Schema-3-Release-Linie (15 Commits ab `19092e0`) ist als unveränderliches Tag `schema3-v1-final`
+archiviert (Stand `e4ea878`); der Zweig `release/schema3-v1` und sein Worktree sind gelöscht. Das Tag ist
+exakt der Code, der auf dem AX41 läuft (Schema 3, nicht öffentlich, kein Tunnel). Von dort wurden vier
+Betriebs-Commits nach `develop` übernommen: Tunnel-Route zum App-Container, Operator-Ingest, Off-host-
+Backup-Pull vom AX41, deutsche Rechtsvorlage (`docs/19`). Alles übrige der Linie (Sicherheitsfix, Backup-
+Automatik, Rechts-Gates, Gemma-Wechsel) existiert auf `develop` bereits. Ein Livegang von Schema 3 geht
+über einen Zweig ab dem Tag; ein Umzug des Servers auf `develop` ist eine Migration Schema 3 → 7 und
+bleibt hinter den Gates in `docs/11`.
+
 2026-12-19 (same branch, uncommitted): the Docker/Linux model target moved from
 `qwen3.5:4b` to `gemma4-e2b-ax41` after measurements on the Hetzner AX41
 (`docs/research/2026-12-19-ax41-lokales-modell.md`). Ollama image pinned to
@@ -77,7 +87,7 @@ unchanged `0/5` protocol remains optional later research and is not represented
 as user validation.
 
 The current 2026-08-10 local implementation prepares the first founder gate on
-both `develop` and the isolated `release/schema3-v1` worktree. Public/legal and
+both `develop` and the isolated Tag `schema3-v1-final` worktree. Public/legal and
 production-example contact is standardized on `business@moinsen.dev`.
 The exact Idea Map well-known path now fails closed as a non-cacheable
 `text/plain` 404 unless an operator installs one valid project/organization
@@ -169,7 +179,7 @@ passed on the host and inside local image
 The image is local only. Controlled real-domain proof, qualified legal review,
 deployment authorization, deployment, and public verification remain open.
 
-A separate `release/schema3-v1` branch isolates the V1/schema-3 release from
+A separate Tag `schema3-v1-final` branch isolates the V1/schema-3 release from
 the V2.1 runtime. Its app candidate is `703ba8d`, its tagged evidence update is
 `87b9d4a`, its off-host backup update is `862dc4e`, and its current legal-gate
 head is `72bbf74`. The annotated tag remains
@@ -228,7 +238,7 @@ end-to-end proof.
   moderated-test harness and local T5 release-rehearsal tooling.
 - T2 account return/browser acceptance: `a9569ca` and `78892e6`.
 - T3 claim lifecycle/UI commits: `b9561c5` through `dcea776`.
-- `release/schema3-v1`: schema-3 V1 release line and recovery evidence through
+- Tag `schema3-v1-final`: schema-3 V1 release line and recovery evidence through
   `72bbf74`, plus the locally code-frozen RC03 contact, responder, AI-marker,
   and notice candidate in its separate worktree; this remains the only line
   eligible for the first production release. Its current local rehearsal is
@@ -389,7 +399,7 @@ end-to-end proof.
   lock, prunes only an expired strictly named snapshot, preserves an unrelated
   file, and fails closed before installation on a bad hash.
 
-### `release/schema3-v1` / schema 3
+### Tag `schema3-v1-final` / schema 3
 
 - The 2026-08-10 RC03 candidate passed `npm run check`: 13 Vitest files,
   79/79 tests, TypeScript, client build, and

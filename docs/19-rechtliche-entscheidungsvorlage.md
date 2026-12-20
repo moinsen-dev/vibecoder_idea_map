@@ -1,6 +1,6 @@
 # Idea Map – Rechtliche Entscheidungsvorlage für den Schema-3-Livegang
 
-Stand: 2026-12-19 · Gilt für: `release/schema3-v1` · Ersetzt nicht `docs/14`, sondern bereitet dessen Sign-off vor.
+Stand: 2026-12-19 · Gilt für: Tag `schema3-v1-final` · Ersetzt nicht `docs/14`, sondern bereitet dessen Sign-off vor.
 
 **Keine Rechtsberatung.** Diese Vorlage ordnet ein, was die App tatsächlich tut, und schlägt je Punkt eine Entscheidung vor. Uli entscheidet als verantwortlicher Betreiber selbst (Variante A vom 2026-12-19). Ist ein Punkt unsicher oder steigt das Risiko (fremde Personen, Beschwerden, Reichweite), ist eine Fachanwältin oder ein Fachanwalt der richtige nächste Schritt.
 
@@ -72,7 +72,7 @@ Hintergrund: Der EuGH verlangt neben der E-Mail einen weiteren schnellen, unmitt
 ## Was danach passiert
 
 1. Uli kreuzt die Zeilen an (Antwort im Chat reicht, z. B. „alle Vorschläge ja, 1b Formular statt Telefon“).
-2. Agent setzt die Textänderungen (1a, 1b, 3d, 6a, ggf. 2b/2c) auf `release/schema3-v1` um, führt `npm run check` und `npm run test:e2e` aus und prüft die Rechtsseiten im Browser.
+2. Agent legt einen Zweig ab Tag `schema3-v1-final` an und setzt die Textänderungen (1a, 1b, 3d, 6a, ggf. 2b/2c) auf Tag `schema3-v1-final` um, führt `npm run check` und `npm run test:e2e` aus und prüft die Rechtsseiten im Browser.
 3. Uli erledigt die Konto-Prüfungen (1d, 5a–5c) und trägt das Datum seiner Freigabe außerhalb des öffentlichen Repos ein; in `docs/14` werden nur die Häkchen gesetzt.
 4. Erst danach öffnet der Cloudflare-Tunnel den öffentlichen Verkehr.
 

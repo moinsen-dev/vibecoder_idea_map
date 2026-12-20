@@ -1,7 +1,7 @@
 # Schema-3 legal and operator release review
 
 Date prepared: 2026-08-09  
-Release scope: `release/schema3-v1`  
+Release scope: Tag `schema3-v1-final`  
 Decision state: `LEGAL_REVIEW_OPEN`
 
 This is an engineering-to-legal review packet. It records implemented behavior,

@@ -54,7 +54,7 @@ explicit product and privacy decision.
 
 - This repository has the user-authorized public GitHub remote
   `https://github.com/moinsen-dev/vibecoder_idea_map.git`; local `develop`
-  tracks `origin/develop`, and `release/schema3-v1` remains isolated. Do not
+  tracks `origin/develop`, and Tag `schema3-v1-final` remains isolated. Do not
   push new commits or tags, publish an image, merge a pull request, or change
   live Cloudflare resources without explicit user authorization and the gates
   recorded in `STATE.md`.
