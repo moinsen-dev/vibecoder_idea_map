@@ -4,6 +4,18 @@ Last updated: 2026-12-19, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-20, **Server ist auf `develop` (Schema 8) umgezogen** (Commit `6e03600`, Image `idea-map-app:develop-6e03600`).
+Vorher Sicherung `idea-map-20261220T101752Z.sqlite` (Schema 3, SHA-256 `eaa779b5…`, Integrität ok, Kopie auf dem Mac geprüft).
+Danach: `user_version=8`, 8 Migrationen, Integrität und Fremdschlüssel ok, 3 Ideen / 3 Revisionen / 1 Akteur erhalten,
+keine Demo-Daten, Gesundheit ok. Alle drei Ideen per `set-idea-city … DE Hamburg` auf Hamburg gesetzt (öffentlich geprüft).
+Neue Variablen `V2_TERMS_VERSION=terms-2026-12-20`, `V2_PRIVACY_VERSION=privacy-2026-12-20`, `V2_ADULT_VERSION=adult-v1`.
+Server-Ordner: `~/idea-map` ist jetzt der `develop`-Stand; der alte Schema-3-Stand liegt in `~/idea-map-schema3-source`
+(Rückweg: Tag `schema3-v1-live-20261220b` bauen und die Sicherung einspielen, siehe `docs/20`).
+Beim Live-Check gefunden und behoben: hinter Access wurde die Konto-Probe auf eine fremde Domain umgeleitet und von der CSP
+blockiert, Besucher sahen „Account actions are temporarily unavailable“ ohne Anmelde-Link; jetzt `redirect: 'manual'`
+(Test ergänzt). Der Anmelde-Link führt zur Cloudflare-Access-Anmeldung. **Offen:** echte E-Mail-Code-Anmeldung durch Uli,
+dann eine kontrollierte Veröffentlichung, Wiederherstellungs- und Rights-Replay-Übung, `ai:publication` im Container.
+
 2026-12-20, Umzug auf `develop` (Schema 8) vorbereitet, **nicht ausgeführt**: Runbook `docs/20-develop-migration-runbook.md`.
 Neu auf `develop`: Schema 8 (Stadt und Anzeige-Koordinaten je Idee; das Modell nennt nur die Stadt, die
 Koordinaten kommen aus der lokalen GeoNames-Tabelle `server/data/`, CC BY 4.0), Betreiberbefehle `set-idea-city`,

@@ -1,6 +1,6 @@
 # Runbook: move the AX41 from the schema-3 line to `develop` (schema 8)
 
-Status: prepared 2026-12-20, **not executed**. Production still runs the schema-3
+Status: **executed 2026-12-20** (see `STATE.md`); the sections below record the plan and the pre-checks. Production still runs the schema-3
 line (tag `schema3-v1-live-20261220b`, database schema 3, three ideas). Executing
 this runbook changes the public site and its database and needs the user's explicit
 go, plus the gates in `docs/11-v2-trust-gate-implementation-plan.md` (T6).
