@@ -489,12 +489,15 @@ const migrations: Migration[] = [
   {
     version: 8,
     name: 'operator-curated-display-coordinates',
-    // City-level display coordinates, set only by the operator; the AI never writes them.
+    // City-level display position. The AI may only name a city; coordinates come from the offline gazetteer
+    // (server/places.ts) or from the operator, never from the model.
     sql: `
       ALTER TABLE ideas ADD COLUMN latitude REAL
         CHECK (latitude IS NULL OR (latitude BETWEEN -90 AND 90));
       ALTER TABLE ideas ADD COLUMN longitude REAL
         CHECK (longitude IS NULL OR (longitude BETWEEN -180 AND 180));
+      ALTER TABLE ideas ADD COLUMN city TEXT
+        CHECK (city IS NULL OR length(city) BETWEEN 1 AND 80);
     `,
   },
 ];

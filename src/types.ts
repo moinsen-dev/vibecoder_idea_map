@@ -11,6 +11,7 @@ export interface Idea {
   sourceUrl: string;
   sourceDomain: string;
   countryCode: string | null;
+  city?: string | null;
   locationConfidence: number | null;
   confidence: number | null;
   latitude?: number | null;

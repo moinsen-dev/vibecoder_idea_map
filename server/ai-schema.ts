@@ -13,6 +13,8 @@ export const reasonCodeSchema = z.enum([
   'unsupported_claims',
 ]);
 
+const citySchema = z.string().trim().min(2).max(80).nullable().default(null);
+
 const countrySchema = z
   .string()
   .regex(/^[A-Z]{2}$/)
@@ -25,6 +27,7 @@ export const aiIdeaSchema = z.object({
   type: ideaTypeSchema,
   tags: z.array(z.string().trim().min(1).max(28)).max(6),
   country: countrySchema,
+  city: citySchema,
   location_confidence: z.number().min(0).max(1),
   confidence: z.number().min(0).max(1),
 });
@@ -54,8 +57,9 @@ export const aiOutputSchema = z
     }
   });
 
-export type AiOutput = z.infer<typeof aiOutputSchema>;
-export type AiIdea = z.infer<typeof aiIdeaSchema>;
+// Input types: `city` is optional for callers (fixtures, tests); parsing fills it with null.
+export type AiOutput = z.input<typeof aiOutputSchema>;
+export type AiIdea = z.input<typeof aiIdeaSchema>;
 
 export const ollamaJsonSchema = {
   type: 'object',
@@ -78,6 +82,7 @@ export const ollamaJsonSchema = {
           'type',
           'tags',
           'country',
+          'city',
           'location_confidence',
           'confidence',
         ],
@@ -88,6 +93,7 @@ export const ollamaJsonSchema = {
           type: { type: 'string', enum: ideaTypeSchema.options },
           tags: { type: 'array', maxItems: 6, items: { type: 'string', maxLength: 28 } },
           country: { anyOf: [{ type: 'string', pattern: '^[A-Z]{2}$' }, { type: 'null' }] },
+          city: { anyOf: [{ type: 'string', minLength: 2, maxLength: 80 }, { type: 'null' }] },
           location_confidence: { type: 'number', minimum: 0, maximum: 1 },
           confidence: { type: 'number', minimum: 0, maximum: 1 },
         },

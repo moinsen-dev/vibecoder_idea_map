@@ -122,8 +122,16 @@ The model output contains:
 
 - `decision` and bounded reason code;
 - zero or more ideas;
-- per-idea title, summary, category, type, tags, optional country, and confidence;
+- per-idea title, summary, category, type, tags, optional country, optional city name, and confidence;
 - `is_spam` for abuse scoring.
+
+The model only names a city. Display coordinates are resolved server-side from
+the offline GeoNames `cities15000` gazetteer (`server/data/`, CC BY 4.0, rebuilt
+by `scripts/build-gazetteer.mjs`) by an exact country-and-name match in
+`server/places.ts`; an unknown or mismatched city is dropped and the idea keeps
+only its country. The model never supplies coordinates, and no geocoding
+service is called. The operator can set or clear a position with
+`set-idea-city`, `set-idea-location` and `clear-idea-location`.
 
 AI classification never overrides hard URL policy, duplicate detection, schema
 validation, rate limits, or global inference limits.

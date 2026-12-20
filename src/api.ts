@@ -41,6 +41,7 @@ export function normalizeIdea(value: unknown): Idea | null {
     sourceUrl,
     sourceDomain: text(item.sourceDomain ?? item.source_domain ?? source?.domain, domainFromUrl),
     countryCode: text(item.countryCode ?? item.country_code ?? item.country ?? location?.countryCode ?? location?.country_code ?? location?.country) || null,
+    city: text(item.city ?? location?.city) || null,
     locationConfidence: number(item.locationConfidence ?? item.location_confidence ?? location?.confidence),
     confidence: number(item.confidence),
     latitude: number(item.latitude ?? item.lat ?? location?.latitude ?? location?.lat),

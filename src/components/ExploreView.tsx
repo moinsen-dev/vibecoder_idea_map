@@ -67,7 +67,7 @@ export function ExploreView({ ideas, onSelect }: ExploreViewProps) {
               >
                 <span className="explore-index">{String(index + 1).padStart(2, '0')}</span>
                 <span className="explore-row-copy">
-                  <span><i aria-hidden="true" />{idea.category} · {countryName(idea.countryCode)}</span>
+                  <span><i aria-hidden="true" />{idea.category} · {idea.city ? `${idea.city}, ` : ''}{countryName(idea.countryCode)}</span>
                   <span className="sr-only">View AI interpretation for </span>
                   <strong>{idea.title}</strong>
                   <p>{idea.summary}</p>

@@ -212,7 +212,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
           <dl className="detail-facts">
             <div><dt>Category</dt><dd>{idea.category}</dd></div>
             <div><dt>Format</dt><dd>{idea.type}</dd></div>
-            <div><dt>Location</dt><dd>{countryName(idea.countryCode)}</dd></div>
+            <div><dt>Location</dt><dd>{idea.city ? `${idea.city}, ${countryName(idea.countryCode)}` : countryName(idea.countryCode)}</dd></div>
             <div><dt>AI confidence</dt><dd>{confidence}</dd></div>
           </dl>
 

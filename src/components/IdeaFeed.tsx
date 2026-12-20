@@ -52,7 +52,7 @@ export function IdeaFeed({ ideas, latestId, onSelect }: IdeaFeedProps) {
                   <span className="idea-meta">
                     <em>{idea.category}</em>
                     <i aria-hidden="true">•</i>
-                    <span>{countryName(idea.countryCode)}</span>
+                    <span>{idea.city ? `${idea.city}, ${countryName(idea.countryCode)}` : countryName(idea.countryCode)}</span>
                   </span>
                   <span className="idea-trust">
                     <span><ShieldCheck aria-hidden="true" />{idea.trust.submission === 'verified_member_submitter' ? 'Verified member' : 'Legacy submission'}</span>

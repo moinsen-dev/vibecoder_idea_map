@@ -22,8 +22,9 @@ claims or changing the project.
 Idea Map is a free, self-hosted map of concrete apps, tools, automations, and
 experiments extracted from public links. The implemented runtime remains the
 V1/schema-3 core; the local database target additionally contains the non-live
-V2.1 trust foundation in schema versions 4–7, plus the operator-curated display
-coordinates of schema 8:
+V2.1 trust foundation in schema versions 4–7, plus the city-level display
+location of schema 8 (the model names a city, coordinates come only from the offline
+GeoNames gazetteer in `server/data/` or from the operator):
 
 - public URL submission;
 - bounded source fetch and local AI classification;

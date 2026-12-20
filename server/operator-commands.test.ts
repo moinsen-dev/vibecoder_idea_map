@@ -194,4 +194,29 @@ describe('bounded trust operator commands', () => {
       .toMatchObject({ latitude: null, longitude: null });
     database.close();
   });
+
+  it('resolves a model-named city through the gazetteer at publication and rejects unknown cities', () => {
+    const database = new IdeaDatabase(':memory:', false);
+    const submission = database.createSubmission('https://example.org/city', 'example.org', 'operator-city', NOW);
+    database.publish(submission.id, {
+      decision: 'publish', reason_code: 'concrete_idea', is_spam: false,
+      ideas: [{
+        title: 'City project', summary: 'A source-backed project located in Hamburg.', category: 'Tools',
+        type: 'tool', tags: [], country: 'DE', city: 'Hamburg', location_confidence: 0.9, confidence: 0.9,
+      }, {
+        title: 'Unknown city project', summary: 'A source-backed project with an invented place.', category: 'Tools',
+        type: 'tool', tags: [], country: 'DE', city: 'Atlantis', location_confidence: 0.9, confidence: 0.9,
+      }],
+    }, NOW);
+    const [hamburg, atlantis] = database.ideasForSubmission(submission.id);
+    expect(hamburg).toMatchObject({ city: 'Hamburg', latitude: 53.55, longitude: 9.99 });
+    expect(atlantis).toMatchObject({ city: null, latitude: null, longitude: null, country: 'DE' });
+
+    expect(runTrustOperatorCommand(database, ['set-idea-city', atlantis!.id, 'DE', 'Cologne']))
+      .toEqual({ ideaId: atlantis!.id, updated: true });
+    expect(database.ideasForSubmission(submission.id)[1]).toMatchObject({ city: 'Köln', latitude: 50.93, longitude: 6.95 });
+    expect(() => runTrustOperatorCommand(database, ['set-idea-city', atlantis!.id, 'DE', 'Atlantis']))
+      .toThrow(/gazetteer/);
+    database.close();
+  });
 });

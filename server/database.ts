@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { resolveCity } from './places.js';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -35,6 +36,7 @@ export type PublicIdea = {
   type: AiIdea['type'];
   tags: string[];
   country: string | null;
+  city: string | null;
   latitude: number | null;
   longitude: number | null;
   locationConfidence: number;
@@ -60,6 +62,7 @@ type IdeaRow = {
   type: AiIdea['type'];
   tags_json: string;
   country: string | null;
+  city: string | null;
   latitude: number | null;
   longitude: number | null;
   location_confidence: number;
@@ -237,6 +240,7 @@ function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
     type: row.type,
     tags: JSON.parse(row.tags_json) as string[],
     country: row.country,
+    city: row.city,
     latitude: row.latitude,
     longitude: row.longitude,
     locationConfidence: row.location_confidence,
@@ -372,37 +376,37 @@ export class IdeaDatabase {
       {
         title: 'Neighborhood tool library',
         summary: 'A lightweight lending board that helps neighbors share rarely used tools.',
-        category: 'Community', type: 'app', tags: ['sharing', 'local'], country: 'DE',
+        category: 'Community', type: 'app', tags: ['sharing', 'local'], country: 'DE', city: 'Berlin',
         location_confidence: 0.92, confidence: 0.94, url: 'https://example.org/ideas/tool-library',
       },
       {
         title: 'Quiet route finder',
         summary: 'A route planner that favors calm streets and lower sensory load.',
-        category: 'Mobility', type: 'tool', tags: ['maps', 'accessibility'], country: 'NL',
+        category: 'Mobility', type: 'tool', tags: ['maps', 'accessibility'], country: 'NL', city: 'Amsterdam',
         location_confidence: 0.88, confidence: 0.91, url: 'https://example.org/ideas/quiet-routes',
       },
       {
         title: 'Community fridge tracker',
         summary: 'A tiny inventory app for keeping public food-sharing fridges useful.',
-        category: 'Climate', type: 'app', tags: ['food', 'sharing'], country: 'BR',
+        category: 'Climate', type: 'app', tags: ['food', 'sharing'], country: 'BR', city: 'São Paulo',
         location_confidence: 0.9, confidence: 0.93, url: 'https://example.org/ideas/fridge-tracker',
       },
       {
         title: 'Plain-language letter helper',
         summary: 'A private assistant that rewrites official letters into clear everyday language.',
-        category: 'Accessibility', type: 'tool', tags: ['language', 'civic'], country: 'GB',
+        category: 'Accessibility', type: 'tool', tags: ['language', 'civic'], country: 'GB', city: 'London',
         location_confidence: 0.85, confidence: 0.9, url: 'https://example.org/ideas/letter-helper',
       },
       {
         title: 'Rainwater garden journal',
         summary: 'A simple garden log that estimates collected rainwater and plant needs.',
-        category: 'Climate', type: 'experiment', tags: ['garden', 'water'], country: 'US',
+        category: 'Climate', type: 'experiment', tags: ['garden', 'water'], country: 'US', city: 'Portland',
         location_confidence: 0.84, confidence: 0.89, url: 'https://example.org/ideas/rain-journal',
       },
       {
         title: 'Shared school-run planner',
         summary: 'A privacy-minded coordination board for rotating school-run duties.',
-        category: 'Family', type: 'app', tags: ['family', 'coordination'], country: 'SE',
+        category: 'Family', type: 'app', tags: ['family', 'coordination'], country: 'SE', city: 'Stockholm',
         location_confidence: 0.91, confidence: 0.92, url: 'https://example.org/ideas/school-run',
       },
     ];
@@ -414,8 +418,9 @@ export class IdeaDatabase {
     const insertIdea = this.raw.prepare(`
       INSERT INTO ideas
         (id, submission_id, title, summary, category, type, tags_json, country,
-         location_confidence, confidence, source_url, source_domain, published_at, record_kind)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'demo')
+         location_confidence, confidence, source_url, source_domain, published_at, record_kind,
+         city, latitude, longitude)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'demo', ?, ?, ?)
     `);
     const insertRevision = this.raw.prepare(`
       INSERT INTO idea_revisions
@@ -433,6 +438,9 @@ export class IdeaDatabase {
           `seed-idea-${index + 1}`, submissionId, seed.title, seed.summary, seed.category,
           seed.type, JSON.stringify(seed.tags), seed.country, seed.location_confidence,
           seed.confidence, seed.url, new URL(seed.url).hostname, publishedAt,
+          ...((place) => [place?.city ?? null, place?.latitude ?? null, place?.longitude ?? null] as const)(
+            resolveCity(seed.country, seed.city ?? null),
+          ),
         );
         insertRevision.run(
           `seed-idea-${index + 1}`, seed.title, seed.summary, seed.category, seed.type,
@@ -622,8 +630,9 @@ export class IdeaDatabase {
       INSERT INTO ideas
         (id, submission_id, title, summary, category, type, tags_json, country,
          location_confidence, confidence, source_url, source_domain, published_at,
-         model_name, prompt_version, extractor_version, source_fingerprint)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         model_name, prompt_version, extractor_version, source_fingerprint,
+         city, latitude, longitude)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const insertRevision = this.raw.prepare(`
       INSERT INTO idea_revisions
@@ -638,12 +647,14 @@ export class IdeaDatabase {
       for (const idea of output.ideas) {
         const id = randomUUID();
         ids.push(id);
+        const place = resolveCity(idea.country, idea.city ?? null);
         insertIdea.run(
           id, submissionId, idea.title, idea.summary, idea.category, idea.type,
           JSON.stringify(idea.tags), idea.country, idea.location_confidence, idea.confidence,
           submission.canonical_url, submission.source_domain, now,
           provenance.modelName ?? null, provenance.promptVersion ?? null,
           provenance.extractorVersion ?? null, provenance.sourceFingerprint ?? null,
+          place?.city ?? null, place?.latitude ?? null, place?.longitude ?? null,
         );
         insertRevision.run(
           id, idea.title, idea.summary, idea.category, idea.type, JSON.stringify(idea.tags),
@@ -2500,14 +2511,24 @@ export class IdeaDatabase {
       throw new Error('Latitude must be within ±90 and longitude within ±180');
     }
     return this.raw.prepare(`
-      UPDATE ideas SET country = ?, latitude = ?, longitude = ?, location_confidence = 1
+      UPDATE ideas SET country = ?, city = NULL, latitude = ?, longitude = ?, location_confidence = 1
       WHERE id = ? AND record_kind = 'live'
     `).run(country, Math.round(latitude * 100) / 100, Math.round(longitude * 100) / 100, id).changes === 1;
   }
 
+  /** Operator sets the city by name; the position comes from the gazetteer and the call fails for unknown pairs. */
+  setIdeaCity(id: string, country: string, cityName: string): boolean {
+    const place = resolveCity(country, cityName);
+    if (!place) throw new Error('City not found in the gazetteer for this country');
+    return this.raw.prepare(`
+      UPDATE ideas SET country = ?, city = ?, latitude = ?, longitude = ?, location_confidence = 1
+      WHERE id = ? AND record_kind = 'live'
+    `).run(country, place.city, place.latitude, place.longitude, id).changes === 1;
+  }
+
   clearIdeaLocation(id: string): boolean {
     return this.raw.prepare(`
-      UPDATE ideas SET latitude = NULL, longitude = NULL
+      UPDATE ideas SET city = NULL, latitude = NULL, longitude = NULL
       WHERE id = ? AND record_kind = 'live'
     `).run(id).changes === 1;
   }
