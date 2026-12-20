@@ -1,6 +1,6 @@
 # Idea Map — Feature-Umfang „nutzbar und anziehend“
 
-Stand: 2026-12-20. Status: **Paket 1–3 freigegeben und lokal gebaut** (nicht deployt); Paket 4 offen. Cloudflare-Lesepfade für Agenten öffnen = Live-Änderung, braucht Ulis Ja.
+Stand: 2026-12-20. Status: **Paket 1–3 gebaut und seit 2026-12-20 live** (Schema 9, Lesepfade für Agenten über Cloudflare freigegeben); Paket 4 offen.
 Grundlage: Live-Seite https://ideamap.moinsen.dev (Schema 8), `docs/01`, `docs/10`.
 
 ## Was heute nicht trägt (gemessen am 2026-12-20)

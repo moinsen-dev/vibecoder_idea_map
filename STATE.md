@@ -4,6 +4,19 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-20, mittags: **Schema 9 ist live und die Karte ist für Agenten lesbar.** Sicherung vorher
+`idea-map-20261220T114514Z` (Schema 8, SHA-256 `99747990…`, auf dem Mac nachgerechnet, Integrität ok, 3 Ideen).
+Code per `git archive` (`9375fd0`, danach `0fed0d6`) nach `~/idea-map`, Image `idea-map-app:develop-0fed0d6`.
+`.env.production`: `TURNSTILE_*` entfernt, `V2_PRIVACY_VERSION=privacy-2026-12-20-schema9` (Kopie vorher:
+`.env.production.pre-schema9`). Danach: `user_version=9`, 9 Migrationen, Integrität und Fremdschlüssel ok, 3 Ideen /
+3 Revisionen. Cloudflare: `ideamap.moinsen.dev` in die WAF-Regel „App-APIs ohne Bot-Prüfung“
+(`83f0c1d34b864928881a834da5a66523`, Ruleset-Version 67, Token `website-dns-waf`) aufgenommen. Gemessen von außen mit
+leerem, `Claude-User`- und `Dart`-User-Agent: `/`, `/llms.txt`, `/api/ideas`, `/api/stats`, `/sitemap.xml`, `/feed.xml`,
+`/openapi.json` 200 ohne `cf-mitigated`; ClaudeBot, GPTBot, OAI-SearchBot, PerplexityBot 200; `/.env` 403;
+`/api/account/session` 302 zur Access-Anmeldung; `/i/<id>` mit Artikel, JSON-LD und OG. Uli muss die neuen Bedingungen
+einmal bestätigen („Complete setup“), weil die Datenschutz-Version erhöht wurde. Die CSP blockiert Cloudflares
+eingefügtes Inline-Skript (`challenge-platform`), wie schon vorher.
+
 2026-12-20, **Paket 1–3 aus `docs/21` lokal gebaut, nicht deployt** (Schema 9, nur auf `develop`):
 Turnstile ganz entfernt (Server, Client, Compose, Dockerfile, CSP ohne Cloudflare-Skript); Einreichen nur mit aktivem
 Konto, Wegwerf-Mail-Adressen werden bei Aktivierung und Einreichung abgelehnt (`disposable-email-domains-js`, lokal).
