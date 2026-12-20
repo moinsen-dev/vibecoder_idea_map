@@ -8,7 +8,10 @@ Last updated: 2026-12-19, Europe/Berlin.
 `schema3-v1-live-20261220`; Tag `schema3-v1-final` plus Rechtstexte aus `docs/19`, Modell `gemma4-e2b-ax41`).
 Rechts-Checkliste `docs/14` abgehakt bis auf die Freigabe außerhalb von Git (Uli). DNS: CNAME `ideamap` →
 Tunnel `idea-map-ax41` (proxied). Cloudflare Web Analytics für `moinsen.dev` hat jetzt die Regel „Don't Measure“
-für `ideamap.moinsen.dev`. Die Rechtstext-Änderungen (Impressum, Datenschutz Art. 14, Prompt-Regel ohne
+für `ideamap.moinsen.dev`. 2026-12-20, abends: Der laufende Stand ist jetzt Tag `schema3-v1-live-20261220b` (Live-Linie plus Globus-Dynamik,
+Layout-Korrekturen, englischer Hinweis auf den deutschen Rechtsseiten); nur der App-Container wurde neu gebaut.
+`develop` hat zusätzlich das englische Konto-Panel und die Portfolio-/Trust-Oberfläche (gibt es in der Live-Linie nicht).
+Die Rechtstext-Änderungen (Impressum, Datenschutz Art. 14, Prompt-Regel ohne
 Personennamen) sind auch auf `develop` übernommen; der Umzug des Servers auf `develop` (Migration
 Schema 3 → 7) bleibt hinter den Gates in `docs/11`.
 
