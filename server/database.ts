@@ -35,6 +35,8 @@ export type PublicIdea = {
   type: AiIdea['type'];
   tags: string[];
   country: string | null;
+  latitude: number | null;
+  longitude: number | null;
   locationConfidence: number;
   confidence: number;
   sourceUrl: string;
@@ -58,6 +60,8 @@ type IdeaRow = {
   type: AiIdea['type'];
   tags_json: string;
   country: string | null;
+  latitude: number | null;
+  longitude: number | null;
   location_confidence: number;
   confidence: number;
   source_url: string;
@@ -233,6 +237,8 @@ function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
     type: row.type,
     tags: JSON.parse(row.tags_json) as string[],
     country: row.country,
+    latitude: row.latitude,
+    longitude: row.longitude,
     locationConfidence: row.location_confidence,
     confidence: row.confidence,
     sourceUrl: row.source_url,
@@ -2484,6 +2490,26 @@ export class IdeaDatabase {
       UPDATE idea_reports SET status = ?, updated_at = ?, resolved_at = ?
       WHERE id = ? AND status = 'pending'
     `).run(status, now, now, id).changes === 1;
+  }
+
+  /** Operator-curated, city-level display position; rounded to two decimals (about 1 km) before it is stored. */
+  setIdeaLocation(id: string, country: string, latitude: number, longitude: number): boolean {
+    if (!/^[A-Z]{2}$/.test(country)) throw new Error('Two-letter upper-case country code required');
+    if (!Number.isFinite(latitude) || Math.abs(latitude) > 90
+      || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+      throw new Error('Latitude must be within ±90 and longitude within ±180');
+    }
+    return this.raw.prepare(`
+      UPDATE ideas SET country = ?, latitude = ?, longitude = ?, location_confidence = 1
+      WHERE id = ? AND record_kind = 'live'
+    `).run(country, Math.round(latitude * 100) / 100, Math.round(longitude * 100) / 100, id).changes === 1;
+  }
+
+  clearIdeaLocation(id: string): boolean {
+    return this.raw.prepare(`
+      UPDATE ideas SET latitude = NULL, longitude = NULL
+      WHERE id = ? AND record_kind = 'live'
+    `).run(id).changes === 1;
   }
 
   archiveIdea(id: string, now = Date.now()): boolean {

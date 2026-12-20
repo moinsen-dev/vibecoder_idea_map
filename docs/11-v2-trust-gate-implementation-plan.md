@@ -24,7 +24,8 @@ and deletion foundations here and remain V2.2/V2.3 work.
 
 The plan starts from these verified repository facts:
 
-- local schema target is version 7; the last verified public database is
+- local schema target is version 8 (migration 8 adds operator-curated city-level display
+  coordinates and is independent of the trust gate); the last verified public database is
   schema 2;
 - `actors` and `auth_identities` already map a Cloudflare Access issuer and
   subject to a durable private actor;

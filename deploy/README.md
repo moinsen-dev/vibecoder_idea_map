@@ -220,6 +220,8 @@ node dist-server/privacy-ops.js suspend-member ACTOR_ID risk_review 2026-08-20T1
 node dist-server/privacy-ops.js reinstate-member ACTOR_ID review_complete
 node dist-server/privacy-ops.js create-hold claim CLAIM_ID active_dispute 2026-08-20T12:00:00Z 2026-09-20T12:00:00Z HOLD_ID
 node dist-server/privacy-ops.js list-holds active
+node dist-server/privacy-ops.js set-idea-location IDEA_ID DE 53.55 9.99   # operator-curated city-level display position (rounded to 0.01°)
+node dist-server/privacy-ops.js clear-idea-location IDEA_ID
 node dist-server/privacy-ops.js release-hold HOLD_ID
 node dist-server/privacy-ops.js preview-retention
 node dist-server/privacy-ops.js run-retention

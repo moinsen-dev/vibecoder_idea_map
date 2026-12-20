@@ -486,6 +486,17 @@ const migrations: Migration[] = [
       FROM submission_actors;
     `,
   },
+  {
+    version: 8,
+    name: 'operator-curated-display-coordinates',
+    // City-level display coordinates, set only by the operator; the AI never writes them.
+    sql: `
+      ALTER TABLE ideas ADD COLUMN latitude REAL
+        CHECK (latitude IS NULL OR (latitude BETWEEN -90 AND 90));
+      ALTER TABLE ideas ADD COLUMN longitude REAL
+        CHECK (longitude IS NULL OR (longitude BETWEEN -180 AND 180));
+    `,
+  },
 ];
 
 export const latestSchemaVersion = migrations.at(-1)?.version ?? 0;

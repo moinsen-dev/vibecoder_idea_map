@@ -22,7 +22,8 @@ claims or changing the project.
 Idea Map is a free, self-hosted map of concrete apps, tools, automations, and
 experiments extracted from public links. The implemented runtime remains the
 V1/schema-3 core; the local database target additionally contains the non-live
-V2.1 trust foundation in schema versions 4–7:
+V2.1 trust foundation in schema versions 4–7, plus the operator-curated display
+coordinates of schema 8:
 
 - public URL submission;
 - bounded source fetch and local AI classification;
@@ -96,7 +97,7 @@ explicit product and privacy decision.
 
 ## Data and privacy invariants
 
-- Current local schema target is version 7; the last verified live database is
+- Current local schema target is version 8; the last verified live database is
   version 2. See `STATE.md` before making any runtime or migration claim.
 - Published idea and revision history must survive retention. Retention may
   remove failed submissions, expired events/counters, resolved reports, and

@@ -27,6 +27,8 @@ export const TRUST_OPERATOR_USAGE = [
   'list-holds [active|all]',
   'create-hold <actor|claim|appeal> <target-id> <reason-code> <review-at-iso> <expires-at-iso> [hold-id]',
   'release-hold <hold-id>',
+  'set-idea-location <idea-id> <country-code> <latitude> <longitude>',
+  'clear-idea-location <idea-id>',
 ].join(' | ');
 
 export function runTrustOperatorCommand(
@@ -88,6 +90,15 @@ export function runTrustOperatorCommand(
       status: second,
       updated: database.setOrganizationVerificationStatus(first, second, third),
     };
+  }
+  if (command === 'set-idea-location' && first && second && third && fourth) {
+    return {
+      ideaId: first,
+      updated: database.setIdeaLocation(first, second, Number(third), Number(fourth)),
+    };
+  }
+  if (command === 'clear-idea-location' && first) {
+    return { ideaId: first, updated: database.clearIdeaLocation(first) };
   }
   if (command === 'suspend-member' && first && second && third) {
     const reviewAt = Date.parse(third);

@@ -170,4 +170,28 @@ describe('bounded trust operator commands', () => {
       .toEqual({ holds: [] });
     database.close();
   });
+
+  it('sets, rounds and clears an operator-curated display location', () => {
+    const database = new IdeaDatabase(':memory:', false);
+    const idea = publishIdea(database, 'place');
+    expect(idea).toMatchObject({ country: 'DE', latitude: null, longitude: null });
+
+    expect(runTrustOperatorCommand(database, ['set-idea-location', idea.id, 'DE', '53.55108', '9.99368']))
+      .toEqual({ ideaId: idea.id, updated: true });
+    expect(database.listIdeas(5).find((item) => item.id === idea.id))
+      .toMatchObject({ country: 'DE', latitude: 53.55, longitude: 9.99, locationConfidence: 1 });
+
+    expect(() => runTrustOperatorCommand(database, ['set-idea-location', idea.id, 'de', '53.5', '9.9']))
+      .toThrow(/country code/);
+    expect(() => runTrustOperatorCommand(database, ['set-idea-location', idea.id, 'DE', '91', '9.9']))
+      .toThrow(/Latitude/);
+    expect(runTrustOperatorCommand(database, ['set-idea-location', 'missing-idea', 'DE', '53.5', '9.9']))
+      .toEqual({ ideaId: 'missing-idea', updated: false });
+
+    expect(runTrustOperatorCommand(database, ['clear-idea-location', idea.id]))
+      .toEqual({ ideaId: idea.id, updated: true });
+    expect(database.listIdeas(5).find((item) => item.id === idea.id))
+      .toMatchObject({ latitude: null, longitude: null });
+    database.close();
+  });
 });

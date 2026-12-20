@@ -13,7 +13,7 @@ Layout-Korrekturen, englischer Hinweis auf den deutschen Rechtsseiten); nur der 
 `develop` hat zusätzlich das englische Konto-Panel und die Portfolio-/Trust-Oberfläche (gibt es in der Live-Linie nicht).
 Die Rechtstext-Änderungen (Impressum, Datenschutz Art. 14, Prompt-Regel ohne
 Personennamen) sind auch auf `develop` übernommen; der Umzug des Servers auf `develop` (Migration
-Schema 3 → 7) bleibt hinter den Gates in `docs/11`.
+Schema 3 → 8) bleibt hinter den Gates in `docs/11`.
 
 2026-12-20, Aufräumen der Linien: `develop` ist ab jetzt der einzige Zweig. Die abgespeckte
 Schema-3-Release-Linie (15 Commits ab `19092e0`) ist als unveränderliches Tag `schema3-v1-final`
@@ -22,7 +22,7 @@ exakt der Code, der auf dem AX41 läuft (Schema 3, nicht öffentlich, kein Tunne
 Betriebs-Commits nach `develop` übernommen: Tunnel-Route zum App-Container, Operator-Ingest, Off-host-
 Backup-Pull vom AX41, deutsche Rechtsvorlage (`docs/19`). Alles übrige der Linie (Sicherheitsfix, Backup-
 Automatik, Rechts-Gates, Gemma-Wechsel) existiert auf `develop` bereits. Ein Livegang von Schema 3 geht
-über einen Zweig ab dem Tag; ein Umzug des Servers auf `develop` ist eine Migration Schema 3 → 7 und
+über einen Zweig ab dem Tag; ein Umzug des Servers auf `develop` ist eine Migration Schema 3 → 8 und
 bleibt hinter den Gates in `docs/11`.
 
 2026-12-19 (same branch, uncommitted): the Docker/Linux model target moved from
@@ -74,7 +74,7 @@ legal, deployment, and claim gates remain open.
 
 ## Executive state
 
-The `develop` runtime targets local schema 7 and now contains the non-live V2.1
+The `develop` runtime targets local schema 8 and now contains the non-live V2.1
 T1/T2 foundation, the automated T3 creator/organization claim slice, and the
 technical T4 privacy, moderation, retention, and recovery slice. T2 browser
 acceptance remains complete. T3 adds bounded source-control proof, conflicts,
@@ -445,7 +445,7 @@ end-to-end proof.
 
 | Area | Current local state | Last verified public state |
 | --- | --- | --- |
-| Database | schema 7 on `develop`; isolated schema-3 release branch | schema 2 |
+| Database | schema 8 on `develop`; isolated schema-3 release branch | schema 2 |
 | Core map/feed, Explore, Stats | tested on both branches | deployed and healthy |
 | Legal pages/footer | implemented and browser-tested with canonical `business@moinsen.dev` | old bundle; not deployed |
 | Correction/removal reporting | general reporting plus a conservative structured unlawful-content notice and receipt reference implemented and browser-tested | not deployed |
