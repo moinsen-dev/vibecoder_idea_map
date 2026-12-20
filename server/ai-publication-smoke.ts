@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { latestSchemaVersion } from './migrations.js';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -141,7 +142,7 @@ try {
     source_fingerprint: string;
   };
 
-  assert.equal(schemaVersion, 7);
+  assert.equal(schemaVersion, latestSchemaVersion);
   assert.deepEqual(integrity, [{ integrity_check: 'ok' }]);
   assert.ok(counts.ideas >= 1);
   assert.equal(counts.revisions, counts.ideas);
