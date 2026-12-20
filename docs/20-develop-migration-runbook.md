@@ -26,17 +26,19 @@ go, plus the gates in `docs/11-v2-trust-gate-implementation-plan.md` (T6).
 | Corpus (`ai:eval`) with the new prompt (city field) on the AX41, `gemma4-e2b-ax41` | 20/20 |
 | City probe on the AX41 model | Berlin, Hamburg, Lisbon named and resolved; "Built in France" (no city stated) returns no city |
 
-## Not yet proven (human or operator gates)
+## Gate status (checked 2026-12-20)
 
-1. Access application for the origin exists and the real Email-OTP activation works
-   (`docs/11` T6 step 5). Needs `CLOUDFLARE_ACCESS_TEAM_DOMAIN` and
-   `CLOUDFLARE_ACCESS_AUD` in `.env.production`, plus `V2_TERMS_VERSION`,
-   `V2_PRIVACY_VERSION`, `V2_ADULT_VERSION` (reviewed texts).
-2. Legal review of the terms/privacy for accounts (`docs/14` still has the open
-   reviewer entry).
-3. One controlled authenticated publication on the released system, then restore
-   and rights-replay drill on the AX41.
-4. `ai:publication` on the container topology.
+| Gate | State | Owner |
+| --- | --- | --- |
+| Access application for `ideamap.moinsen.dev/api/account/*` | **Verified** through the Cloudflare API: one self-hosted app, 24 h session, one allow policy "Verified email users", one one-time-pin identity provider; its AUD equals `CLOUDFLARE_ACCESS_AUD` in the server's `.env.production`; team domain is set. A real Email-OTP login was proven on 2026-08-09 against the earlier host. | done |
+| Variables `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, `CLOUDFLARE_ACCESS_AUD`, `PUBLIC_ORIGIN`, Turnstile, hash secret | **Present** on the server | done |
+| Variables `V2_TERMS_VERSION`, `V2_PRIVACY_VERSION`, `V2_ADULT_VERSION` | **Missing**; `compose.production.yaml` refuses to start without them. Proposed values: `terms-2026-12-20`, `privacy-2026-12-20`, `adult-v1` (a new string asks members to re-accept; there are none yet). Added at execution time. | agent |
+| Legal texts cover accounts, retention, deletion, appeals, city-level location, GeoNames | **In the code** (`LegalPage.tsx`, `docs/09`) | done |
+| Qualified reviewer/operator release decision and date, recorded outside Git (`docs/14` last box) | **Open** | user |
+| Go for the maintenance window and the deploy | **Open** | user |
+| Real Email-OTP activation on the released system | Only after deploy: the user types the one-time code (an agent never enters it) | user, after deploy |
+| One controlled authenticated publication, restore and rights-replay drill on the AX41 | After deploy | agent, after the OTP step |
+| `ai:publication` on the container topology | After deploy, with the same synthetic source | agent |
 
 ## Execution steps (after the go)
 
@@ -44,7 +46,7 @@ go, plus the gates in `docs/11-v2-trust-gate-implementation-plan.md` (T6).
 2. Backup: `VACUUM INTO` copy plus manifest, then off-host copy; record row counts.
 3. Sync source: `git archive <develop commit> | ssh … tar -x -C ~/idea-map-next`
    (never `rsync --delete-excluded`; never touch `.env.production`, `backups/`).
-4. Fill the new variables in `.env.production` via Secretariat, never by hand-printing.
+4. Append the three `V2_*_VERSION` variables to `.env.production` (not secrets; never print the file).
 5. `docker compose -p idea-map -f compose.production.yaml --env-file .env.production up -d --build --no-deps app`.
 6. Verify: `/api/health`, `user_version=8`, `schema_migrations` has 8 rows,
    `integrity_check=ok`, idea and revision counts unchanged, no demo rows.
