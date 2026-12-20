@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import type { AppConfig } from './config.js';
-import type { IdeaDatabase, IdeaQuery, PublicIdea } from './database.js';
+import { NEED_KINDS, type IdeaDatabase, type IdeaQuery, type PublicIdea } from './database.js';
 import { AppError } from './errors.js';
 import { deriveClientKey } from './ip.js';
 
@@ -22,6 +22,7 @@ const ideaQuerySchema = z.object({
   country: z.string().trim().regex(/^([A-Za-z]{2}|none)$/).optional(),
   city: z.string().trim().min(1).max(80).optional(),
   tag: z.string().trim().min(1).max(28).optional(),
+  need: z.enum(NEED_KINDS).optional(),
   q: z.string().trim().min(1).max(100).optional(),
 });
 
@@ -89,6 +90,7 @@ export function publicReadRouter(
   database: IdeaDatabase,
   config: Pick<AppConfig, 'publicOrigin' | 'secret' | 'trustProxy'>,
   clientAddress: (request: Request) => string,
+  contactAvailable: (ideaId: string) => boolean = () => false,
 ) {
   const router = express.Router();
   const origin = config.publicOrigin.replace(/\/+$/, '');
@@ -123,7 +125,11 @@ export function publicReadRouter(
     const idea = database.getPublicIdea(request.params.id);
     if (!idea) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
     response.setHeader('Cache-Control', 'public, max-age=30');
-    response.json({ idea: { ...idea, url: ideaUrl(idea.id) }, similar: database.similarIdeas(idea.id) });
+    response.json({
+      idea: { ...idea, url: ideaUrl(idea.id) },
+      similar: database.similarIdeas(idea.id),
+      contact: { available: contactAvailable(idea.id) },
+    });
   });
 
   const statsHandler: express.RequestHandler = (_request, response) => {
@@ -159,12 +165,17 @@ export function publicReadRouter(
       '',
       '## Read the data',
       '',
-      `- [Ideas as JSON](${origin}/api/ideas): newest first. Filters: \`q\` (text), \`type\` (app, tool, automation, experiment, other), \`category\`, \`country\` (ISO code or \`none\`), \`city\`, \`tag\`, \`since\`/\`before\` (ISO date), \`limit\` (1-200).`,
+      `- [Ideas as JSON](${origin}/api/ideas): newest first. Filters: \`q\` (text), \`type\` (app, tool, automation, experiment, other), \`category\`, \`country\` (ISO code or \`none\`), \`city\`, \`tag\`, \`need\` (for example looking_for_testers or offering_feedback), \`since\`/\`before\` (ISO date), \`limit\` (1-200).`,
       `- [One idea as JSON](${origin}/api/ideas/{id}): the idea plus similar ideas with the reason they match.`,
       `- [Statistics as JSON](${origin}/api/stats): totals, ideas per week, per type, category, country, city and tag.`,
       `- [RSS feed](${origin}/feed.xml): the 50 newest ideas.`,
       `- [OpenAPI description](${origin}/openapi.json)`,
       `- Human-readable page per idea: ${origin}/i/{id}`,
+      '',
+      '## Act for a member',
+      '',
+      '- Members can let an agent manage their own ideas: the Idea Map MCP server (see the project README) signs in with a device code the member approves in the browser, then uses a personal access token on `/api/agent/*`.',
+      '- Agents cannot contact other members. Introductions are double opt-in and sent by people in the browser.',
       '',
       '## Rules for citing',
       '',
@@ -320,6 +331,7 @@ function openApi(origin: string) {
       sourceDomain: { type: 'string' },
       publishedAt: { type: 'string', format: 'date-time' },
       trust: { type: 'object' },
+      needs: { type: 'array', items: { type: 'string', enum: [...NEED_KINDS] }, description: 'What the maker looks for or offers, declared by them' },
     },
   };
   const filter = (name: string, description: string, schema: object = { type: 'string' }) => ({
@@ -344,6 +356,7 @@ function openApi(origin: string) {
             filter('country', 'ISO 3166-1 alpha-2 code, or "none" for unlocated ideas'),
             filter('city', 'City name'),
             filter('tag', 'One tag'),
+            filter('need', 'A declared need or offer', { type: 'string', enum: [...NEED_KINDS] }),
             filter('since', 'Published at or after (ISO date)'),
             filter('before', 'Published before (ISO date), for paging'),
             filter('limit', '1-200, default 50', { type: 'integer', minimum: 1, maximum: 200 }),

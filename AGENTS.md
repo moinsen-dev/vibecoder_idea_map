@@ -23,7 +23,8 @@ Idea Map is a free, self-hosted map of concrete apps, tools, automations, and
 experiments extracted from public links. The implemented runtime remains the
 V1/schema-3 core; the local database target additionally contains the non-live
 V2.1 trust foundation in schema versions 4–7, plus the city-level display
-location of schema 8 and the submitter-managed ideas of schema 9 (the model names a city, coordinates come only from the offline
+location of schema 8, the submitter-managed ideas of schema 9, and the matching,
+contact-request and agent-access tables of schema 10 (the model names a city, coordinates come only from the offline
 GeoNames gazetteer in `server/data/` or from the operator):
 
 - public URL submission;
@@ -105,8 +106,8 @@ explicit product and privacy decision.
 
 ## Data and privacy invariants
 
-- Current local schema target is version 9; the last verified live database is
-  version 2. See `STATE.md` before making any runtime or migration claim.
+- Current local schema target is version 10; the last verified live database is
+  version 9. See `STATE.md` before making any runtime or migration claim.
 - Published idea and revision history must survive retention. Retention may
   remove failed submissions, expired events/counters, resolved reports, and
   obsolete pseudonymous client keys according to the documented policy.

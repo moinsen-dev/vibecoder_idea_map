@@ -564,6 +564,88 @@ test('lets a member edit, re-read, withdraw and restore their own idea', async (
   }
 });
 
+async function fixtureMember(page: Page, actor: string) {
+  const headers = { 'X-Idea-Map-Fixture-Actor': actor };
+  const session = (await (await page.request.get('/api/account/session', { headers })).json()).session as {
+    csrfToken: string; policyVersions: Record<string, string>;
+  };
+  const write = (csrf: string) => ({ ...headers, Origin: ORIGIN, 'Sec-Fetch-Site': 'same-origin', 'X-Idea-Map-CSRF': csrf });
+  const activated = (await (await page.request.post('/api/account/activation', {
+    headers: write(session.csrfToken),
+    data: { termsAccepted: true, privacyAcknowledged: true, adultDeclared: true, versions: session.policyVersions },
+  })).json()).session as { csrfToken: string };
+  return { headers, write: write(activated.csrfToken) };
+}
+
+test('matches complementary needs, connects by double opt-in and lets a program sign in', async ({ page }, testInfo) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  const run = testInfo.project.name;
+  await gotoApp(page);
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(`https://fixture.ideamap.local/no-location?connect=${run}`);
+  await page.getByRole('button', { name: 'Discover' }).click();
+  await expect(page.getByText('Device-only focus timer').first()).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'My ideas', exact: true }).click();
+  const mine = page.locator('.my-idea').filter({ hasText: 'Device-only focus timer' }).first();
+  await mine.getByRole('button', { name: 'Looking for / offering' }).click();
+  await mine.getByRole('checkbox', { name: 'Testers' }).check();
+  await mine.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(mine.getByText('Looking for: Testers')).toBeVisible();
+  const ownIdeaId = await page.evaluate(async () => {
+    const body = await (await fetch('/api/account/matching')).json() as { ideas: Array<{ id: string }> };
+    return body.ideas[0].id;
+  });
+
+  const other = await fixtureMember(page, `e2e-maker-${run}`);
+  const submitted = await page.request.post('/api/account/submissions', {
+    headers: other.write, data: { url: `https://fixture.ideamap.local/family-recipes?connect=${run}` },
+  });
+  expect(submitted.ok()).toBe(true);
+  let pantryId = '';
+  await expect.poll(async () => {
+    const body = await (await page.request.get('/api/account/submissions', { headers: other.headers })).json() as {
+      submissions: Array<{ ideas: Array<{ id: string; title: string }> }>;
+    };
+    pantryId = body.submissions.flatMap((entry) => entry.ideas).find((idea) => idea.title === 'Family Pantry List')?.id ?? '';
+    return pantryId;
+  }, { timeout: 20_000 }).not.toBe('');
+  expect((await page.request.put(`/api/account/ideas/${pantryId}/needs`, {
+    headers: other.write, data: { needs: ['offering_testing'] },
+  })).ok()).toBe(true);
+
+  await page.reload();
+  const suggestions = page.locator('.my-matches');
+  await expect(suggestions.getByText('Family Pantry List')).toBeVisible();
+  await expect(suggestions.getByText(/offers testing, which you are looking for/)).toBeVisible();
+
+  expect((await page.request.post('/api/account/connections', {
+    headers: other.write,
+    data: { recipientIdeaId: ownIdeaId, requesterIdeaId: pantryId, intent: 'testing', message: 'We would test your timer.' },
+  })).ok()).toBe(true);
+  await page.reload();
+  const request = page.locator('.connection').filter({ hasText: 'We would test your timer.' });
+  await expect(request.getByText(`e2e-maker-${run}@example.test`)).toHaveCount(0);
+  await request.getByRole('button', { name: 'Accept and share emails' }).click();
+  await expect(request.getByText(`e2e-maker-${run}@example.test`)).toBeVisible();
+
+  const started = await (await page.request.post('/api/device/start', { data: { clientLabel: `E2E agent ${run}` } })).json() as {
+    deviceCode: string; userCode: string;
+  };
+  await gotoApp(page, `/connect?code=${started.userCode}`);
+  await expect(page.getByText(`E2E agent ${run}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByText(/is connected/)).toBeVisible();
+  const token = await (await page.request.post('/api/device/token', { data: { deviceCode: started.deviceCode } })).json() as {
+    status: string; accessToken?: string;
+  };
+  expect(token.status).toBe('approved');
+  const me = await page.request.get('/api/agent/me', {
+    headers: { Authorization: `Bearer ${token.accessToken}`, 'X-Idea-Map-Fixture-Actor': 'anonymous' },
+  });
+  expect(me.ok()).toBe(true);
+  await page.screenshot({ path: resolve('output', `connect-${run}.png`), fullPage: true });
+});
+
 test('serves public machine-readable views without a browser', async ({ request }) => {
   const llms = await request.get('/llms.txt');
   expect(llms.ok()).toBe(true);

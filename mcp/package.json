@@ -1,0 +1,26 @@
+{
+  "name": "idea-map-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Idea Map: read the public map and manage your own ideas after a device sign-in.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "idea-map-mcp": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

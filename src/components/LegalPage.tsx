@@ -89,7 +89,7 @@ function Privacy() {
       <section>
         <h2>6. Missbrauchsschutz, eigene Ideen und maschinelles Lesen</h2>
         <p>Einreichungen sind nur mit einem aktivierten Mitgliedskonto möglich und durch Kontingente je Konto und je pseudonymisiertem Client-Schlüssel begrenzt; Meldungen bleiben ohne Konto möglich und sind je Client-Schlüssel begrenzt. Bei der Aktivierung eines Kontos prüfen wir den Domainteil der E-Mail-Adresse gegen eine lokal gespeicherte Liste bekannter Wegwerf-Anbieter; dabei werden keine Daten an Dritte übermittelt. Konten mit solchen Adressen können nicht aktiviert werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
-        <p>Wer eine Idee eingereicht hat, kann sie über das eigene Konto bearbeiten, die Quelle erneut analysieren lassen oder die Idee zurückziehen, solange niemand anderes einen verifizierten Claim auf sie hält. Jede Änderung erzeugt eine neue Revision; öffentlich wird nur angezeigt, dass die aktuelle Fassung vom Einreichenden bearbeitet wurde, nicht von wem. Zurückgezogene Ideen werden nicht mehr öffentlich angezeigt; ihre Revisionen bleiben nach Abschnitt 12 gespeichert.</p>
+        <p>Wer eine Idee eingereicht hat, kann sie über das eigene Konto bearbeiten, die Quelle erneut analysieren lassen oder die Idee zurückziehen, solange niemand anderes einen verifizierten Claim auf sie hält. Jede Änderung erzeugt eine neue Revision; öffentlich wird nur angezeigt, dass die aktuelle Fassung vom Einreichenden bearbeitet wurde, nicht von wem. Zurückgezogene Ideen werden nicht mehr öffentlich angezeigt; ihre Revisionen bleiben nach Abschnitt 14 gespeichert.</p>
         <p>Die öffentlichen Inhalte (Ideen, Statistiken) stehen auch Programmen und KI-Agenten zum Lesen zur Verfügung, etwa über <code>/llms.txt</code>, <code>/api/ideas</code> und einzelne Ideen-Seiten. Diese Schnittstellen enthalten ausschließlich die öffentlichen Felder einer Idee und keine Konten, E-Mail-Adressen oder Meldungen.</p>
       </section>
 
@@ -104,7 +104,7 @@ function Privacy() {
       <section>
         <h2>8. Mitgliedskonto und geschützter Bereich</h2>
         <p>Veröffentlichung und Projekt-Claims werden über Cloudflare Access mit E-Mail-Einmalcode geschützt. Bei der ersten Nutzung entstehen eine verifizierte E-Mail-Adresse, stabiler Access-Betreff, Aussteller, Zeitpunkte, Kontostatus und -stufe sowie getrennte Nachweise über die akzeptierte Fassung der Nutzungsbedingungen, die Kenntnisnahme dieser Erklärung und die Volljährigkeitserklärung. Die E-Mail-Verifikation bestätigt keine rechtliche Identität, Expertise, Urheberschaft oder Organisationsberechtigung.</p>
-        <p>Die Zuordnung neuer Einreichungen zum Konto bleibt privat. Marketing-Einwilligung, öffentliches Profil, Matching, Kontaktfreigabe und Analytics werden derzeit nicht erhoben oder angeboten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für angeforderte Konto-, Publikations- und Claim-Funktionen sowie Art. 6 Abs. 1 lit. f DSGVO für Sicherheit, Missbrauchsschutz und nachvollziehbare Moderation.</p>
+        <p>Die Zuordnung neuer Einreichungen zum Konto bleibt privat. Marketing-Einwilligung, öffentliche Profile und Analytics werden nicht erhoben oder angeboten; Vorschläge und Kontaktanfragen beschreibt Abschnitt 10. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für angeforderte Konto-, Publikations- und Claim-Funktionen sowie Art. 6 Abs. 1 lit. f DSGVO für Sicherheit, Missbrauchsschutz und nachvollziehbare Moderation.</p>
         <p>Die optionale Folder-Review liest ausschließlich nach Ihrer lokalen Ordnerauswahl begrenzte Projekt-READMEs und Metadaten im Browser. Ordnername, Pfad, README-Inhalt und Bearbeitungen werden dabei nicht an Idea Map übertragen oder in der Datenbank gespeichert. Eine Freigabe erzeugt nur eine von Ihnen lokal heruntergeladene Review-Datei und noch keine Veröffentlichung.</p>
       </section>
 
@@ -117,18 +117,30 @@ function Privacy() {
       </section>
 
       <section>
-        <h2>10. Cookies, lokaler Speicher und Analytics</h2>
+        <h2>10. Suchen und Bieten, Vorschläge und Kontaktanfragen</h2>
+        <p>Wer eine Idee verwaltet, kann angeben, was sie sucht und anbietet (zum Beispiel Tester, Mitstreiter, Integration, Feedback). Diese Angaben sind öffentlich, gehören zur Idee und laufen nach 90 Tagen ab. Wer sie gesetzt hat, bleibt privat.</p>
+        <p>Für Vorschläge ähnlicher Ideen berechnet ein lokal auf unserem Server laufendes Sprachmodell (EmbeddingGemma über Ollama) aus den öffentlichen Feldern einer Idee (Titel, Zusammenfassung, Kategorie, Typ, Tags) einen Zahlenvektor. Dabei werden weder Quelltexte, Konten, E-Mail-Adressen noch Nutzungsverhalten verwendet; es findet keine Profilbildung über Personen statt. Vorschläge nennen stets ihren Grund (zum Beispiel „ähnlich beschrieben“, gemeinsame Tags oder ein passendes Angebot). Sie können Vorschläge für einzelne Ideen oder für Ihr ganzes Konto abschalten; dann erscheinen diese Ideen auch bei anderen nicht als Vorschlag und nehmen keine Kontaktanfragen an.</p>
+        <p>Mitglieder können den Verantwortlichen einer Idee über eine strukturierte Anfrage kontaktieren: Anliegen, optional die eigene Idee und eine Notiz von höchstens 500 Zeichen. Die angefragte Person sieht weder Ihre E-Mail-Adresse noch erfahren Sie deren Adresse, solange sie nicht annimmt. Erst mit der Annahme sehen beide die verifizierte E-Mail-Adresse der jeweils anderen Person; die Verbindung kann jederzeit beendet werden. Anfragen können abgelehnt, blockiert oder gemeldet werden; gemeldete Anfragen prüfen wir. Es gibt keine offenen Nachrichten und keine Massenansprache: Anfragen sind auf fünf pro Tag und zwanzig offene begrenzt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für die angeforderte Vermittlung sowie Art. 6 Abs. 1 lit. f DSGVO für Missbrauchsschutz.</p>
+      </section>
+
+      <section>
+        <h2>11. Programme und KI-Agenten mit Ihrer Erlaubnis</h2>
+        <p>Sie können einem Programm, etwa einem KI-Assistenten mit dem Idea-Map-MCP-Server, erlauben, Ihre Ideen zu verwalten. Das Programm zeigt dazu einen Code; Sie bestätigen ihn angemeldet unter <code>/connect</code>. Wir speichern den Namen, den das Programm angibt, Zeitpunkte, die Zuordnung zu Ihrem Konto und ausschließlich verschlüsselte Prüfwerte (HMAC) von Code und Zugangsschlüssel, nie den Schlüssel selbst. Das Programm kann Ihre Einreichungen lesen, Links einreichen, Ideen korrigieren, erneut lesen lassen, zurückziehen und Suchen und Bieten setzen; es kann keine anderen Personen kontaktieren. Zugänge gelten 90 Tage und lassen sich unter „My ideas“ jederzeit trennen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
+      </section>
+
+      <section>
+        <h2>12. Cookies, lokaler Speicher und Analytics</h2>
         <p>Idea Map verwendet keine Werbe- oder Analyse-Cookies und keine Reichweitenanalyse. Technisch erforderliche Cookies oder vergleichbare Speicherungen können nur durch Cloudflare-Sicherheitsfunktionen und beim ausdrücklich aufgerufenen Access-Login verwendet werden.</p>
       </section>
 
       <section>
-        <h2>11. Empfänger und Drittlandverarbeitung</h2>
+        <h2>13. Empfänger und Drittlandverarbeitung</h2>
         <p>Auftragsverarbeiter sind Hetzner Online GmbH für den Serverbetrieb und Cloudflare, Inc. für Netzwerk-, Sicherheits- und Access-Dienste. Cloudflare und Unterauftragsverarbeiter können Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Absicherung erfolgt nach dem Cloudflare Data Processing Addendum insbesondere über Angemessenheitsbeschlüsse oder EU-Standardvertragsklauseln.</p>
         <p><External href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare Data Processing Addendum</External> · <External href="https://www.cloudflare.com/gdpr/subprocessors/">Cloudflare-Unterauftragsverarbeiter</External></p>
       </section>
 
       <section>
-        <h2>12. Speicherdauer</h2>
+        <h2>14. Speicherdauer</h2>
         <ul>
           <li>Abgelehnte, unlesbare oder fehlgeschlagene Einreichungen: 30 Tage.</li>
           <li>Pseudonymisierte Rate-Limit- und Abuse-Schlüssel: höchstens 32 Tage nach der letzten Aktivität.</li>
@@ -139,6 +151,9 @@ function Privacy() {
           <li>Abgelehnte, widerrufene oder zurückgezogene Claims: höchstens 90 Tage, sofern kein offener Claim-Appeal oder eng begrenzter Claim-Hold entgegensteht.</li>
           <li>Abgeschlossene Transfers, widerrufene Organisationsmitgliedschaften und beendete Organisationsverifikationen: höchstens 90 Tage.</li>
           <li>Erledigte Appeals und begrenzte Konto-/Moderationsereignisse: höchstens 180 Tage.</li>
+          <li>Offene Kontaktanfragen: verfallen nach 30 Tagen; abgelehnte, verfallene und zurückgezogene Anfragen werden 30 Tage danach gelöscht, beendete Verbindungen nach 90 Tagen, blockierte Anfragen nach 180 Tagen; gemeldete Anfragen bis zur Prüfung.</li>
+          <li>Suchen und Bieten: läuft nach 90 Tagen ab und wird 30 Tage danach gelöscht. Ähnlichkeitsvektoren: solange die Idee besteht; sie werden bei jeder Textänderung neu berechnet.</li>
+          <li>Anmeldecodes für Programme: 10 Minuten gültig, nach einem Tag gelöscht; Zugangsschlüssel: 90 Tage gültig, 30 Tage nach Ablauf oder Trennung gelöscht.</li>
           <li>Produktionsbackups: rollierend höchstens 35 Tage.</li>
           <li>Veröffentlichte Ideen und Revisionen: solange der Übersichts- und Nachweiszweck besteht oder bis zur Archivierung beziehungsweise berechtigten Entfernung.</li>
           <li>Aktive Konto-, Policy-, Claim-, Organisations- und private Zuordnungsdaten: bis zur Löschung, zum Widerruf oder Ende des jeweiligen Zwecks.</li>
@@ -147,14 +162,14 @@ function Privacy() {
       </section>
 
       <section>
-        <h2>13. Kontolöschung und Ihre Rechte</h2>
-        <p>Die Kontolöschung entfernt die Authentifizierungsidentität und E-Mail, private Policy- und Einreichungszuordnungen, Zähler und Mitgliedschaften und beendet offene Kontovorgänge; nur ein aktiver, eng begrenzter Account-Hold kann eine pseudonyme Einreichungszuordnung vorübergehend erhalten. Persönliche Claims werden widerrufen und deidentifiziert; bei einem allein verantworteten Organisationskonto werden auch dessen Verifikation und Claim-Rechte beendet. Appeals bleiben von der gelöschten Kontenidentität getrennt bearbeitbar. Veröffentlichte, aus einer öffentlichen Quelle abgeleitete Ideen und ihre unveränderliche Revisionshistorie bleiben bestehen, sofern sie nicht aufgrund eines eigenen Berichtigungs-, Widerspruchs- oder Löschgrundes archiviert oder entfernt werden.</p>
+        <h2>15. Kontolöschung und Ihre Rechte</h2>
+        <p>Die Kontolöschung entfernt die Authentifizierungsidentität und E-Mail, private Policy- und Einreichungszuordnungen, Zähler, Mitgliedschaften, Kontaktanfragen, Blockierungen und Programmzugänge und beendet offene Kontovorgänge; nur ein aktiver, eng begrenzter Account-Hold kann eine pseudonyme Einreichungszuordnung vorübergehend erhalten. Persönliche Claims werden widerrufen und deidentifiziert; bei einem allein verantworteten Organisationskonto werden auch dessen Verifikation und Claim-Rechte beendet. Appeals bleiben von der gelöschten Kontenidentität getrennt bearbeitbar. Veröffentlichte, aus einer öffentlichen Quelle abgeleitete Ideen und ihre unveränderliche Revisionshistorie bleiben bestehen, sofern sie nicht aufgrund eines eigenen Berichtigungs-, Widerspruchs- oder Löschgrundes archiviert oder entfernt werden.</p>
         <p>Sie haben nach Maßgabe der DSGVO insbesondere Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch. Eine erteilte Einwilligung kann mit Wirkung für die Zukunft widerrufen werden. Anfragen richten Sie bitte an <a href={`mailto:${email}`}>{email}</a>.</p>
         <p>Sie können sich außerdem beim <External href="https://datenschutz-hamburg.de/pages/kontakt/">Hamburgischen Beauftragten für Datenschutz und Informationsfreiheit</External> oder einer anderen zuständigen Datenschutzaufsichtsbehörde beschweren.</p>
       </section>
 
       <section>
-        <h2>14. Sicherheit und Änderungen</h2>
+        <h2>16. Sicherheit und Änderungen</h2>
         <p>Wir verwenden Zugriffsbeschränkungen, Verschlüsselung während der Übertragung, pseudonymisierte Abuse-Schlüssel, kurzlebige und nur als Prüfsumme gespeicherte Claim-Kennungen, begrenzte Abrufe externer Quellen sowie integritätsgeprüfte Backups mit kontrolliertem Rechte-Replay. Diese Erklärung wird angepasst, wenn sich Funktionen, Anbieter oder Rechtslage ändern.</p>
       </section>
     </>
@@ -192,7 +207,8 @@ function Terms() {
       </section>
       <section>
         <h2>6. Unzulässige Nutzung</h2>
-        <p>Untersagt sind insbesondere Betrug, Phishing, Malware, Impersonation, rechtswidrige Inhalte, irreführende Finanzwerbung, automatisierte Massenansprache und der Versuch, technische Schutzmaßnahmen oder Abrufgrenzen zu umgehen. Idea Map bietet keine offenen Nachrichten, Zahlungen, Investments, Fundraising, Werbung oder Vermittlung von Kontaktdaten an.</p>
+        <p>Untersagt sind insbesondere Betrug, Phishing, Malware, Impersonation, rechtswidrige Inhalte, irreführende Finanzwerbung, automatisierte Massenansprache und der Versuch, technische Schutzmaßnahmen oder Abrufgrenzen zu umgehen. Idea Map bietet keine offenen Nachrichten, Zahlungen, Investments, Fundraising oder Werbung an. Kontaktdaten werden nur ausgetauscht, wenn die angefragte Person eine strukturierte Kontaktanfrage annimmt.</p>
+        <p>Kontaktanfragen dienen dem Austausch über konkrete Projekte. Werbung, Verkaufsansprache, Anfragen im Namen Dritter und das Weitergeben erhaltener E-Mail-Adressen ohne Zustimmung sind untersagt. Programme, die Sie verbinden, handeln in Ihrem Namen; für ihre Einreichungen und Änderungen sind Sie verantwortlich.</p>
       </section>
       <section>
         <h2>7. Kontolöschung und öffentliche Historie</h2>

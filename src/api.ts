@@ -1,3 +1,4 @@
+import { needsFrom } from './needs';
 import type { AccountSession, CountBucket, Idea, Metrics, StatsDetail } from './types';
 
 const asObject = (value: unknown): Record<string, unknown> | null =>
@@ -52,6 +53,7 @@ export function normalizeIdea(value: unknown): Idea | null {
       interpretation: text(trust?.interpretation) === 'submitter_edited' ? 'submitter_edited' : 'ai_generated',
       claim: claimTrust,
     },
+    needs: needsFrom(item.needs),
   };
 }
 

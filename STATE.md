@@ -4,6 +4,17 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-20, nachmittags: **Paket 4 lokal gebaut, nicht deployt, nicht gepusht** (Schema 10).
+Ähnliche Ideen über lokale Embeddings (`embeddinggemma:300m`, Ollama; Schwellen 0,78 / 0,65 gemessen, siehe `docs/21`),
+Suchen-und-Bieten-Marken (öffentlich, `?need=`), Vorschläge unter „My ideas“, Kontaktanfragen mit Doppel-Opt-in
+(E-Mail erst nach Annahme; blockieren, melden, beenden), Geräte-Anmeldung für Programme (`/connect?code=`, Token 90 Tage)
+und der MCP-Server in `mcp/` (16 Werkzeuge; Ende-zu-Ende gegen den lokalen Fixture-Server geprüft: Anmelden, Einreichen,
+Bearbeiten, Marken, Vorschläge, Abmelden mit Token-Widerruf). Datenschutztext Abschnitte 10/11/14 und `docs/09` ergänzt.
+**Vor einem Deploy (braucht Ulis Ja):** sichern, Migration 10, `V2_PRIVACY_VERSION` erhöhen (Text geändert),
+im Ollama-Container `ollama pull embeddinggemma:300m`. Danach `mcp/` mit `IDEA_MAP_URL` gegen die echte Adresse
+anmelden (Access-Mailcode, dann „Allow“). Eigene Projekte eintragen: je Konto 3 pro Stunde, 10 pro Tag;
+für viele Links auf einmal ist `npm run operator` der schnellere Weg.
+
 2026-12-20, mittags: **Schema 9 ist live und die Karte ist für Agenten lesbar.** Sicherung vorher
 `idea-map-20261220T114514Z` (Schema 8, SHA-256 `99747990…`, auf dem Mac nachgerechnet, Integrität ok, 3 Ideen).
 Code per `git archive` (`9375fd0`, danach `0fed0d6`) nach `~/idea-map`, Image `idea-map-app:develop-0fed0d6`.

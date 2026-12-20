@@ -16,6 +16,7 @@ const envSchema = z.object({
   IDEA_MAP_TRUST_PROXY: z.enum(['0', '1']).optional(),
   OLLAMA_URL: z.string().url().default('http://ollama:11434'),
   OLLAMA_MODEL: z.string().default('gemma4-e2b-ax41'),
+  OLLAMA_EMBED_MODEL: z.string().default('embeddinggemma:300m'),
   CONTACT_EMAIL: z.string().email().default(CANONICAL_CONTACT_EMAIL),
   HOURLY_LIMIT: z.coerce.number().int().positive().default(3),
   DAILY_LIMIT: z.coerce.number().int().positive().default(10),
@@ -51,6 +52,7 @@ export type AppConfig = {
   trustProxy: boolean;
   ollamaUrl: string;
   ollamaModel: string;
+  ollamaEmbedModel: string;
   contactEmail: string;
   hourlyLimit: number;
   dailyLimit: number;
@@ -129,6 +131,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     trustProxy: (parsed.TRUST_PROXY ?? parsed.IDEA_MAP_TRUST_PROXY ?? '0') === '1',
     ollamaUrl: parsed.OLLAMA_URL.replace(/\/$/, ''),
     ollamaModel: parsed.OLLAMA_MODEL,
+    ollamaEmbedModel: parsed.OLLAMA_EMBED_MODEL,
     contactEmail: parsed.CONTACT_EMAIL,
     hourlyLimit: parsed.HOURLY_LIMIT,
     dailyLimit: parsed.DAILY_LIMIT,

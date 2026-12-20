@@ -29,6 +29,10 @@ import {
 import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
 import { publicReadRouter } from './public-read.js';
+import { NEED_KINDS } from './database.js';
+import { EmbeddingIndexer, FixtureEmbeddingProvider, OllamaEmbeddingProvider, type EmbeddingProvider } from './embeddings.js';
+import { CONNECTION_INTENTS, ConnectionService } from './connections.js';
+import { AgentAccess } from './agent-access.js';
 
 export type AppDependencies = {
   config?: AppConfig;
@@ -38,6 +42,7 @@ export type AppDependencies = {
   authenticator?: IdentityAuthenticator;
   claimProofAcquirer?: ClaimProofAcquirer;
   claimProofResponseToken?: () => string | null;
+  embeddings?: EmbeddingProvider;
   startProcessor?: boolean;
 };
 
@@ -66,6 +71,17 @@ const ideaEditSchema = z.object({
   country: z.string().trim().regex(/^[A-Z]{2}$/).nullable(),
   city: z.string().trim().min(2).max(80).nullable(),
 }).strict();
+const needsSchema = z.object({ needs: z.array(z.enum(NEED_KINDS)).max(NEED_KINDS.length) }).strict();
+const matchingSchema = z.object({ enabled: z.boolean() }).strict();
+const connectionRequestSchema = z.object({
+  recipientIdeaId: z.string().trim().min(1).max(80),
+  requesterIdeaId: z.string().trim().min(1).max(80).nullable().default(null),
+  intent: z.enum(CONNECTION_INTENTS),
+  message: z.string().trim().max(500).nullable().default(null),
+}).strict();
+const connectionActionSchema = z.enum(['accept', 'decline', 'block', 'report', 'withdraw', 'revoke']);
+const deviceStartSchema = z.object({ clientLabel: z.string().trim().min(1).max(60) }).strict();
+const devicePollSchema = z.object({ deviceCode: z.string().trim().min(20).max(80) }).strict();
 const claimTransferSchema = z.object({ targetActorId: z.string().uuid() }).strict();
 const claimAppealSchema = z.object({
   reason: z.enum(['decision_incorrect', 'new_evidence', 'control_restored', 'other']),
@@ -144,6 +160,11 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const claimProofResponseToken = dependencies.claimProofResponseToken ?? readClaimProofResponseToken;
   const claimProofs = new ClaimProofService(database, proofAcquirer);
   const organizationProofs = new OrganizationProofService(database, proofAcquirer);
+  const embeddingProvider = dependencies.embeddings
+    ?? (config.fixtureMode ? new FixtureEmbeddingProvider() : new OllamaEmbeddingProvider(config));
+  const indexer = new EmbeddingIndexer(database, embeddingProvider, config.fixtureMode ? 2000 : 30_000);
+  const connections = new ConnectionService(database);
+  const agentAccess = new AgentAccess(database, config.secret);
   const app = express();
 
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -193,7 +214,12 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     });
   });
 
-  app.use(publicReadRouter(database, config, (request) => clientAddress(request, config.trustProxy)));
+  app.use(publicReadRouter(
+    database,
+    config,
+    (request) => clientAddress(request, config.trustProxy),
+    (ideaId) => connections.contactBlocker(ideaId, null) === null,
+  ));
 
   app.post('/api/submissions', async (request, response, next) => {
     try {
@@ -213,10 +239,10 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       if (database.countRecentReports(clientKey, now - 60 * 60 * 1000) >= 3) {
         throw new AppError('RATE_LIMITED', 'The hourly report limit has been reached.', 429, 3600);
       }
-      if (database.hasRecentReport(request.params.id, clientKey, now - 24 * 60 * 60 * 1000)) {
+      if (database.hasRecentReport(String(request.params.id), clientKey, now - 24 * 60 * 60 * 1000)) {
         throw new AppError('DUPLICATE_REPORT', 'A report for this idea was already received from this network.', 409);
       }
-      const report = database.createIdeaReport(request.params.id, clientKey, {
+      const report = database.createIdeaReport(String(request.params.id), clientKey, {
         kind: body.data.kind,
         ...(body.data.kind === 'illegal'
           ? {
@@ -242,6 +268,20 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     const identity = await authenticator.authenticate(request);
     const actor = database.upsertActor(identity);
     return { identity, actor };
+  };
+
+  /**
+   * The same member actions serve the browser (Cloudflare Access session, CSRF header on changes) and programs the
+   * member approved (personal access token on /api/agent/*, no cookies, so no CSRF).
+   */
+  const memberContext = async (request: Request, mutation: boolean) => {
+    if (request.path.startsWith('/api/agent/')) {
+      const identity = agentAccess.authenticate(request);
+      return { identity, actor: database.upsertActor(identity) };
+    }
+    const context = await accountContext(request);
+    if (mutation) csrf.assertMutation(request, context.identity);
+    return context;
   };
 
   const accountPayload = (identity: AccessIdentity, actor: ReturnType<IdeaDatabase['upsertActor']>) => ({
@@ -378,7 +418,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       members.requirePublishable(actor, identity);
       try {
         database.addOrganizationMember(
-          request.params.id,
+          String(request.params.id),
           body.data.memberActorId,
           body.data.role,
           actor.id,
@@ -399,7 +439,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      response.status(201).json(organizationProofs.issue(request.params.id, actor.id, body.data.domain));
+      response.status(201).json(organizationProofs.issue(String(request.params.id), actor.id, body.data.domain));
     } catch (error) {
       next(error);
     }
@@ -412,7 +452,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      const verification = await organizationProofs.verify(request.params.id, actor.id);
+      const verification = await organizationProofs.verify(String(request.params.id), actor.id);
       response.json({ verification });
     } catch (error) {
       next(error);
@@ -429,7 +469,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       let claim;
       try {
         claim = database.createProjectClaim(
-          request.params.id,
+          String(request.params.id),
           body.data.claimantActorId ?? actor.id,
           actor.id,
         );
@@ -460,7 +500,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      response.status(201).json(claimProofs.issue(request.params.id, actor.id));
+      response.status(201).json(claimProofs.issue(String(request.params.id), actor.id));
     } catch (error) {
       next(error);
     }
@@ -473,7 +513,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      const result = await claimProofs.verify(request.params.id, actor.id);
+      const result = await claimProofs.verify(String(request.params.id), actor.id);
       response.status(result.outcome === 'verified' ? 200 : 202).json(result);
     } catch (error) {
       next(error);
@@ -487,7 +527,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.session(actor, identity);
-      const current = privateClaim(request.params.id, actor.id);
+      const current = privateClaim(String(request.params.id), actor.id);
       const status = current.status === 'verified'
         ? 'revoked' as const
         : ['pending', 'needs_reverification'].includes(current.status)
@@ -519,7 +559,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.session(actor, identity);
-      const claim = privateClaim(request.params.id, actor.id);
+      const claim = privateClaim(String(request.params.id), actor.id);
       if (!['rejected', 'revoked', 'needs_reverification'].includes(claim.status)) {
         throw new AppError('APPEAL_NOT_ALLOWED', 'This claim has no appealable decision.', 409);
       }
@@ -552,7 +592,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       const { identity, actor } = await accountContext(request);
       csrf.assertMutation(request, identity);
       members.requirePublishable(actor, identity);
-      const claim = privateClaim(request.params.id, actor.id);
+      const claim = privateClaim(String(request.params.id), actor.id);
       let transfer;
       try {
         const now = Date.now();
@@ -581,7 +621,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       members.requirePublishable(actor, identity);
       let claim;
       try {
-        claim = database.acceptClaimTransfer(request.params.id, body.data.targetActorId, actor.id);
+        claim = database.acceptClaimTransfer(String(request.params.id), body.data.targetActorId, actor.id);
       } catch (error) {
         trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be accepted by the current account.');
       }
@@ -599,7 +639,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       csrf.assertMutation(request, identity);
       members.session(actor, identity);
       try {
-        database.declineClaimTransfer(request.params.id, body.data.targetActorId, actor.id);
+        database.declineClaimTransfer(String(request.params.id), body.data.targetActorId, actor.id);
       } catch (error) {
         trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be declined by the current account.');
       }
@@ -617,7 +657,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       csrf.assertMutation(request, identity);
       members.session(actor, identity);
       try {
-        database.cancelClaimTransfer(request.params.id, actor.id);
+        database.cancelClaimTransfer(String(request.params.id), actor.id);
       } catch (error) {
         trustActionFailed(error, 'CLAIM_TRANSFER_NOT_ALLOWED', 'This transfer cannot be cancelled by the current account.');
       }
@@ -627,12 +667,11 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.post('/api/account/submissions', async (request, response, next) => {
+  app.post(['/api/account/submissions', '/api/agent/submissions'], async (request, response, next) => {
     try {
       const body = submissionBodySchema.safeParse(request.body);
       if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
-      const { identity, actor } = await accountContext(request);
-      csrf.assertMutation(request, identity);
+      const { identity, actor } = await memberContext(request, true);
       members.requirePublishable(actor, identity);
       const url = normalizePublicUrl(body.data.url);
       const address = clientAddress(request, config.trustProxy);
@@ -651,11 +690,11 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.get('/api/account/submissions/:id', async (request, response, next) => {
+  app.get(['/api/account/submissions/:id', '/api/agent/submissions/:id'], async (request, response, next) => {
     try {
-      const { identity, actor } = await accountContext(request);
+      const { identity, actor } = await memberContext(request, false);
       members.requirePublishable(actor, identity);
-      const row = database.getSubmissionForActor(request.params.id, actor.id);
+      const row = database.getSubmissionForActor(String(request.params.id), actor.id);
       if (!row) throw new AppError('NOT_FOUND', 'Submission not found.', 404);
       const reason = row.reason_code ?? row.error_code ?? undefined;
       const ideas = row.status === 'published' ? database.ideasForSubmission(row.id) : undefined;
@@ -673,9 +712,9 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.get('/api/account/submissions', async (request, response, next) => {
+  app.get(['/api/account/submissions', '/api/agent/submissions'], async (request, response, next) => {
     try {
-      const { identity, actor } = await accountContext(request);
+      const { identity, actor } = await memberContext(request, false);
       members.session(actor, identity);
       response.setHeader('Cache-Control', 'no-store');
       response.json({
@@ -699,20 +738,19 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   /** Managing an idea needs an active account; a suspended member keeps read access to their list only. */
   const ideaManager = async (request: Request) => {
-    const { identity, actor } = await accountContext(request);
-    csrf.assertMutation(request, identity);
+    const { identity, actor } = await memberContext(request, true);
     members.requirePublishable(actor, identity);
     return actor;
   };
 
-  app.patch('/api/account/ideas/:id', async (request, response, next) => {
+  app.patch(['/api/account/ideas/:id', '/api/agent/ideas/:id'], async (request, response, next) => {
     try {
       const body = ideaEditSchema.safeParse(request.body);
       if (!body.success) throw new AppError('INVALID_INPUT', 'Title 3-90, summary 12-280 characters, at most 6 tags.', 400);
       const actor = await ideaManager(request);
       let idea;
       try {
-        idea = database.editIdea(request.params.id, actor.id, {
+        idea = database.editIdea(String(request.params.id), actor.id, {
           ...body.data,
           tags: [...new Set(body.data.tags.map((tag) => tag.toLowerCase()))],
         });
@@ -725,7 +763,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.post('/api/account/ideas/:id/refresh', async (request, response, next) => {
+  app.post(['/api/account/ideas/:id/refresh', '/api/agent/ideas/:id/refresh'], async (request, response, next) => {
     try {
       if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
       const actor = await ideaManager(request);
@@ -737,7 +775,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       }
       let refresh;
       try {
-        refresh = database.requestRefresh(request.params.id, actor.id);
+        refresh = database.requestRefresh(String(request.params.id), actor.id);
       } catch (error) {
         ideaActionFailed(error);
       }
@@ -748,35 +786,239 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.post('/api/account/ideas/:id/withdraw', async (request, response, next) => {
+  app.post(['/api/account/ideas/:id/withdraw', '/api/agent/ideas/:id/withdraw'], async (request, response, next) => {
     try {
       if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
       const actor = await ideaManager(request);
       try {
-        if (!database.withdrawIdea(request.params.id, actor.id)) {
+        if (!database.withdrawIdea(String(request.params.id), actor.id)) {
           throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'This idea is not published.', 409);
         }
       } catch (error) {
         ideaActionFailed(error);
       }
-      response.json({ idea: database.getMemberIdea(request.params.id, actor.id) });
+      response.json({ idea: database.getMemberIdea(String(request.params.id), actor.id) });
     } catch (error) {
       next(error);
     }
   });
 
-  app.post('/api/account/ideas/:id/restore', async (request, response, next) => {
+  app.post(['/api/account/ideas/:id/restore', '/api/agent/ideas/:id/restore'], async (request, response, next) => {
     try {
       if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
       const actor = await ideaManager(request);
       try {
-        if (!database.restoreIdea(request.params.id, actor.id)) {
+        if (!database.restoreIdea(String(request.params.id), actor.id)) {
           throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'Only an idea you withdrew yourself can be restored.', 409);
         }
       } catch (error) {
         ideaActionFailed(error);
       }
-      response.json({ idea: database.getMemberIdea(request.params.id, actor.id) });
+      response.json({ idea: database.getMemberIdea(String(request.params.id), actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put(['/api/account/ideas/:id/needs', '/api/agent/ideas/:id/needs'], async (request, response, next) => {
+    try {
+      const body = needsSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', `Needs must be a list of: ${NEED_KINDS.join(', ')}.`, 400);
+      const actor = await ideaManager(request);
+      response.json({ needs: connections.setIdeaNeeds(String(request.params.id), actor.id, body.data.needs) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put(['/api/account/ideas/:id/matching', '/api/agent/ideas/:id/matching'], async (request, response, next) => {
+    try {
+      const body = matchingSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Send { "enabled": true|false }.', 400);
+      const actor = await ideaManager(request);
+      connections.setIdeaMatching(String(request.params.id), actor.id, body.data.enabled);
+      response.json({ matching: connections.ideaMatchingEnabled(String(request.params.id)) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get(['/api/account/matching', '/api/agent/matching'], async (request, response, next) => {
+    try {
+      const { identity, actor } = await memberContext(request, false);
+      members.requirePublishable(actor, identity);
+      response.setHeader('Cache-Control', 'no-store');
+      const own = connections.ownIdeaIds(actor.id);
+      response.json({
+        enabled: connections.actorMatchingEnabled(actor.id),
+        ideas: own.map((id) => ({ id, matching: connections.ideaMatchingEnabled(id), needs: database.activeNeeds(id) })),
+        matches: connections.matchesFor(actor.id),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put('/api/account/matching', async (request, response, next) => {
+    try {
+      const body = matchingSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Send { "enabled": true|false }.', 400);
+      const { identity, actor } = await memberContext(request, true);
+      members.requirePublishable(actor, identity);
+      connections.setActorMatching(actor.id, body.data.enabled);
+      response.json({ enabled: connections.actorMatchingEnabled(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Contact requests are sent and answered by people in the browser only; agents may read them but not send.
+  app.get(['/api/account/connections', '/api/agent/connections'], async (request, response, next) => {
+    try {
+      const { identity, actor } = await memberContext(request, false);
+      members.session(actor, identity);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ connections: connections.list(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/ideas/:id/contact', async (request, response, next) => {
+    try {
+      const { actor } = await accountContext(request);
+      const reason = connections.contactBlocker(String(request.params.id), actor.id);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({
+        available: reason === null,
+        reason,
+        ownIdeas: connections.ownIdeaIds(actor.id).map((id) => ({ id, title: database.getPublicIdea(id)?.title ?? id })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/connections', async (request, response, next) => {
+    try {
+      const body = connectionRequestSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Choose what you are asking for; the note may have up to 500 characters.', 400);
+      const { identity, actor } = await memberContext(request, true);
+      members.requirePublishable(actor, identity);
+      const connection = connections.request({
+        requesterId: actor.id,
+        recipientIdeaId: body.data.recipientIdeaId,
+        requesterIdeaId: body.data.requesterIdeaId,
+        intent: body.data.intent,
+        message: body.data.message || null,
+      });
+      response.status(201).json({ connection });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/connections/:id/:action', async (request, response, next) => {
+    try {
+      const action = connectionActionSchema.safeParse(request.params.action);
+      if (!action.success) throw new AppError('NOT_FOUND', 'Route not found.', 404);
+      if (!emptyMutationSchema.safeParse(request.body ?? {}).success) throw new AppError('INVALID_INPUT', 'No body expected.', 400);
+      const { identity, actor } = await memberContext(request, true);
+      members.session(actor, identity);
+      response.json({ connection: connections.respond(actor.id, String(request.params.id), action.data) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Device login for programs (RFC 8628 in spirit): start and poll are public, the decision needs the browser session.
+  app.post('/api/device/start', (request, response, next) => {
+    try {
+      const body = deviceStartSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Name the program in clientLabel (1-60 characters).', 400);
+      const started = agentAccess.startDevice(
+        body.data.clientLabel,
+        deriveClientKey(clientAddress(request, config.trustProxy), config.secret),
+      );
+      const origin = config.publicOrigin.replace(/\/+$/, '');
+      response.setHeader('Cache-Control', 'no-store');
+      response.status(201).json({
+        ...started,
+        verificationUri: `${origin}/connect`,
+        verificationUriComplete: `${origin}/connect?code=${encodeURIComponent(started.userCode)}`,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/device/token', (request, response, next) => {
+    try {
+      const body = devicePollSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Send the deviceCode from /api/device/start.', 400);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json(agentAccess.pollDevice(body.data.deviceCode));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/device/:code', async (request, response, next) => {
+    try {
+      await accountContext(request);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ device: agentAccess.describeDevice(request.params.code) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/account/device/:code/:decision', async (request, response, next) => {
+    try {
+      const decision = request.params.decision;
+      if (decision !== 'approve' && decision !== 'deny') throw new AppError('NOT_FOUND', 'Route not found.', 404);
+      const { identity, actor } = await memberContext(request, true);
+      if (decision === 'approve') members.requirePublishable(actor, identity);
+      response.json({ device: agentAccess.decideDevice(request.params.code, actor.id, identity, decision === 'approve') });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/account/tokens', async (request, response, next) => {
+    try {
+      const { actor } = await accountContext(request);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ tokens: agentAccess.listTokens(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/account/tokens/:id', async (request, response, next) => {
+    try {
+      const { actor } = await memberContext(request, true);
+      if (!agentAccess.revokeToken(actor.id, String(request.params.id))) throw new AppError('NOT_FOUND', 'Token not found.', 404);
+      response.json({ revoked: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/agent/token', (request, response, next) => {
+    try {
+      agentAccess.authenticate(request);
+      response.json({ revoked: agentAccess.revokePresented(request) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/agent/me', async (request, response, next) => {
+    try {
+      const { identity, actor } = await memberContext(request, false);
+      const session = members.session(actor, identity);
+      response.json({ email: identity.email, account: session.account.status, canPublish: session.canPublish });
     } catch (error) {
       next(error);
     }
@@ -784,7 +1026,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   app.get('/api/submissions/:id', (request, response, next) => {
     try {
-      const row = database.getSubmissionRow(request.params.id);
+      const row = database.getSubmissionRow(String(request.params.id));
       if (!row) throw new AppError('NOT_FOUND', 'Submission not found.', 404);
       if (database.submissionActorId(row.id)) throw new AppError('NOT_FOUND', 'Submission not found.', 404);
       const reason = row.reason_code ?? row.error_code ?? undefined;
@@ -848,10 +1090,18 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     eventDays: config.eventRetentionDays,
     reportDays: config.reportRetentionDays,
   };
-  database.applyRetention(retentionPolicy);
-  const retentionTimer = setInterval(() => database.applyRetention(retentionPolicy), 6 * 60 * 60 * 1000);
+  const runRetention = () => {
+    database.applyRetention(retentionPolicy);
+    connections.applyRetention();
+    agentAccess.applyRetention();
+  };
+  runRetention();
+  const retentionTimer = setInterval(runRetention, 6 * 60 * 60 * 1000);
   retentionTimer.unref();
-  if (dependencies.startProcessor !== false) processor.start();
+  if (dependencies.startProcessor !== false) {
+    processor.start();
+    indexer.start();
+  }
 
   return {
     app,
@@ -859,10 +1109,15 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     database,
     processor,
     events,
+    indexer,
+    connections,
+    agentAccess,
     async close() {
       clearInterval(retentionTimer);
       processor.stop();
+      indexer.stop();
       await processor.idle();
+      await indexer.idle();
       events.close();
       database.close();
     },

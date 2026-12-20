@@ -126,6 +126,26 @@ page documents.
 Set `BACKUP_RETENTION_DAYS=35` in production to prune only verified snapshot
 files older than the policy after a fresh integrity-checked backup succeeds.
 
+## Agents and the MCP server
+
+`mcp/` holds a stdio MCP server (`idea-map-mcp`). It reads the public map
+without an account and, after a device login, manages the member's own ideas:
+submit links, edit, refresh, withdraw, restore, say what an idea looks for and
+offers, and read suggestions and contact requests. It cannot contact other
+members; people send contact requests only in the browser.
+
+```bash
+cd mcp && npm install && npm run build
+claude mcp add idea-map -- node "$PWD/dist/index.js"
+```
+
+`IDEA_MAP_URL` (default `https://ideamap.moinsen.dev`) selects the server;
+credentials are stored with mode 0600 in `~/.config/idea-map/credentials.json`
+(override with `IDEA_MAP_CREDENTIALS`). Sign-in: the tool `sign_in` shows a
+code and a `/connect?code=…` link; the member signs in with the email code and
+presses Allow; calling `sign_in` again finishes it. Tokens last 90 days and are
+listed and revoked under My ideas → Connected programs.
+
 ## Legal and privacy operations
 
 The public SPA routes `/impressum`, `/datenschutz`, and

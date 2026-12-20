@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { runTrustOperatorCommand, TRUST_OPERATOR_USAGE } from './operator-commands.js';
 import { applyRightsReplay, prepareRightsReplay, previewRightsReplay } from './rights-replay.js';
 import { latestSchemaVersion } from './migrations.js';
+import { ConnectionService } from './connections.js';
 
 const config = loadConfig();
 const [command, first, second, third] = process.argv.slice(2);
@@ -28,6 +29,14 @@ try {
   database = new IdeaDatabase(config.dbPath, false);
   if (command === 'list-reports') {
     finish({ reports: database.listPendingIdeaReports() });
+  }
+  if (command === 'list-connection-reports') {
+    finish({ reports: new ConnectionService(database).reported() });
+  }
+  if (command === 'resolve-connection-report' && first) {
+    const changed = database.raw.prepare('UPDATE connection_requests SET reported = 0, updated_at = ? WHERE id = ? AND reported = 1')
+      .run(Date.now(), first).changes;
+    finish({ updated: changed === 1, requestId: first });
   }
   if (command === 'resolve-report' && first && (second === 'resolved' || second === 'dismissed')) {
     finish({ updated: database.resolveIdeaReport(first, second), reportId: first, status: second });
@@ -55,7 +64,7 @@ try {
   const trustResult = runTrustOperatorCommand(database, process.argv.slice(2));
   if (trustResult) finish(trustResult);
   finish({
-    error: `Usage: list-reports | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | preview-retention | run-retention | replay-rights <manifest.json> <journal.jsonl> [--apply] | ${TRUST_OPERATOR_USAGE}`,
+    error: `Usage: list-reports | list-connection-reports | resolve-connection-report <id> | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | preview-retention | run-retention | replay-rights <manifest.json> <journal.jsonl> [--apply] | ${TRUST_OPERATOR_USAGE}`,
   }, 2);
 } catch (error) {
   database?.close();

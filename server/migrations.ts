@@ -534,6 +534,108 @@ const migrations: Migration[] = [
         ON idea_refresh_requests(submission_id) WHERE status IN ('queued', 'processing');
     `,
   },
+  {
+    version: 10,
+    name: 'matching-connections-agent-access',
+    // Package 4 of docs/21: local embeddings of public idea fields, explicit needs and offers, double-opt-in
+    // connection requests, blocks, and personal access tokens obtained through a browser-approved device login.
+    // Raw tokens and device codes are never stored, only their keyed hashes.
+    sql: `
+      CREATE TABLE idea_embeddings (
+        idea_id TEXT PRIMARY KEY REFERENCES ideas(id) ON DELETE CASCADE,
+        model TEXT NOT NULL,
+        dimensions INTEGER NOT NULL CHECK (dimensions > 0),
+        vector BLOB NOT NULL,
+        source_hash TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE idea_needs (
+        id TEXT PRIMARY KEY,
+        idea_id TEXT NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+        actor_id TEXT REFERENCES actors(id) ON DELETE SET NULL,
+        kind TEXT NOT NULL CHECK (kind IN (
+          'looking_for_testers', 'looking_for_collaborator', 'looking_for_design_partner',
+          'looking_for_first_customer', 'looking_for_integration',
+          'offering_testing', 'offering_feedback', 'offering_distribution',
+          'offering_technical_help', 'offering_integration'
+        )),
+        note TEXT CHECK (note IS NULL OR length(note) <= 140),
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        UNIQUE(idea_id, kind)
+      );
+      CREATE INDEX idea_needs_kind_expiry ON idea_needs(kind, expires_at);
+
+      ALTER TABLE ideas ADD COLUMN matching_disabled INTEGER NOT NULL DEFAULT 0
+        CHECK (matching_disabled IN (0, 1));
+
+      CREATE TABLE matching_preferences (
+        actor_id TEXT PRIMARY KEY REFERENCES actors(id) ON DELETE CASCADE,
+        matching_enabled INTEGER NOT NULL DEFAULT 1 CHECK (matching_enabled IN (0, 1)),
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE connection_requests (
+        id TEXT PRIMARY KEY,
+        requester_actor_id TEXT REFERENCES actors(id) ON DELETE CASCADE,
+        requester_idea_id TEXT REFERENCES ideas(id) ON DELETE SET NULL,
+        recipient_actor_id TEXT REFERENCES actors(id) ON DELETE CASCADE,
+        recipient_idea_id TEXT REFERENCES ideas(id) ON DELETE CASCADE,
+        intent TEXT NOT NULL CHECK (intent IN (
+          'general', 'testing', 'collaboration', 'design_partner', 'first_customer', 'integration',
+          'feedback', 'distribution', 'technical_help'
+        )),
+        message TEXT CHECK (message IS NULL OR length(message) <= 500),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN (
+          'pending', 'accepted', 'declined', 'blocked', 'expired', 'withdrawn', 'revoked'
+        )),
+        reported INTEGER NOT NULL DEFAULT 0 CHECK (reported IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        responded_at INTEGER,
+        expires_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX connection_requests_one_open
+        ON connection_requests(requester_actor_id, recipient_idea_id) WHERE status IN ('pending', 'accepted');
+      CREATE INDEX connection_requests_recipient ON connection_requests(recipient_actor_id, status);
+      CREATE INDEX connection_requests_requester ON connection_requests(requester_actor_id, created_at);
+
+      CREATE TABLE actor_blocks (
+        blocker_actor_id TEXT NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+        blocked_actor_id TEXT NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (blocker_actor_id, blocked_actor_id)
+      );
+
+      CREATE TABLE api_tokens (
+        id TEXT PRIMARY KEY,
+        actor_id TEXT NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
+        identity_id TEXT NOT NULL REFERENCES auth_identities(id) ON DELETE CASCADE,
+        label TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 60),
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL,
+        last_used_at INTEGER,
+        expires_at INTEGER NOT NULL,
+        revoked_at INTEGER
+      );
+      CREATE INDEX api_tokens_actor ON api_tokens(actor_id);
+
+      CREATE TABLE device_authorizations (
+        id TEXT PRIMARY KEY,
+        device_code_hash TEXT NOT NULL UNIQUE,
+        user_code TEXT NOT NULL UNIQUE,
+        client_label TEXT NOT NULL CHECK (length(client_label) BETWEEN 1 AND 60),
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'approved', 'denied', 'consumed')),
+        actor_id TEXT REFERENCES actors(id) ON DELETE CASCADE,
+        identity_id TEXT REFERENCES auth_identities(id) ON DELETE CASCADE,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        last_polled_at INTEGER
+      );
+    `,
+  },
 ];
 
 export const latestSchemaVersion = migrations.at(-1)?.version ?? 0;

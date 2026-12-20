@@ -1,5 +1,7 @@
+import type { NeedKind } from './needs';
+
 export type IdeaType = 'app' | 'tool' | 'automation' | 'experiment' | 'other';
-export type AppView = 'live' | 'explore' | 'stats' | 'mine' | 'portfolio' | 'trust';
+export type AppView = 'live' | 'explore' | 'stats' | 'mine' | 'connect' | 'portfolio' | 'trust';
 
 export interface Idea {
   id: string;
@@ -22,6 +24,8 @@ export interface Idea {
     interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
+  /** What the maker declared they look for or offer. */
+  needs: NeedKind[];
 }
 
 export interface AccountSession {

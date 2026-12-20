@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { messageFrom, normalizeIdea, readJson } from '../api';
 import { colorForType } from '../data';
 import type { AccountSession, Idea, MemberIdea, MemberSubmission } from '../types';
+import { ConnectionsPanel, NeedsEditor, readMatching, type MatchingState } from './Connections';
 
 interface MyIdeasProps {
   session: AccountSession;
@@ -90,6 +91,16 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ id: string; message: string; kind: 'ok' | 'error' } | null>(null);
+  const [matching, setMatching] = useState<MatchingState | null>(null);
+
+  const loadMatching = useCallback(async () => {
+    try {
+      setMatching(readMatching(await fetch('/api/account/matching', { credentials: 'same-origin' }).then(readJson)));
+    } catch {
+      setMatching({ enabled: true, ideas: [], matches: [] });
+    }
+  }, []);
+  useEffect(() => { void loadMatching(); }, [loadMatching]);
 
   const load = useCallback(async () => {
     try {
@@ -184,6 +195,11 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
             {!idea.canManage ? <em>A verified creator manages this idea now.</em> : null}
           </div>
         )}
+        {idea.canManage && !archived && editing !== idea.id ? (
+          <NeedsEditor session={session} ideaId={idea.id} needs={idea.needs}
+            matching={matching?.ideas.find((entry) => entry.id === idea.id)?.matching ?? true}
+            onSaved={() => { void load(); void loadMatching(); onChanged(); }} />
+        ) : null}
         {notice?.id === idea.id ? <p className={`my-idea-notice ${notice.kind}`} role="status">{notice.message}</p> : null}
       </li>
     );
@@ -195,7 +211,7 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
         <div>
           <span>Private to you</span>
           <h1 id="my-ideas-title">My ideas</h1>
-          <p>Everything you submitted, what happened to it, and controls to correct, re-read or withdraw it. Nobody else sees this page.</p>
+          <p>Everything you submitted and what happened to it, who works on similar things, and who asked to connect. Nobody else sees this page.</p>
         </div>
         <button type="button" className="my-ideas-new" onClick={onSubmitNew}>Submit a link</button>
       </header>
@@ -237,6 +253,7 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
           <ul className="my-idea-list">{data.managed.map(renderIdea)}</ul>
         </section>
       ) : null}
+      {data ? <ConnectionsPanel session={session} matching={matching} onOpenIdea={onOpenIdea} onChanged={() => void loadMatching()} /> : null}
     </section>
   );
 }

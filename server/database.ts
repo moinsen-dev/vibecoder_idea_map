@@ -6,6 +6,14 @@ import { randomUUID } from 'node:crypto';
 import type { AiIdea, AiOutput } from './ai-schema.js';
 import type { AccessIdentity } from './auth.js';
 import { runMigrations } from './migrations.js';
+import { cosine } from './embeddings.js';
+
+/**
+ * Cosine closeness of EmbeddingGemma vectors, measured 2026-12-20 on hand-labelled pairs: the same idea in other
+ * words 0.83-0.87 (also across German and English), a related problem 0.67-0.69, unrelated ideas 0.45-0.56.
+ */
+export const SIMILAR_DESCRIPTION = 0.78;
+export const RELATED_DESCRIPTION = 0.65;
 import type {
   AccountPolicyEventType,
   ActorDeletionResult,
@@ -49,7 +57,19 @@ export type PublicIdea = {
     interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
+  /** Explicit, time-bounded needs and offers the idea's manager declared; never inferred. */
+  needs: NeedKind[];
 };
+
+export const NEED_KINDS = [
+  'looking_for_testers', 'looking_for_collaborator', 'looking_for_design_partner',
+  'looking_for_first_customer', 'looking_for_integration',
+  'offering_testing', 'offering_feedback', 'offering_distribution',
+  'offering_technical_help', 'offering_integration',
+] as const;
+export type NeedKind = typeof NEED_KINDS[number];
+
+export type SimilarIdea = PublicIdea & { reasons: string[] };
 
 export type PublicStats = { totalIdeas: number; countries: number; today: number };
 
@@ -78,6 +98,7 @@ export type IdeaQuery = {
   country?: string;
   city?: string;
   tag?: string;
+  need?: NeedKind;
   q?: string;
 };
 
@@ -302,7 +323,7 @@ export type RetentionResult = {
   deletedPrivacyHolds: number;
 };
 
-function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
+function toIdea(row: IdeaRow, trust: PublicIdea['trust'], needs: NeedKind[] = []): PublicIdea {
   return {
     id: row.id,
     title: row.title,
@@ -320,6 +341,7 @@ function toIdea(row: IdeaRow, trust: PublicIdea['trust']): PublicIdea {
     sourceDomain: row.source_domain,
     publishedAt: new Date(row.published_at).toISOString(),
     trust,
+    needs,
   };
 }
 
@@ -667,7 +689,7 @@ export class IdeaDatabase {
     const rows = (before
       ? this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} AND published_at < ? ORDER BY published_at DESC LIMIT ?`).all(before, safeLimit)
       : this.raw.prepare(`SELECT * FROM ideas WHERE ${visibility} ORDER BY published_at DESC LIMIT ?`).all(safeLimit)) as IdeaRow[];
-    return rows.map((row) => toIdea(row, this.publicTrust(row)));
+    return rows.map((row) => this.publicIdea(row));
   }
 
   private publicVisibility(alias = 'ideas'): string {
@@ -693,6 +715,10 @@ export class IdeaDatabase {
       where.push('EXISTS (SELECT 1 FROM json_each(ideas.tags_json) WHERE lower(json_each.value) = lower(?))');
       values.push(query.tag);
     }
+    if (query.need) {
+      where.push('EXISTS (SELECT 1 FROM idea_needs n WHERE n.idea_id = ideas.id AND n.kind = ? AND n.expires_at > ?)');
+      values.push(query.need, Date.now());
+    }
     if (query.q) {
       where.push(`(lower(ideas.title) LIKE ? ESCAPE '\\' OR lower(ideas.summary) LIKE ? ESCAPE '\\'
         OR lower(ideas.category) LIKE ? ESCAPE '\\' OR lower(ideas.tags_json) LIKE ? ESCAPE '\\'
@@ -704,34 +730,96 @@ export class IdeaDatabase {
     const rows = this.raw.prepare(`
       SELECT * FROM ideas WHERE ${where.join(' AND ')} ORDER BY ideas.published_at DESC LIMIT ?
     `).all(...values, limit) as IdeaRow[];
-    return rows.map((row) => toIdea(row, this.publicTrust(row)));
+    return rows.map((row) => this.publicIdea(row));
   }
 
   getPublicIdea(id: string): PublicIdea | null {
     const row = this.raw.prepare(`SELECT * FROM ideas WHERE id = ? AND ${this.publicVisibility()}`).get(id) as IdeaRow | undefined;
-    return row ? toIdea(row, this.publicTrust(row)) : null;
+    return row ? this.publicIdea(row) : null;
   }
 
-  /** Ideas that share the category, type or at least one tag, with the strongest overlap first. */
-  similarIdeas(id: string, limit = 4): Array<PublicIdea & { reasons: string[] }> {
+  /** Every public idea, newest first, for the embedding index. */
+  allPublicIdeas(): PublicIdea[] {
+    return (this.raw.prepare(`SELECT * FROM ideas WHERE ${this.publicVisibility()} ORDER BY published_at DESC`).all() as IdeaRow[])
+      .map((row) => this.publicIdea(row));
+  }
+
+  embeddingHashes(): Map<string, string> {
+    return new Map((this.raw.prepare('SELECT idea_id, source_hash FROM idea_embeddings').all() as Array<{
+      idea_id: string; source_hash: string;
+    }>).map((row) => [row.idea_id, row.source_hash]));
+  }
+
+  storeEmbedding(ideaId: string, model: string, vector: Float32Array, sourceHash: string, now = Date.now()): void {
+    this.raw.prepare(`
+      INSERT INTO idea_embeddings (idea_id, model, dimensions, vector, source_hash, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(idea_id) DO UPDATE SET model = excluded.model, dimensions = excluded.dimensions,
+        vector = excluded.vector, source_hash = excluded.source_hash, created_at = excluded.created_at
+    `).run(ideaId, model, vector.length, Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength), sourceHash, now);
+  }
+
+  /** Vectors of public ideas whose manager has not turned matching off, all from the same model. */
+  matchableVectors(): Map<string, Float32Array> {
+    const rows = this.raw.prepare(`
+      SELECT e.idea_id, e.model, e.vector FROM idea_embeddings e JOIN ideas ON ideas.id = e.idea_id
+      WHERE ${this.publicVisibility()} AND ideas.matching_disabled = 0
+    `).all() as Array<{ idea_id: string; model: string; vector: Buffer }>;
+    const models = new Map<string, number>();
+    for (const row of rows) models.set(row.model, (models.get(row.model) ?? 0) + 1);
+    const model = [...models.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return new Map(rows.filter((row) => row.model === model).map((row) => [
+      row.idea_id,
+      new Float32Array(row.vector.buffer.slice(row.vector.byteOffset, row.vector.byteOffset + row.vector.byteLength)),
+    ]));
+  }
+
+  isMatchable(ideaId: string): boolean {
+    return Boolean(this.raw.prepare(`SELECT 1 FROM ideas WHERE id = ? AND ${this.publicVisibility()} AND matching_disabled = 0`).get(ideaId));
+  }
+
+  /**
+   * Ideas worth a look next to this one, each with the reasons it was picked: descriptions the local embedding
+   * model finds alike, shared tags, the same category, the same type. Ideas whose manager turned matching off
+   * neither appear here nor get suggestions.
+   */
+  similarIdeas(id: string, limit = 4, vectors = this.matchableVectors()): SimilarIdea[] {
     const idea = this.getPublicIdea(id);
-    if (!idea) return [];
+    if (!idea || !this.isMatchable(id)) return [];
+    const own = vectors.get(id);
     const tags = idea.tags.map((tag) => tag.toLowerCase());
-    const candidates = this.searchIdeas({ limit: 200 }).filter((candidate) => candidate.id !== id);
+    const disabled = new Set((this.raw.prepare('SELECT id FROM ideas WHERE matching_disabled = 1').all() as Array<{ id: string }>)
+      .map((row) => row.id));
+    const candidates = this.allPublicIdeas().filter((candidate) => candidate.id !== id && !disabled.has(candidate.id));
     return candidates.map((candidate) => {
       const reasons: string[] = [];
+      const other = vectors.get(candidate.id);
+      const closeness = own && other ? cosine(own, other) : 0;
+      if (closeness >= SIMILAR_DESCRIPTION) reasons.push('described alike');
+      else if (closeness >= RELATED_DESCRIPTION) reasons.push('works on a related problem');
       const shared = candidate.tags.filter((tag) => tags.includes(tag.toLowerCase()));
       if (shared.length) reasons.push(`shared tag${shared.length > 1 ? 's' : ''}: ${shared.join(', ')}`);
-      if (candidate.category.toLowerCase() === idea.category.toLowerCase()) reasons.push(`same category: ${idea.category}`);
+      const sameCategory = candidate.category.toLowerCase() === idea.category.toLowerCase();
+      if (sameCategory) reasons.push(`same category: ${idea.category}`);
       if (candidate.type === idea.type) reasons.push(`also a${/^[aeiou]/.test(idea.type) ? 'n' : ''} ${idea.type}`);
-      const score = shared.length * 3 + (reasons.some((reason) => reason.startsWith('same category')) ? 2 : 0)
+      const score = (closeness >= RELATED_DESCRIPTION ? (closeness - 0.5) * 20 : 0) + shared.length * 3 + (sameCategory ? 2 : 0)
         + (candidate.type === idea.type ? 1 : 0);
-      return { candidate, reasons, score };
+      const relevant = closeness >= RELATED_DESCRIPTION || shared.length > 0 || sameCategory;
+      return { candidate, reasons, score, relevant };
     })
-      .filter((entry) => entry.score >= 2)
+      .filter((entry) => entry.relevant && entry.score >= 2)
       .sort((a, b) => b.score - a.score || b.candidate.publishedAt.localeCompare(a.candidate.publishedAt))
       .slice(0, limit)
       .map((entry) => ({ ...entry.candidate, reasons: entry.reasons }));
+  }
+
+  activeNeeds(ideaId: string, now = Date.now()): NeedKind[] {
+    return (this.raw.prepare('SELECT kind FROM idea_needs WHERE idea_id = ? AND expires_at > ? ORDER BY kind')
+      .all(ideaId, now) as Array<{ kind: NeedKind }>).map((row) => row.kind);
+  }
+
+  private publicIdea(row: IdeaRow): PublicIdea {
+    return toIdea(row, this.publicTrust(row), this.activeNeeds(row.id));
   }
 
   detailedStats(now = Date.now()): PublicStatsDetail {
@@ -819,7 +907,7 @@ export class IdeaDatabase {
     current_revision: number;
   }, actorId: string): MemberIdea {
     return {
-      ...toIdea(row, this.publicTrust(row)),
+      ...this.publicIdea(row),
       visibility: row.visibility_status,
       archivedBy: row.archived_by,
       revision: row.current_revision,
@@ -1028,7 +1116,7 @@ export class IdeaDatabase {
 
   ideasForSubmission(submissionId: string): PublicIdea[] {
     return (this.raw.prepare('SELECT * FROM ideas WHERE submission_id = ? ORDER BY rowid').all(submissionId) as IdeaRow[])
-      .map((row) => toIdea(row, this.publicTrust(row)));
+      .map((row) => this.publicIdea(row));
   }
 
   private publicTrust(row: Pick<IdeaRow, 'id' | 'submission_id' | 'interpretation'>): PublicIdea['trust'] {
@@ -3121,6 +3209,12 @@ export class IdeaDatabase {
         this.raw.prepare('DELETE FROM account_policy_events WHERE actor_id = ?').run(actorId);
         this.raw.prepare('DELETE FROM member_limits WHERE actor_id = ?').run(actorId);
         this.raw.prepare('DELETE FROM connection_intents WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM connection_requests WHERE requester_actor_id = ? OR recipient_actor_id = ?').run(actorId, actorId);
+        this.raw.prepare('DELETE FROM actor_blocks WHERE blocker_actor_id = ? OR blocked_actor_id = ?').run(actorId, actorId);
+        this.raw.prepare('DELETE FROM api_tokens WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM device_authorizations WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('DELETE FROM matching_preferences WHERE actor_id = ?').run(actorId);
+        this.raw.prepare('UPDATE idea_needs SET actor_id = NULL WHERE actor_id = ?').run(actorId);
         this.raw.prepare('UPDATE idea_revisions SET actor_id = NULL WHERE actor_id = ?').run(actorId);
         this.raw.prepare(`
           UPDATE idea_refresh_requests SET actor_id = NULL,

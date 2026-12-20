@@ -1,6 +1,6 @@
 # Idea Map — Feature-Umfang „nutzbar und anziehend“
 
-Stand: 2026-12-20. Status: **Paket 1–3 gebaut und seit 2026-12-20 live** (Schema 9, Lesepfade für Agenten über Cloudflare freigegeben); Paket 4 offen.
+Stand: 2026-12-20. Status: **Paket 1–3 gebaut und seit 2026-12-20 live** (Schema 9, Lesepfade für Agenten über Cloudflare freigegeben); **Paket 4 lokal gebaut, nicht deployt** (Schema 10, dazu lokale Embeddings und ein MCP-Server mit Geräte-Anmeldung).
 Grundlage: Live-Seite https://ideamap.moinsen.dev (Schema 8), `docs/01`, `docs/10`.
 
 ## Was heute nicht trägt (gemessen am 2026-12-20)
@@ -61,6 +61,20 @@ gut erreichbar sein.
 | 4.1 | **Ähnliche Ideen** auf jeder Ideen-Seite (gleiche Kategorie, Tags, Typ; Grund wird genannt) | entdeckt Verwandtes, auch ohne Konto | 40 Min |
 | 4.2 | **„Ich suche …“-Marke** an eigenen Ideen: Tester, Mitstreiter, Feedback, Integration; öffentlich sichtbar und filterbar | Signal: hier darf man anklopfen | 40 Min |
 | 4.3 | **Kontaktanfrage mit Doppel-Opt-in:** kurze strukturierte Anfrage, Mail-Adresse erst nach Annahme | Menschen mit ähnlichen Ideen finden sich, ohne offenes Postfach | 90 Min |
+
+**Gebaut (2026-12-20, lokal):**
+
+- 4.1 Ähnlichkeit: `embeddinggemma:300m` über das lokale Ollama berechnet je Idee einen Vektor aus den öffentlichen
+  Feldern. Schwellen nach Messung: ab 0,78 „described alike“, ab 0,65 „works on a related problem“ (gleiche Idee
+  0,83–0,87, auch Deutsch↔Englisch; verwandtes Problem 0,67–0,69; fremd 0,45–0,56). Dazu gemeinsame Tags, Kategorie,
+  Typ. Immer mit Grund, nie mit Punktzahl. Abschaltbar je Idee und je Konto.
+- 4.2 Suchen und Bieten: fünf „looking for“- und fünf „offers“-Marken, öffentlich, filterbar (`?need=`), 90 Tage gültig.
+  Passende Paare (Tester ↔ bietet Testen usw.) werden unter „My ideas“ vorgeschlagen.
+- 4.3 Kontaktanfrage: Anliegen, eigene Idee, Notiz ≤ 500 Zeichen; annehmen, ablehnen, blockieren, melden, zurückziehen,
+  beenden. E-Mail erst nach Annahme, 5 pro Tag, 20 offen, 30 Tage gültig. Gegenseitige Anfragen werden nicht doppelt
+  angeboten.
+- Agenten: MCP-Server in `mcp/` mit Geräte-Anmeldung (`/connect?code=`, Freigabe nach dem Access-Mailcode), Token 90 Tage.
+  Agenten verwalten eigene Ideen und lesen Vorschläge und Anfragen; anfragen können nur Menschen im Browser.
 
 ## Bewusst nicht dabei
 

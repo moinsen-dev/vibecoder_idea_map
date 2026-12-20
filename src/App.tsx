@@ -10,6 +10,7 @@ import { IdeaDetail } from './components/IdeaDetail';
 import { ExploreView, filterFromSearch, filterToSearch } from './components/ExploreView';
 import { GlobeLegend } from './components/GlobeLegend';
 import { MyIdeas } from './components/MyIdeas';
+import { DeviceApproval } from './components/DeviceApproval';
 import { StatsView } from './components/StatsView';
 import { CorpusReview } from './components/CorpusReview';
 import { TrustCenter } from './components/TrustCenter';
@@ -29,6 +30,7 @@ function viewFromPath(pathname: string): AppView {
   if (value === '/explore') return 'explore';
   if (value === '/stats') return 'stats';
   if (value === '/mine') return 'mine';
+  if (value === '/connect') return 'connect';
   return 'live';
 }
 
@@ -44,6 +46,7 @@ function pathForView(view: AppView, filter: ExploreFilter): string {
   }
   if (view === 'stats') return '/stats';
   if (view === 'mine') return '/mine';
+  if (view === 'connect') return `/connect${window.location.pathname === '/connect' ? window.location.search : ''}`;
   return '/';
 }
 
@@ -305,6 +308,8 @@ function App() {
           ? 'Nutzungsbedingungen · Idea Map'
           : active === 'mine'
             ? 'My ideas · Idea Map'
+            : active === 'connect'
+              ? 'Connect a program · Idea Map'
             : active === 'explore'
               ? 'Explore · Idea Map'
               : active === 'stats'
@@ -491,6 +496,9 @@ function App() {
             }}
             onSubmitNew={() => navigate('live')}
           />
+          : null}
+        {!legalPage && active === 'connect'
+          ? <DeviceApproval account={account} onAccount={openAccount} onDone={() => navigate('mine')} />
           : null}
         {!legalPage && active === 'mine' && account.kind !== 'member' ? (
           <section className="my-ideas"><div className="my-ideas-empty">

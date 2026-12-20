@@ -119,6 +119,14 @@ docker compose --env-file .env.production -f compose.production.yaml exec ollama
 docker compose --env-file .env.production -f compose.production.yaml up -d --build
 ```
 
+Schema 10 (matching) also needs the local embedding model in the same Ollama
+container. Without it the app still runs; similar-idea suggestions then fall
+back to shared tags and categories and the indexer logs the failure.
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama pull embeddinggemma:300m
+```
+
 ## Backup and restore gate
 
 Create and verify a hot backup before every deployment and at least daily:
@@ -171,6 +179,10 @@ matching Idea Map snapshots and their manifests. Keep the automated off-host
 copy encrypted and apply the same maximum retention there.
 
 ## Privacy operations
+
+Reported contact requests (schema 10) are reviewed with
+`list-connection-reports` and closed with `resolve-connection-report ID`; the
+blocking person stays blocked.
 
 Public reports are stored without exposing reporter details in API responses.
 Review them from the application container:

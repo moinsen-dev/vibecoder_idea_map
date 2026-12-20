@@ -1,9 +1,11 @@
-import { Bot, Building2, Check, Copy, ExternalLink, Flag, Link2, Send, ShieldCheck, Sparkles, TestTube2, UserRound, UsersRound, X } from 'lucide-react';
+import { Bot, Building2, Check, Copy, ExternalLink, Flag, HandHeart, Link2, Send, ShieldCheck, Sparkles, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AccountState, Idea, MemberOrganization } from '../types';
 import { colorForType } from '../data';
 import { messageFrom, normalizeIdea, readJson, reportIdFrom } from '../api';
 import { useModalFocusTrap } from './useModalFocusTrap';
+import { ContactForm } from './ContactForm';
+import { NEED_LABELS, intentForNeeds, isLooking } from '../needs';
 
 interface IdeaDetailProps {
   idea: Idea | null;
@@ -25,6 +27,8 @@ function countryName(code: string | null): string {
 
 export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrustChanged, onSelect }: IdeaDetailProps) {
   const [similar, setSimilar] = useState<SimilarIdea[]>([]);
+  const [contactAvailable, setContactAvailable] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -90,11 +94,15 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
   useEffect(() => {
     setSimilar([]);
     setCopied(false);
+    setContactAvailable(false);
+    setContactOpen(false);
     if (!idea) return;
     let cancelled = false;
     fetch(`/api/ideas/${encodeURIComponent(idea.id)}`).then(readJson).then((value) => {
       if (cancelled) return;
       const body = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+      const contact = body.contact && typeof body.contact === 'object' ? body.contact as { available?: unknown } : null;
+      setContactAvailable(contact?.available === true);
       const list = Array.isArray(body.similar) ? body.similar : [];
       setSimilar(list.flatMap((entry) => {
         const normalized = normalizeIdea(entry);
@@ -249,6 +257,31 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
             </div>
           ) : null}
 
+          {idea.needs.length || contactAvailable ? (
+            <section className="maker-needs" aria-labelledby="needs-heading">
+              <h3 id="needs-heading"><HandHeart aria-hidden="true" />Connect with the maker</h3>
+              {idea.needs.some(isLooking) ? (
+                <p><b>Looking for</b>{idea.needs.filter(isLooking).map((kind) => <span key={kind} className="need-chip looking">{NEED_LABELS[kind]}</span>)}</p>
+              ) : null}
+              {idea.needs.some((kind) => !isLooking(kind)) ? (
+                <p><b>Offers</b>{idea.needs.filter((kind) => !isLooking(kind)).map((kind) => <span key={kind} className="need-chip offering">{NEED_LABELS[kind]}</span>)}</p>
+              ) : null}
+              {contactAvailable && !contactOpen ? (
+                <button type="button" className="contact-open" onClick={() => {
+                  if (account.kind === 'member' && account.session.canPublish) setContactOpen(true);
+                  else onAccount();
+                }}>
+                  <HandHeart aria-hidden="true" />{account.kind === 'member' && account.session.canPublish ? 'Ask to connect' : 'Sign in to ask the maker'}
+                </button>
+              ) : null}
+              {contactOpen && account.kind === 'member' ? (
+                <ContactForm session={account.session} ideaId={idea.id} ideaTitle={idea.title}
+                  intent={intentForNeeds(idea.needs)} onClose={() => setContactOpen(false)} onSent={() => undefined} />
+              ) : null}
+              {!contactAvailable ? <p className="maker-closed">The maker does not take contact requests through Idea Map right now.</p> : null}
+            </section>
+          ) : null}
+
           {similar.length ? (
             <section className="similar-ideas" aria-labelledby="similar-heading">
               <h3 id="similar-heading"><Sparkles aria-hidden="true" />Similar ideas</h3>
@@ -335,8 +368,6 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
             </div>
             <div className="connection-roles">
               <span><UserRound aria-hidden="true" /><b>Creator</b><em>{claimLabel}</em></span>
-              <span><TestTube2 aria-hidden="true" /><b>Testers</b><em>Planned</em></span>
-              <span><UsersRound aria-hidden="true" /><b>Collaborators</b><em>Planned</em></span>
             </div>
             {!['verified_creator', 'verified_organization'].includes(idea.trust.claim) ? (
               <div className="claim-entry">
