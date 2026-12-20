@@ -38,8 +38,8 @@ export function Header({ active, onNavigate, account, onAccount }: HeaderProps) 
           <button className={`account-button ${member?.canPublish ? 'verified' : suspended ? 'paused' : ''}`} type="button" onClick={onAccount}>
             {member?.canPublish ? <ShieldCheck aria-hidden="true" /> : suspended ? <ShieldAlert aria-hidden="true" /> : <CircleUserRound aria-hidden="true" />}
             <span className="account-button-copy">
-              <b>Profil</b>
-              <em>{member ? memberLabel(member.actor.email) : account.kind === 'loading' ? 'Wird geladen' : 'Anmelden'}</em>
+              <b>Profile</b>
+              <em>{member ? memberLabel(member.actor.email) : account.kind === 'loading' ? 'Loading' : 'Sign in'}</em>
             </span>
           </button>
         </div>

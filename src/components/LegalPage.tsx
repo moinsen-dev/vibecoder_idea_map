@@ -51,6 +51,7 @@ function Privacy() {
     <>
       <h1>Datenschutzerklärung</h1>
       <p className="legal-lead">Stand: 20. Dezember 2026</p>
+      <p className="legal-note" lang="en">This text is published in German, the language of the operator's jurisdiction, and is legally binding in that form. Questions in English: <a href={`mailto:${email}`}>{email}</a>.</p>
 
       <section>
         <h2>1. Verantwortlicher</h2>
@@ -165,6 +166,7 @@ function Terms() {
     <>
       <h1>Nutzungsbedingungen</h1>
       <p className="legal-lead">Stand: 20. Dezember 2026</p>
+      <p className="legal-note" lang="en">This text is published in German, the language of the operator's jurisdiction, and is legally binding in that form. Questions in English: <a href={`mailto:${email}`}>{email}</a>.</p>
       <section>
         <h2>1. Angebot</h2>
         <p>Idea Map ist ein kostenloses, nicht auf Gewinnerzielung ausgerichtetes Experiment zur Übersicht öffentlich geteilter Vibe-Coding-, App- und Tool-Ideen. Es besteht kein Anspruch auf Aufnahme, Verfügbarkeit oder dauerhafte Veröffentlichung.</p>

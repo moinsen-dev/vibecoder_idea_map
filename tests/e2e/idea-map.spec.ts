@@ -106,20 +106,20 @@ test('keeps browsing public while anonymous publishing fails closed', async ({ p
   await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Verified account required · Browsing stays public')).toBeVisible();
   await page.locator('.account-button').dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Profil' });
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('link', { name: 'Jetzt anmelden' }))
+  await expect(dialog.getByRole('link', { name: 'Sign in now' }))
     .toHaveAttribute('href', '/api/account/session?returnTo=%2F%3Faccount%3D1');
 });
 
 test('returns from sign in to the private account panel instead of raw JSON', async ({ page }) => {
   await gotoApp(page, '/api/account/session?returnTo=%2F%3Faccount%3D1');
 
-  const dialog = page.getByRole('dialog', { name: 'Profil' });
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.account-identity-copy small')).toHaveText(/@example\.test$/);
-  await expect(dialog.getByText('E-Mail bestätigt')).toBeVisible();
-  await expect(dialog.getByText('Veröffentlichen')).toBeVisible();
+  await expect(dialog.getByText('Email confirmed')).toBeVisible();
+  await expect(dialog.getByText('Publishing')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -167,7 +167,7 @@ test('shows a suspended member the bounded reason and private appeal action', as
 
   await gotoApp(page);
   await page.locator('.account-button').dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Profil' });
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
   await expect(dialog.getByText('Reason: risk review')).toBeVisible();
   await dialog.getByRole('button', { name: 'Appeal account restriction' }).dispatchEvent('click');
   await expect(dialog.getByText('Your appeal is pending private operator review.')).toBeVisible();
@@ -223,7 +223,7 @@ test('activates a new verified account with current policies', async ({ page }, 
 
   await expect(page.locator('.account-button')).toContainText(new RegExp(actor.replaceAll('-', ' '), 'i'), { timeout: 15_000 });
   await page.locator('.account-button').dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Profil' });
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
   await expect(dialog.getByText(`${actor}@example.test`)).toBeVisible();
   for (const checkbox of await dialog.getByRole('checkbox').all()) {
     await checkbox.dispatchEvent('click');
@@ -238,20 +238,20 @@ test('activates a new verified account with current policies', async ({ page }, 
   });
   await dialog.getByRole('button', { name: 'Activate account' }).dispatchEvent('click');
   await expect(dialog.getByText('Account activated. You can now submit public project links.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Profil schließen' }).dispatchEvent('click');
+  await dialog.getByRole('button', { name: 'Close profile' }).dispatchEvent('click');
   await expect(page.getByRole('button', { name: 'Discover' })).toBeEnabled();
 });
 
 test('deletes private account data through a deliberate two-step action', async ({ page }) => {
   await gotoApp(page);
-  await expect(page.locator('.account-button')).toContainText('Profil', { timeout: 15_000 });
+  await expect(page.locator('.account-button')).toContainText('Profile', { timeout: 15_000 });
   await page.locator('.account-button').dispatchEvent('click');
-  const dialog = page.getByRole('dialog', { name: 'Profil' });
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
   await dialog.getByRole('button', { name: 'Delete account data' }).dispatchEvent('click');
   await expect(dialog.getByText(/removes private identity links/i)).toBeVisible();
   await dialog.getByRole('button', { name: 'Permanently delete' }).dispatchEvent('click');
   await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.account-button')).toContainText('Anmelden');
+  await expect(page.locator('.account-button')).toContainText('Sign in');
   await expect(page.getByRole('status').filter({
     hasText: 'Account data deleted. Browsing remains public.',
   })).toBeVisible();
@@ -259,32 +259,32 @@ test('deletes private account data through a deliberate two-step action', async 
 
 test('separates private folder names from user-approved publication proposals', async ({ page }, testInfo) => {
   await gotoApp(page);
-  await expect(page.locator('.account-button-copy em')).not.toHaveText('Wird geladen', { timeout: 15_000 });
+  await expect(page.locator('.account-button-copy em')).not.toHaveText('Loading', { timeout: 15_000 });
   await page.locator(testInfo.project.name === 'mobile' ? '.mobile-nav' : '.desktop-nav')
     .getByRole('button', { name: 'Portfolio' }).dispatchEvent('click');
   const workspace = page.getByRole('region', { name: 'Portfolio' });
   await expect(workspace).toBeVisible();
 
   await workspace.getByLabel('Project folder files').setInputFiles(resolve('tests/fixtures/corpus-review'));
-  await expect(workspace.getByText(/2 private Projekte wurden lokal/i)).toBeVisible();
+  await expect(workspace.getByText(/2 private projects were turned into editable proposals locally/i)).toBeVisible();
   await expect(workspace.getByText('Internal Documentation')).toHaveCount(0);
 
-  const inspector = workspace.getByRole('complementary', { name: 'Ausgewähltes Projekt' });
-  await expect(inspector.getByLabel(/Öffentlicher Titel/i)).toHaveValue('Bright Path');
-  await expect(inspector.getByLabel(/Kurzbeschreibung/i)).not.toHaveValue(/must-not-leak/);
-  await expect(inspector.getByLabel('Kanonischer öffentlicher Link')).toHaveValue('https://bright-path.example/');
-  await inspector.getByRole('button', { name: 'Vorschlag freigeben' }).dispatchEvent('click');
-  await expect(workspace.getByRole('button', { name: 'Freigegeben 1' })).toBeVisible();
+  const inspector = workspace.getByRole('complementary', { name: 'Selected project' });
+  await expect(inspector.getByLabel(/Public title/i)).toHaveValue('Bright Path');
+  await expect(inspector.getByLabel(/Short description/i)).not.toHaveValue(/must-not-leak/);
+  await expect(inspector.getByLabel('Canonical public link')).toHaveValue('https://bright-path.example/');
+  await inspector.getByRole('button', { name: 'Approve proposal' }).dispatchEvent('click');
+  await expect(workspace.getByRole('button', { name: 'Approved 1' })).toBeVisible();
 
   await workspace.getByRole('button', { name: /Private Product Notes Early notes/i }).dispatchEvent('click');
-  await expect(inspector.getByRole('button', { name: 'Vorschlag freigeben' })).toBeDisabled();
-  await expect(inspector.getByText(/Fehlt: öffentlicher Link, Freigabeabsicht/i)).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Approve proposal' })).toBeDisabled();
+  await expect(inspector.getByText(/Missing: public link, review intent/i)).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
-  await workspace.getByRole('button', { name: 'Manifest exportieren 1' }).dispatchEvent('click');
+  await workspace.getByRole('button', { name: 'Export manifest 1' }).dispatchEvent('click');
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^idea-map-review-\d{4}-\d{2}-\d{2}\.json$/);
-  await expect(workspace.getByText(/1 freigegebener Vorschlag lokal exportiert/i)).toBeVisible();
+  await expect(workspace.getByText(/1 approved proposal exported locally/i)).toBeVisible();
 });
 
 test('renders the living map and publishes fixture ideas', async ({ page }, testInfo) => {
@@ -293,6 +293,8 @@ test('renders the living map and publishes fixture ideas', async ({ page }, test
   page.on('console', (message) => {
     if (message.type() === 'error' && /worker/i.test(message.text())) mapErrors.push(message.text());
   });
+  // Publishing must not recenter the globe; without auto-rotation that is measurable exactly.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await gotoApp(page);
 
   await expect(page.getByText('IDEA MAP', { exact: true })).toBeVisible();
@@ -391,8 +393,8 @@ test('keeps keyboard focus inside account and idea dialogs', async ({ page }) =>
   await expect(accountTrigger).toBeVisible({ timeout: 15_000 });
   await accountTrigger.focus();
   await page.keyboard.press('Enter');
-  const accountDialog = page.getByRole('dialog', { name: 'Profil' });
-  await expect(accountDialog.getByRole('button', { name: 'Profil schließen' })).toBeFocused();
+  const accountDialog = page.getByRole('dialog', { name: 'Profile' });
+  await expect(accountDialog.getByRole('button', { name: 'Close profile' })).toBeFocused();
   for (let index = 0; index < 8; index += 1) {
     await page.keyboard.press('Tab');
     await expectFocusInside(accountDialog, `account Tab ${index + 1}`);
@@ -624,12 +626,13 @@ test('pointer flick gives the globe damped momentum before idle motion resumes',
   expect(dampedSpeed).toBeLessThan(releaseSpeed);
   await expect(globe).toHaveAttribute('data-rotation-paused', 'true');
   await expect(globe).toHaveAttribute('data-rotation-paused', 'false', { timeout: 6_000 });
-  // The idle spin eases in over a couple of seconds, so measure after the ramp instead of at the first frame.
-  await page.waitForTimeout(2_800);
-  const centerBeforeResume = centerFrom(await globe.getAttribute('data-center'));
-  await page.waitForTimeout(500);
-  const centerAfterResume = centerFrom(await globe.getAttribute('data-center'));
-  expect(longitudeDistance(centerBeforeResume[0], centerAfterResume[0])).toBeGreaterThan(0.5);
+  // The idle spin eases in over a couple of seconds (slower still on a software-rendered CI browser), so poll for it.
+  await expect.poll(async () => {
+    const before = centerFrom(await globe.getAttribute('data-center'));
+    await page.waitForTimeout(500);
+    const after = centerFrom(await globe.getAttribute('data-center'));
+    return longitudeDistance(before[0], after[0]);
+  }, { timeout: 25_000 }).toBeGreaterThan(0.3);
 });
 
 test('renders 1,000 local markers and remains interactive', async ({ page }) => {

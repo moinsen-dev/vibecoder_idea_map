@@ -150,19 +150,19 @@ export function AccountPanel({
       <section ref={dialog} className="account-panel" role="dialog" aria-modal="true" aria-labelledby="account-heading" tabIndex={-1}>
         <header>
           <div>
-            <span><CircleUserRound aria-hidden="true" />Konto</span>
-            <h2 id="account-heading">Profil</h2>
+            <span><CircleUserRound aria-hidden="true" />Account</span>
+            <h2 id="account-heading">Profile</h2>
           </div>
-          <button ref={closeButton} type="button" onClick={onClose} aria-label="Profil schließen"><X aria-hidden="true" /></button>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label="Close profile"><X aria-hidden="true" /></button>
         </header>
         {message ? <p className="account-message" role="alert">{message}</p> : null}
 
-        {account.kind === 'loading' ? <p className="account-note">Profil wird geladen…</p> : null}
+        {account.kind === 'loading' ? <p className="account-note">Loading profile…</p> : null}
 
         {account.kind === 'signed-out' ? (
           <div className="account-copy">
-            <p>Du bist gerade nicht eingeloggt. Die öffentliche Karte bleibt frei zugänglich; ein Konto brauchst du nur zum Einreichen, Prüfen oder Verwalten von Projekten.</p>
-            <a className="account-primary" href={ACCOUNT_SIGN_IN_HREF}>Jetzt anmelden</a>
+            <p>You are not signed in. The public map stays open to everyone; you only need an account to submit, review or manage projects.</p>
+            <a className="account-primary" href={ACCOUNT_SIGN_IN_HREF}>Sign in now</a>
           </div>
         ) : null}
 
@@ -178,11 +178,11 @@ export function AccountPanel({
             <div className="account-identity">
               <span className="account-avatar"><CircleUserRound aria-hidden="true" /></span>
               <span className="account-identity-copy">
-                <em>Eingeloggt als</em>
+                <em>Signed in as</em>
                 <b>{memberLabel(session.actor.email)}</b>
                 <small>{session.actor.email}</small>
               </span>
-              <span className="account-verified-state"><ShieldCheck aria-hidden="true" />E-Mail bestätigt</span>
+              <span className="account-verified-state"><ShieldCheck aria-hidden="true" />Email confirmed</span>
             </div>
 
             {session.account.status === 'pending' ? (
@@ -207,21 +207,21 @@ export function AccountPanel({
             {session.account.status === 'active' ? (
               <>
                 <div className="account-ready">
-                  <p>Einreichungen werden diesem Konto nur intern zugeordnet. Öffentlich erscheint weder deine E-Mail-Adresse noch dieser Profilname.</p>
+                  <p>Submissions are linked to this account internally only. Neither your email address nor this profile name appears publicly.</p>
                   <dl>
-                    <div><dt>Veröffentlichen</dt><dd>{session.canPublish ? 'Aktiv' : 'Richtlinie bestätigen'}</dd></div>
+                    <div><dt>Publishing</dt><dd>{session.canPublish ? 'Active' : 'Confirm policies'}</dd></div>
                     <div><dt>Limit</dt><dd>{session.account.limitTier}</dd></div>
                   </dl>
                 </div>
                 <nav className="profile-destinations" aria-label="Private Arbeitsbereiche">
                   <button type="button" onClick={onOpenPortfolio}>
                     <FolderSearch aria-hidden="true" />
-                    <span><b>Portfolio</b><em>Ordner lokal scannen und öffentliche Vorschläge prüfen</em></span>
+                    <span><b>Portfolio</b><em>Scan folders locally and review public proposals</em></span>
                     <ChevronRight aria-hidden="true" />
                   </button>
                   <button type="button" onClick={onOpenTrust}>
                     <KeyRound aria-hidden="true" />
-                    <span><b>Projekte &amp; Organisationen</b><em>Claims, Nachweise und Organisationszugriff verwalten</em></span>
+                    <span><b>Projects &amp; organizations</b><em>Manage claims, evidence and organization access</em></span>
                     <ChevronRight aria-hidden="true" />
                   </button>
                 </nav>
