@@ -80,7 +80,8 @@ Pull the model once and start the stack:
 
 ```bash
 docker compose --env-file .env.production -f compose.production.yaml up -d ollama
-docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama pull qwen2.5:3b
+docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama pull hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M
+docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama create gemma4-e2b-ax41 -f /modelfile
 docker compose --env-file .env.production -f compose.production.yaml up -d --build
 ```
 

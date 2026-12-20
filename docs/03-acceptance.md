@@ -49,7 +49,7 @@ inspection is not evidence of runtime behavior.
 
 - All golden-corpus results validate against the JSON schema.
 - At least 18 of 20 curated concrete/reject/spam cases receive the expected
-  publication decision with temperature zero and pinned `qwen2.5:3b`.
+  publication decision with temperature zero and pinned `gemma4-e2b-ax41`.
 - Missing or timed-out Ollama returns an explicit unavailable state and does
   not silently use an external provider.
 - No paid or remote AI endpoint exists in production configuration.

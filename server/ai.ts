@@ -79,7 +79,7 @@ export class OllamaProvider implements AiProvider {
           stream: false,
           think: false,
           format: ollamaJsonSchema,
-          options: { temperature: 0, num_predict: 420 },
+          options: { temperature: 0, num_predict: 800 },
           messages: [
             { role: 'system', content: SYSTEM_INSTRUCTION },
             {

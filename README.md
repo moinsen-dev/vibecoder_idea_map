@@ -39,7 +39,7 @@ Open `http://localhost:3000`. Inspect health with:
 curl --fail http://localhost:3000/api/health
 ```
 
-The setup profile downloads the pinned `qwen2.5:3b` open-weight model once into
+The setup profile downloads the open-weight Gemma 4 E2B model (`gemma4-e2b-ax41`, `deploy/ollama/gemma4-e2b-ax41.Modelfile`) once into
 the `ollama-data` volume. Normal starts do not redownload it. This is the fully
 containerized path intended for a Linux server.
 
@@ -109,7 +109,7 @@ queued. See `deploy/README.md` and `compose.production.yaml`.
 ```bash
 npm run check
 npm run test:e2e
-OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen2.5:3b npm run ai:eval
+OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=gemma4-e2b-ax41 npm run ai:eval
 CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose config
 CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose -f compose.mac.yaml config
 CLIENT_HASH_SECRET=test-only-secret-change-me CONTACT_EMAIL=business@moinsen.dev docker compose --profile verify run --rm ai-eval

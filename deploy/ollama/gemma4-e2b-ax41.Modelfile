@@ -1,0 +1,9 @@
+# Docker/Linux-Ziel von Idea Map auf dem Hetzner AX41 (Ryzen 5 3600, 6 Kerne, CPU only).
+# Messung und Begründung: docs/research/2026-12-19-ax41-lokales-modell.md
+# - num_thread 6 = physische Kerne; 12 Threads sind auf dieser Maschine um ein Vielfaches langsamer.
+# - num_ctx 8192 deckt 12 000 Zeichen Quelltext plus Prompt und Ausgabe; Ollamas Standard 4096 würde still abschneiden.
+# - temperature 0: die App setzt es ebenfalls, hier als Absicherung.
+FROM hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M
+PARAMETER num_thread 6
+PARAMETER num_ctx 8192
+PARAMETER temperature 0

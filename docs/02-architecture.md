@@ -13,7 +13,7 @@ deliberately absent from this release branch.
   application.
 - SQLite on a persistent Docker volume.
 - Ollama on the private Compose network with a pinned small multilingual
-  `qwen2.5:3b` instruct model and schema-constrained output.
+  `gemma4-e2b-ax41` (Gemma 4 E2B Q4_K_M, at most three ideas per source, 12 000 characters of source text) instruct model and schema-constrained output.
 - Server-Sent Events for publication updates.
 - Vitest for deterministic code tests and Playwright for real browser flows.
 

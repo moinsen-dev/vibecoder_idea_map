@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Höchstens drei Ideen je Quelle: mit acht bricht die Ausgabe bei großen Seiten an der Token-Grenze ab.
+export const MAX_IDEAS = 3;
+
 export const ideaTypeSchema = z.enum(['app', 'tool', 'automation', 'experiment', 'other']);
 export const decisionSchema = z.enum(['publish', 'reject', 'insufficient_content']);
 export const reasonCodeSchema = z.enum([
@@ -31,7 +34,7 @@ export const aiOutputSchema = z
     decision: decisionSchema,
     reason_code: reasonCodeSchema,
     is_spam: z.boolean(),
-    ideas: z.array(aiIdeaSchema).max(8),
+    ideas: z.array(aiIdeaSchema).max(MAX_IDEAS),
   })
   .superRefine((value, context) => {
     if (value.decision === 'publish' && value.ideas.length === 0) {
@@ -64,7 +67,7 @@ export const ollamaJsonSchema = {
     is_spam: { type: 'boolean' },
     ideas: {
       type: 'array',
-      maxItems: 8,
+      maxItems: MAX_IDEAS,
       items: {
         type: 'object',
         additionalProperties: false,
