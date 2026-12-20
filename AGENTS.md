@@ -107,7 +107,7 @@ explicit product and privacy decision.
 ## Data and privacy invariants
 
 - Current local schema target is version 10; the last verified live database is
-  version 9. See `STATE.md` before making any runtime or migration claim.
+  version 10 (2026-12-20). See `STATE.md` before making any runtime or migration claim.
 - Published idea and revision history must survive retention. Retention may
   remove failed submissions, expired events/counters, resolved reports, and
   obsolete pseudonymous client keys according to the documented policy.

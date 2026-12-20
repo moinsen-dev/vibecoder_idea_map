@@ -4,7 +4,18 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
-2026-12-20, nachmittags: **Paket 4 lokal gebaut, nicht deployt, nicht gepusht** (Schema 10).
+2026-12-20, 15:35: **Schema 10 (Paket 4) ist live.** Sicherung vorher `idea-map-20261220T143455Z` (Schema 9, SHA-256
+`90aaf2b4…`, auf dem Mac nachgerechnet, Integrität ok, 3 Ideen). Code per `git archive` (`666f2ca`) nach `~/idea-map`,
+Image `idea-map-app:develop-666f2ca`; `.env.production` mit `V2_PRIVACY_VERSION=privacy-2026-12-20-schema10`
+(Kopie vorher: `.env.production.pre-schema10`); `embeddinggemma:300m` im Ollama-Container gezogen. Danach:
+`user_version=10`, Integrität ok, keine Fremdschlüsselfehler, 3 Ideen / 3 Revisionen, alle 3 Ideen mit Vektor indexiert.
+Von außen: `/`, `/llms.txt` (mit „Act for a member“), `/api/ideas` (auch `?need=`), `/api/stats`, `/openapi.json`,
+`/sitemap.xml`, `/feed.xml`, `/connect` 200; `/api/ideas/<id>` liefert `similar` und `contact`; `/api/device/start` gibt
+Codes aus; `/api/agent/me` ohne Token 401; `/api/account/session` 302 zur Access-Anmeldung; `/.env` 403.
+Uli muss die Datenschutz-Version einmal bestätigen. **Offen:** MCP mit `IDEA_MAP_URL=https://ideamap.moinsen.dev`
+anmelden und eigene Projekte eintragen.
+
+2026-12-20, nachmittags: **Paket 4 lokal gebaut** (Schema 10; seit 15:35 live, siehe oben).
 Ähnliche Ideen über lokale Embeddings (`embeddinggemma:300m`, Ollama; Schwellen 0,78 / 0,65 gemessen, siehe `docs/21`),
 Suchen-und-Bieten-Marken (öffentlich, `?need=`), Vorschläge unter „My ideas“, Kontaktanfragen mit Doppel-Opt-in
 (E-Mail erst nach Annahme; blockieren, melden, beenden), Geräte-Anmeldung für Programme (`/connect?code=`, Token 90 Tage)
