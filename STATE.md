@@ -17,7 +17,11 @@ blockiert, Besucher sahen „Account actions are temporarily unavailable“ ohne
 Browser klappt (Access-Sitzung, Profil „Email confirmed“, Veröffentlichen aktiv); `ai:publication` im Live-Image gegen
 `gemma4-e2b-ax41` grün (Schema 8, Integrität ok, 1 Idee/1 Revision, kein Rohtext, keine private Identität öffentlich);
 Sicherung `idea-map-20261220T103905Z` (Schema 8, SHA-256 neu berechnet gleich, isoliert geöffnet: Integrität ok, 3 Ideen,
-Hamburg). **Offen:** eine kontrollierte echte Veröffentlichung über die Seite (Turnstile verlangt einen Menschen).
+Hamburg). Beim ersten Versuch von Uli (testerpaykit.com) kam „already been submitted“: acht Links standen seit
+2026-12-19 als `ai_unavailable` (Modell-Timeout bei den Messungen) in der Datenbank und blockierten über die eindeutige URL jeden
+neuen Versuch. Fix `e611707` (technisch gescheiterte Einreichungen werden für den neuen Absender neu eingereiht, beurteilte
+blockieren weiter) ist live (Image `develop-e611707`), Gesundheit ok, Schema 8, Integrität ok, 3 Ideen.
+**Offen:** eine kontrollierte echte Veröffentlichung über die Seite (Turnstile verlangt einen Menschen).
 
 2026-12-20, Umzug auf `develop` (Schema 8) vorbereitet, **nicht ausgeführt**: Runbook `docs/20-develop-migration-runbook.md`.
 Neu auf `develop`: Schema 8 (Stadt und Anzeige-Koordinaten je Idee; das Modell nennt nur die Stadt, die
