@@ -974,7 +974,7 @@ main { min-height: calc(100vh - 74px); }
 }
 
 /* Live intro, legend and clickable points */
-.live-intro { position: absolute; z-index: 19; top: 212px; left: 8.3%; width: min(46%, 640px); margin: 0; color: var(--muted); font: 13px/1.5 var(--mono); pointer-events: none; }
+.live-intro { width: min(80%, 640px); margin: 12px 0 0; color: var(--muted); font: 13px/1.5 var(--mono); }
 .live-intro strong { color: var(--ink); font-weight: 500; }
 .globe-legend { position: absolute; z-index: 6; right: 22px; bottom: 22px; width: 236px; padding: 14px 14px 10px; border: 1px solid #2b3542; border-radius: 16px; background: rgba(5,10,18,.86); backdrop-filter: blur(12px); }
 .globe-legend header { display: grid; gap: 3px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
@@ -1092,11 +1092,11 @@ main { min-height: calc(100vh - 74px); }
 
 @media (max-width: 1250px) {
   .stats-primary { grid-template-columns: repeat(3, 1fr); }
-  .live-intro { top: 205px; width: 58%; font-size: 12px; }
+  .live-intro { width: 90%; font-size: 12px; }
 }
 
 @media (max-width: 950px) {
-  .live-intro { position: static; order: 1; width: auto; margin: 12px 19px 0; font-size: 12px; pointer-events: auto; }
+  .live-intro { width: auto; margin: 10px 3px 0; font-size: 12px; }
   .globe-legend { right: 12px; left: 12px; bottom: 6px; width: auto; padding: 8px 10px; border-radius: 14px; }
   .globe-legend header { display: none; }
   .globe-legend ul { display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 0; }

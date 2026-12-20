@@ -451,11 +451,13 @@ function App() {
               onSubmit={submit}
               account={account}
               onAccount={openAccount}
-            />
-            <p className="live-intro">
-              <strong>What people are building with AI, worldwide.</strong>
-              <span> Every point is a real app, tool or automation read from a public link. Click one, filter with the legend, or add your own.</span>
-            </p>
+            >
+              {/* Inside the form's block so a status message pushes it down instead of overlapping it. */}
+              <p className="live-intro">
+                <strong>What people are building with AI, worldwide.</strong>
+                <span> Every point is a real app, tool or automation read from a public link. Click one, filter with the legend, or add your own.</span>
+              </p>
+            </SubmissionForm>
             <div className="live-grid">
               <IdeaGlobe ideas={visibleIdeas} latestId={latestId} onSelectIdea={selectIdeaById}>
                 <GlobeLegend

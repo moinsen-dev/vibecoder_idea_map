@@ -1,5 +1,5 @@
 import { ArrowRight, Link2, LoaderCircle } from 'lucide-react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import type { AccountState, SubmissionState } from '../types';
 
 interface SubmissionFormProps {
@@ -9,9 +9,10 @@ interface SubmissionFormProps {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   account: AccountState;
   onAccount: () => void;
+  children?: ReactNode;
 }
 
-export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onAccount }: SubmissionFormProps) {
+export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onAccount, children }: SubmissionFormProps) {
   const busy = state.kind === 'processing';
   const canPublish = account.kind === 'member' && account.session.canPublish;
   const suspended = account.kind === 'member' && account.session.account.status === 'suspended';
@@ -58,6 +59,7 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
       <p className={`submission-message ${state.kind}`} role="status" aria-live="polite">
         {state.message}
       </p>
+      {children}
     </section>
   );
 }
