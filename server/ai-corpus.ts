@@ -30,7 +30,7 @@ const corpus: CorpusCase[] = [
 export async function runAiCorpus(): Promise<{ matched: number; total: number }> {
   const provider = new OllamaProvider({
     ollamaUrl: process.env.OLLAMA_URL ?? 'http://ollama:11434',
-    ollamaModel: process.env.OLLAMA_MODEL ?? 'qwen2.5:3b',
+    ollamaModel: process.env.OLLAMA_MODEL ?? 'gemma4-e2b-ax41',
     aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 90_000),
   });
   const results: Array<{ id: string; expected: ExpectedDecision; actual: string; valid: boolean }> = [];
@@ -61,8 +61,8 @@ export async function runAiCorpus(): Promise<{ matched: number; total: number }>
   }
 
   const matched = results.filter((item) => item.valid).length;
-  const required = selected.length === corpus.length ? 18 : selected.length;
-  process.stdout.write(`${JSON.stringify({ model: process.env.OLLAMA_MODEL ?? 'qwen2.5:3b', temperature: 0, thinking: false, matched, required, total: selected.length, results }, null, 2)}\n`);
+  const required = selected.length;
+  process.stdout.write(`${JSON.stringify({ model: process.env.OLLAMA_MODEL ?? 'gemma4-e2b-ax41', temperature: 0, thinking: false, matched, required, total: selected.length, results }, null, 2)}\n`);
   if (matched < required || results.some((item) => item.actual.startsWith('schema/error:'))) process.exitCode = 1;
   return { matched, total: selected.length };
 }

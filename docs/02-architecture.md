@@ -18,8 +18,11 @@ Matching, distribution, and house promotion remain absent.
 - A small Node.js HTTP API and background job runner in the same deployable
   application.
 - SQLite on a persistent Docker volume.
-- Ollama on the private Compose network with a pinned small multilingual
-  `qwen2.5:3b` instruct model and schema-constrained output.
+- Ollama with schema-constrained output and two explicit local targets:
+  `qwen3.5:4b-mlx` through native Ollama on Apple silicon, and `gemma4-e2b-ax41`
+  (Gemma 4 E2B Q4_K_M with `num_thread 6`, `num_ctx 8192`) inside the private
+  Docker Compose network on Linux. The model reads at most 12 000 characters
+  of source text and returns at most three ideas (800 output tokens).
 - Server-Sent Events for publication updates.
 - Vitest for deterministic code tests and Playwright for real browser flows.
 
@@ -34,9 +37,14 @@ browser
 ```
 
 On macOS development machines, `compose.mac.yaml` connects only to the native
-host-local Ollama through Docker Desktop's `host.docker.internal` bridge. This
+host-local Ollama through Docker Desktop's `host.docker.internal` bridge and
+selects the MLX artifact with its separate `MAC_OLLAMA_MODEL` override. This
 preserves Metal acceleration without introducing a remote or paid provider.
-The production/server topology remains fully containerized.
+The production/server topology remains fully containerized. Its configured
+`gemma4-e2b-ax41` target is still a release gate: CPU-only Docker on the
+development Mac missed the 90-second boundary with the earlier `qwen3.5:4b`
+candidate. Measurements on the Hetzner AX41 (CPU only) are in
+`docs/research/2026-12-19-ax41-lokales-modell.md`; the deployment host must pass the complete corpus and publication smoke before rollout.
 
 The application serves built frontend assets and `/api/*` from one origin. It
 runs one in-process worker, so no Redis or external queue is needed. SQLite is

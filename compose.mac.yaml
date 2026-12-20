@@ -4,12 +4,13 @@ services:
   app:
     build: .
     environment:
+      NODE_ENV: development
       PORT: 3000
       DATABASE_PATH: /data/idea-map.db
       CLIENT_HASH_SECRET: ${CLIENT_HASH_SECRET:?Set CLIENT_HASH_SECRET to a random value}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL for the public fetcher}
       OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_MODEL: ${MAC_OLLAMA_MODEL:-qwen3.5:4b-mlx}
       IDEA_MAP_SEED: ${IDEA_MAP_SEED:-1}
       TRUST_PROXY: ${TRUST_PROXY:-0}
       AUTH_MODE: ${AUTH_MODE:-disabled}

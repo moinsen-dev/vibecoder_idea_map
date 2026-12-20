@@ -1,0 +1,288 @@
+{
+  "decision" : {
+    "decided_at" : "2026-11-10T06:47:51Z",
+    "reason" : "Decided by you",
+    "retired_before" : false,
+    "review_at" : "2027-02-08T06:47:51Z",
+    "source" : "user",
+    "verdict" : "park"
+  },
+  "git" : {
+    "github_url" : "https:\/\/github.com\/moinsen-dev\/vibecoder_idea_map",
+    "has_uncommitted_changes" : false,
+    "is_repo" : true
+  },
+  "project_path" : "\/Users\/udi\/work\/moinsen\/ideas\/vibecoder_idea_map",
+  "pumuckl_version" : 1,
+  "rekindled_at" : "2026-12-19T08:50:36Z",
+  "report" : {
+    "accent" : "#0D9488",
+    "ai_note" : "Idea Map has a working foundation and a clear validation milestone for its new local AI model.",
+    "ai_suggestion" : "Run the 20-case corpus and publication smoke test on the intended accelerated Linux server using gemma4-e2b-ax41.",
+    "architecture" : [
+      {
+        "lbl" : "Client (React 19 + Vite)",
+        "mods" : [
+          "App.tsx",
+          "IdeaGlobe, IdeaFeed, ExploreView, StatsView, IdeaDetail",
+          "AccountPanel, TrustCenter, TrustWorkspace",
+          "CorpusReview (browser-lokal)",
+          "api.ts, styles.css"
+        ]
+      },
+      {
+        "lbl" : "HTTP-API (Express 5)",
+        "mods" : [
+          "app.ts (rund 30 Routen)",
+          "index.ts (Worker)",
+          "config.ts (fail-closed)",
+          "events.ts (SSE)"
+        ]
+      },
+      {
+        "lbl" : "Sicherheit und Zugang",
+        "mods" : [
+          "auth.ts (Access-JWT via jose)",
+          "csrf.ts",
+          "turnstile.ts",
+          "abuse.ts + ip.ts (HMAC-Keys)",
+          "url-policy.ts (SSRF)"
+        ]
+      },
+      {
+        "lbl" : "Ingestion-Pipeline",
+        "mods" : [
+          "fetcher.ts (DNS-Pinning, Limits)",
+          "extract.ts (Readability)",
+          "processor.ts",
+          "ai.ts + ai-schema.ts (Ollama qwen3.5)"
+        ]
+      },
+      {
+        "lbl" : "Trust-Domäne V2.1 (lokal)",
+        "mods" : [
+          "member-service.ts",
+          "claim-proof.ts",
+          "organization-proof.ts",
+          "operator-commands.ts",
+          "rights-replay.ts"
+        ]
+      },
+      {
+        "lbl" : "Persistenz",
+        "mods" : [
+          "database.ts (2636 Zeilen)",
+          "migrations.ts (Schema 3–7, Checksummen)",
+          "SQLite (better-sqlite3)",
+          "backup.ts"
+        ]
+      },
+      {
+        "lbl" : "Betrieb",
+        "mods" : [
+          "privacy-ops.ts",
+          "corpus-audit.ts",
+          "ai-corpus.ts",
+          "v2-release-rehearsal.ts",
+          "Dockerfile, compose*.yaml, deploy\/"
+        ]
+      }
+    ],
+    "effort_to_complete" : 32,
+    "history" : [
+      "2026-08-08 V2-Produktvertrag freigegeben",
+      "2026-08-09 V2.1 lokaler Release-Kandidat (Schema 7)",
+      "2026-08-10 Founder-first-Leiter gewählt, Portfolio Command Center",
+      "2026-08-11 MIT-Lizenz, Qwen-3.5-Split",
+      "2026-11-10 geparkt (Prüfung 2027-02-08)",
+      "2026-12-19 Deep-Dive: gesund, Abhängigkeits-Sicherheit offen"
+    ],
+    "impact" : 81,
+    "last_state" : [
+      {
+        "meta" : "2026-08-11 · Branch agent\/add-mit-license-and-model-review, gepusht, 2 vor develop",
+        "msg" : "Adopt Qwen 3.5 local model split (99b2361)",
+        "wip" : false
+      },
+      {
+        "meta" : "2026-08-11",
+        "msg" : "Add MIT license and model refresh plan (7470ab6)",
+        "wip" : false
+      },
+      {
+        "meta" : "e2e, Docker, ai:eval nicht geprüft",
+        "msg" : "Gesundheitscheck 2026-12-19: npm ci 11 s, Typecheck 0 Fehler, 137\/137 Tests, Build 3,9 s",
+        "wip" : false
+      }
+    ],
+    "overall_gem_score" : 87,
+    "progress" : 84,
+    "re_entry_action" : "Validate the new Gemma model against the full acceptance suite on the target Linux server.",
+    "re_entry_effort" : "~45 min",
+    "re_entry_why" : "This resolves the documented release uncertainty around inference speed and extraction quality.",
+    "recency" : 100,
+    "resumption_ease" : 93,
+    "roadmap" : [
+      {
+        "d" : "npm audit fix (Express 5.3.0, maplibre-gl 5.24.2, compression, zod), dann npm run check und npm run test:e2e; security-review.md neu datieren.",
+        "next" : true,
+        "t" : "Sicherheits-Updates und Grün-Beweis",
+        "tag" : "AGENT"
+      },
+      {
+        "d" : "agent\/add-mit-license-and-model-review (2 Commits) per PR nach develop; Live-Angaben von August neu prüfen.",
+        "next" : false,
+        "t" : "Branch mergen, STATE.md auf heute",
+        "tag" : "AGENT"
+      },
+      {
+        "d" : "Authentifizierter Serverpfad für freigegebene Manifest-Einträge durch Abruf und lokale KI, gleiche Limits und Provenienz, kein öffentlicher Bulk-Endpunkt.",
+        "next" : false,
+        "t" : "Ingestion-Vertrag für die 10er-Canary (F4)",
+        "tag" : "AGENT"
+      },
+      {
+        "d" : "Entscheidungen in docs\/14 treffen und qualifizierte Prüfung beauftragen; Agent bereitet Fragenliste vor.",
+        "next" : false,
+        "t" : "Rechtsprüfung abschließen",
+        "tag" : "OWNER"
+      },
+      {
+        "d" : "Nach Rechtsfreigabe und Deploy-Autorisierung: Backup, Migration 2→3, Legal\/Report\/Turnstile auf Desktop und Mobil, Rollback-Snapshot.",
+        "next" : false,
+        "t" : "schema3-v1 deployen und öffentlich prüfen",
+        "tag" : "OWNER"
+      },
+      {
+        "d" : "Echter Claim auf ideamap.moinsen.dev, ein Projekt durch den Loop; später Docker-Modell-Gate, V2.1-Rechtstexte, Batch-Import.",
+        "next" : false,
+        "t" : "Claim live (F1\/F2), danach V2.1 und Batch",
+        "tag" : "LATER"
+      }
+    ],
+    "score_breakdown" : [
+      {
+        "c" : "#2E8B57",
+        "k" : "Installation",
+        "v" : 95
+      },
+      {
+        "c" : "#2E8B57",
+        "k" : "Typecheck",
+        "v" : 100
+      },
+      {
+        "c" : "#2E8B57",
+        "k" : "Unit-Tests 137\/137",
+        "v" : 100
+      },
+      {
+        "c" : "#2E8B57",
+        "k" : "Build",
+        "v" : 95
+      },
+      {
+        "c" : "#E67E22",
+        "k" : "Abhängigkeiten",
+        "v" : 45
+      },
+      {
+        "c" : "#2E8B57",
+        "k" : "Architektur",
+        "v" : 75
+      },
+      {
+        "c" : "#C0392B",
+        "k" : "Weg zum Release",
+        "v" : 40
+      }
+    ],
+    "stack" : [
+      {
+        "n" : "TypeScript \/ Node 22",
+        "p" : "78%"
+      },
+      {
+        "n" : "React 19 + Vite",
+        "p" : "12%"
+      },
+      {
+        "n" : "CSS",
+        "p" : "4%"
+      },
+      {
+        "n" : "SQLite",
+        "p" : "3%"
+      },
+      {
+        "n" : "Docker \/ Compose",
+        "p" : "2%"
+      },
+      {
+        "n" : "Ollama (qwen3.5)",
+        "p" : "1%"
+      }
+    ],
+    "threads" : [
+      {
+        "c" : "#C0392B",
+        "icon" : "shield",
+        "s" : "proxy-addr (IP-Spoofing trifft Rate-Limit-HMAC) und maplibre-gl (XSS-Sanitizer). Fix per npm audit fix; docs\/security-review.md behauptet noch 0.",
+        "t" : "9 Prod-Schwachstellen, 2 kritisch"
+      },
+      {
+        "c" : "#C0392B",
+        "icon" : "scale",
+        "s" : "Owner-Gate: Art. 13\/14, DSA, KI-Verordnung, Verarbeiterverzeichnis. Ohne sie kein Deploy.",
+        "t" : "Rechtsprüfung offen (docs\/14)"
+      },
+      {
+        "c" : "#C0392B",
+        "icon" : "server",
+        "s" : "Release-Kandidat ist release\/schema3-v1, nie develop. Live-Stand zuletzt 2026-08-09 geprüft.",
+        "t" : "Produktion steht auf Schema 2"
+      },
+      {
+        "c" : "#E67E22",
+        "icon" : "shield-check",
+        "s" : "Responder fertig, braucht Deploy und echten Challenge-Durchlauf.",
+        "t" : "Claim-Beweis auf echter Domain (F1)"
+      },
+      {
+        "c" : "#E67E22",
+        "icon" : "list-checks",
+        "s" : "Ingestion-Vertrag für 10er-Canary fehlt (agentlösbar); Freigabe je Projekt bleibt beim Owner.",
+        "t" : "Korpus: 257 Workspaces, 0 freigegeben"
+      },
+      {
+        "c" : "#E67E22",
+        "icon" : "cpu",
+        "s" : "CPU-VM im 90-s-Timeout; 20\/20 auf Zielhardware fehlt, qwen2.5:3b bleibt Rollback.",
+        "t" : "Docker-Modell qwen3.5:4b nicht freigegeben"
+      },
+      {
+        "c" : "#7F8C8D",
+        "icon" : "database",
+        "s" : "2636 Zeilen, rund 82 Methoden; vor weiteren V2-Stufen nach Domänen teilen.",
+        "t" : "God-Module server\/database.ts"
+      },
+      {
+        "c" : "#7F8C8D",
+        "icon" : "trash",
+        "s" : "output\/, mockup\/, prototypes\/, agentic-testing-Logs im öffentlichen Repo; Logs auf interne Hostnamen prüfen.",
+        "t" : "Repo-Ballast rund 30 MB"
+      }
+    ],
+    "vision" : "Make real-world app ideas discoverable through a nonprofit, self-hosted live map powered by local AI."
+  },
+  "retired" : true,
+  "scoring" : {
+    "ai_note" : "Idea Map has a working foundation and a clear validation milestone for its new local AI model.",
+    "ai_suggestion" : "Run the 20-case corpus and publication smoke test on the intended accelerated Linux server using gemma4-e2b-ax41.",
+    "effort_to_complete" : 32,
+    "impact" : 81,
+    "overall_gem_score" : 87,
+    "progress" : 84,
+    "recency" : 100
+  }
+}

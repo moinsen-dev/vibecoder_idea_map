@@ -52,10 +52,11 @@ explicit product and privacy decision.
 
 ## Git and authorization boundary
 
-- This repository now has the user-authorized local `develop` baseline and an
-  isolated `release/schema3-v1` branch, but no configured remote. Do not
-  initialize a remote, push, publish an image, or change live Cloudflare
-  resources outside the explicitly authorized release sequence and the gates
+- This repository has the user-authorized public GitHub remote
+  `https://github.com/moinsen-dev/vibecoder_idea_map.git`; local `develop`
+  tracks `origin/develop`, and `release/schema3-v1` remains isolated. Do not
+  push new commits or tags, publish an image, merge a pull request, or change
+  live Cloudflare resources without explicit user authorization and the gates
   recorded in `STATE.md`.
 - Preserve user work and reference assets. Never reset, discard, or overwrite
   unrelated changes to manufacture a clean tree.
@@ -68,7 +69,10 @@ explicit product and privacy decision.
 ## Architecture invariants
 
 - Node.js 22+, React/Vite client, Express API, SQLite, Docker, and local Ollama
-  `qwen2.5:3b` are the supported baseline.
+  are the supported baseline. The checked-in targets are `qwen3.5:4b-mlx` for
+  native macOS inference and `gemma4-e2b-ax41` (Gemma 4 E2B Q4_K_M, Modelfile in `deploy/ollama/`) for Docker/Linux. The Docker target is
+  not release-approved until the exact deployment host passes the full corpus,
+  publication, latency, and memory gates in `docs/18-local-model-refresh.md`.
 - Production AI and fetched source text stay on the private server. The model
   receives bounded text and has no tools, browser, database, or network access.
 - SQLite migrations are additive and checksum-tracked. Never edit an applied
@@ -126,10 +130,14 @@ For AI changes, run the real local-model corpus when Ollama is available:
 
 ```bash
 OLLAMA_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:3b \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
 AI_TIMEOUT_MS=90000 \
 npm run ai:eval
 ```
+
+For a Docker or deployment candidate, repeat the corpus with
+`OLLAMA_MODEL=gemma4-e2b-ax41` inside the target container topology. A Mac-host MLX
+pass does not prove the Docker gate.
 
 Browser work requires an actual browser flow at desktop and mobile widths.
 Inspect screenshots visually; DOM assertions alone are not visual acceptance.

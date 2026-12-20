@@ -1,0 +1,8 @@
+{"id":"readme-llamacpp","chars":5055,"expected":"publish","actual":"publish","ok":true,"sec":51.723}
+{"id":"readme-textual","chars":3696,"expected":"publish","actual":"error: The local model returned malformed JSON.","ok":false,"sec":46.667}
+{"id":"readme-llm-long","chars":31018,"expected":"publish","actual":"error: The local model timed out; the submission remains unpublished.","ok":false,"sec":90.009}
+{"id":"docs-ollama-faq","chars":20398,"expected":"any","actual":"error: The local model timed out; the submission remains unpublished.","ok":false,"sec":90.005}
+{"id":"wiki-ai-long","chars":40000,"expected":"reject","actual":"error: The local model timed out; the submission remains unpublished.","ok":false,"sec":90.003}
+{"id":"de-publish","chars":422,"expected":"publish","actual":"publish","ok":true,"sec":63.728}
+{"id":"de-reject","chars":272,"expected":"reject","actual":"reject","ok":true,"sec":4.741}
+{"model":"gemma4-e2b","cases":7,"failed":4}

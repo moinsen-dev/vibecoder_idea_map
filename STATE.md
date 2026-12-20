@@ -1,6 +1,55 @@
 # Idea Map Project State
 
-Last updated: 2026-08-10, Europe/Berlin.
+Last updated: 2026-12-19, Europe/Berlin.
+
+## Übergabe
+
+2026-12-19 (same branch, uncommitted): the Docker/Linux model target moved from
+`qwen3.5:4b` to `gemma4-e2b-ax41` after measurements on the Hetzner AX41
+(`docs/research/2026-12-19-ax41-lokales-modell.md`). Ollama image pinned to
+0.40.22, `OLLAMA_NUM_PARALLEL=1`; `ideas.maxItems` 3, `num_predict` 800, source
+text limit 12 000 characters. `npm run check` is green (138 tests). Final stack
+(Ollama 0.40.22 on the AX41, Modelfile from the repo, app code as checked in):
+`npm run ai:eval` 20/20, 11 real landing pages 11/11 in 10 to 31 s (run from the
+Mac against the AX41 over the Tailnet). Not yet run: `npm run ai:publication`
+(config rejects a non-local Ollama host by design, so it has to run inside the
+AX41 container topology) and the Idea Map restart there (the peer session owns
+it). Raw results: `docs/research/ax41-bench/results/final-*`.
+
+2026-12-19 (branch `agent/security-deps-2026-12`, local only, not pushed or
+deployed): every dependency raised to its latest release except
+`@types/node`, which deliberately stays on 24 while the runtime is Node 22.
+Major moves: vite 8 + `@vitejs/plugin-react` 6, vitest 5, TypeScript 7,
+concurrently 10, maplibre-gl 6, lucide-react 1, jsdom 31, helmet 9,
+better-sqlite3 13, jest-dom 8. `npm audit` reports zero vulnerabilities.
+
+Fixed while making the app run again:
+
+- maplibre-gl 6 has no default export and loads its worker from a runtime URL
+  bundlers cannot follow; `IdeaGlobe.tsx` now sets it via `setWorkerUrl` and a
+  `?url` import. Without it the globe renders without land while still
+  reporting `data-ready`; the map e2e test now fails on worker console errors.
+- Demo seeding crashed on restart (`UNIQUE submissions.canonical_url`) once
+  retention had replaced the `__seed__` client key with `expired:<id>`; the
+  check now matches the fixed seed IDs (regression test in
+  `retention.test.ts`).
+- axe 4.14 flags `label-content-name-mismatch` (WCAG 2.5.3) on idea rows; the
+  visible title is now part of the accessible name.
+
+Verified locally: `npm run check` (138/138, build), `npm run test:e2e`
+(41 passed, 2 skipped, 1 load-related timeout in the focus test that passes
+6/6 alone), `npm run ai:eval` with `qwen3.5:4b-mlx` 20/20 in about 60 s,
+`npm run ai:publication` with the real model, production build served with
+CSP and the globe visible, desktop and mobile browser checks.
+
+Local dev notes: Vite 8 allows only one dev server per project, so stop
+`npm run dev` before `npm run test:e2e`. On this Mac port 3000 belongs to
+another service; `.claude/launch.json` runs the API on 3100. npm 10.9.8
+crashes on this tree (`reading 'edgesOut'`); use `npx npm@11` for lockfile
+changes, then `npm ci`.
+
+Nothing here changes the release boundary below: no push, no deploy, and the
+legal, deployment, and claim gates remain open.
 
 ## Executive state
 
@@ -76,6 +125,39 @@ the existing 4.5-second interaction pause. Reduced-motion mode keeps direct
 dragging available but disables inertia and automatic rotation. No server,
 database, analytics, identity, or privacy field changed. This behavior is not
 deployed or publicly verified.
+
+On 2026-08-11 the user authorized a public source repository at
+`https://github.com/moinsen-dev/vibecoder_idea_map`. `develop` was pushed at
+`76187f8`; this source publication did not deploy the application, migrate the
+database, publish a container, or change Cloudflare. The current follow-up adds
+an MIT license for project-authored source/documentation and explicitly keeps
+third-party packages, data, fonts, and separately downloaded model weights
+under their own licenses.
+
+The same-day model refresh now configures `qwen3.5:4b-mlx` for native macOS and
+`qwen3.5:4b` for Docker/Linux. A mandatory-`is_spam` prompt clarification kept
+the schema strict and moved the native MLX result from a reproducible 19/20 to
+20/20; two full post-fix runs passed, and the authenticated publication smoke
+created one schema-7 idea/revision with integrity `ok` and no raw-source or
+private-identity leak. The corpus gate now requires an exact 20/20. Docker
+Ollama was upgraded from incompatible 0.15.4 to pinned 0.32.5, and
+Docker cloud features are explicitly disabled with `OLLAMA_NO_CLOUD=1`.
+`qwen3.5:4b` is present in the persistent model volume. However, the clean
+CPU-only Linux/ARM container check timed out on its first case at 90 seconds
+while using all 14 VM CPUs. The Docker target is therefore configured but not
+release-approved; it must pass on the exact accelerated deployment host.
+`qwen2.5:3b` remains installed as rollback. No model change was deployed or
+publicly exercised. Full measurements and the remaining gate are in
+`docs/18-local-model-refresh.md`.
+The local app container was rebuilt through `compose.mac.yaml` with explicit
+`NODE_ENV=development`; `/api/health` is `ok` with database ready and native
+`qwen3.5:4b-mlx` ready. The normal local Compose file received the same
+development-mode correction, while production remains explicitly
+`NODE_ENV=production` and fail-closed.
+The native Ollama log currently reports `Ollama cloud disabled: false`.
+Idea Map still uses only the loopback/local bridge and the installed
+`qwen3.5:4b-mlx` artifact, but globally disabling Ollama cloud features remains
+an operator hardening choice because it affects other local Ollama consumers.
 
 Commit `b0dc5fa` closes the independently runnable local T5 technical checks.
 The real `qwen2.5:3b` corpus matched `20/20`, a full authenticated local-model
@@ -153,8 +235,10 @@ end-to-end proof.
   green, but `LEGAL_REVIEW_OPEN` remains a separate release gate and any
   review-driven executable changes must be re-tested before deployment.
 - Local baseline: `19092e0`, tagged `baseline-schema7-t2-20260808`.
-- No Git remote is configured. Nothing was pushed and no container image was
-  published to a registry.
+- Public Git remote `origin` is
+  `https://github.com/moinsen-dev/vibecoder_idea_map.git`; local `develop`
+  tracks public `origin/develop` at `76187f8`. The isolated release branch and
+  tags were not pushed, and no container image was published to a registry.
 - No production code, schema, Cloudflare configuration, or public content was
   changed by the 2026-08-10 preparation. The earlier successful OTP proof
   created the expected minimal private actor and authentication identity in
@@ -271,6 +355,19 @@ end-to-end proof.
   syntax-only values. No env file or production secret was changed.
 - Real local Ollama `qwen2.5:3b` passed the complete corpus with `20/20`
   expected decisions and no timeout, malformed output, or schema error.
+- Native Ollama `qwen3.5:4b-mlx` passed two complete post-fix corpus runs with
+  exact `20/20` requirements. The final measured run took 30.27 seconds, and
+  the authenticated publication smoke passed in 3.19 seconds with schema 7,
+  integrity `ok`, model/prompt/extractor/fingerprint provenance, and no raw
+  source or private identity in public output.
+- Pinned Docker Ollama 0.32.5 loaded the 3.4 GB `qwen3.5:4b` artifact from the
+  persistent volume, but a clean one-case Linux/ARM CPU run timed out at the
+  authoritative 90-second boundary. No Docker decision was accepted or
+  published; production-shaped accelerated-host acceptance remains open.
+- The rebuilt local Mac-adapter app is healthy on port 3000 with schema-ready
+  SQLite and model-ready `qwen3.5:4b-mlx`. Docker Ollama logs confirm
+  `Ollama cloud disabled: true`; the standard model and Qwen 2.5 rollback remain
+  in the persistent model volume.
 - The authenticated real-model publication smoke passed from the host and the
   compiled candidate image: one live idea/revision, schema 7, model/prompt/
   extractor/fingerprint provenance, zero demo records, no raw source body in

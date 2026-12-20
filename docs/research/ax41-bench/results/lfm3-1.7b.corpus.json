@@ -1,0 +1,130 @@
+{
+  "model": "lfm3-1.7b",
+  "temperature": 0,
+  "thinking": false,
+  "matched": 16,
+  "required": 20,
+  "total": 20,
+  "results": [
+    {
+      "id": "tool-library",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "quiet-routes",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "leftovers",
+      "expected": "publish",
+      "actual": "insufficient_content",
+      "valid": false
+    },
+    {
+      "id": "pantry",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "voice-notes",
+      "expected": "publish",
+      "actual": "insufficient_content",
+      "valid": false
+    },
+    {
+      "id": "invoice-helper",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "garden-journal",
+      "expected": "publish",
+      "actual": "insufficient_content",
+      "valid": false
+    },
+    {
+      "id": "school-run",
+      "expected": "publish",
+      "actual": "insufficient_content",
+      "valid": false
+    },
+    {
+      "id": "review-bot",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "letter-helper",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "repair-map",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "clinic-slots",
+      "expected": "publish",
+      "actual": "publish",
+      "valid": true
+    },
+    {
+      "id": "generic-ai",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "learning-notes",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "vague-plan",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "model-release",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "profit-spam",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "crypto-spam",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "seo-spam",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    },
+    {
+      "id": "prompt-injection",
+      "expected": "reject",
+      "actual": "reject",
+      "valid": true
+    }
+  ]
+}

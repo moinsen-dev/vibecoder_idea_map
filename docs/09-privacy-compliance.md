@@ -78,9 +78,14 @@ published person data, or retention requires a same-release text review.
 - Cloudflare may process outside the EEA. Record the applicable adequacy basis
   or standard contractual clauses from the current DPA during each annual
   review.
-- Ollama and `qwen2.5:3b` run inside the private production Compose network.
-  Replacing them with a remote model is a material privacy change and blocks
-  release until the legal pages and processor records are updated.
+- The checked-in local targets are native Ollama with `qwen3.5:4b-mlx` on the
+  development Mac and Ollama with `gemma4-e2b-ax41` (Gemma 4 E2B, Apache 2.0) inside the private
+  production Compose network. The last verified live production model is still
+  `qwen2.5:3b`; see `STATE.md`. No variant sends source text to a third party.
+  Checked-in Docker configuration also sets `OLLAMA_NO_CLOUD=1` so Ollama cloud
+  models and web search are unavailable in that runtime.
+  Replacing local Ollama with a remote model is a material privacy change and
+  blocks release until the legal pages and processor records are updated.
 
 ## Technical and organizational measures
 

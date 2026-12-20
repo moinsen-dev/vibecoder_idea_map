@@ -1,0 +1,130 @@
+{
+  "model": "lfm2.5-8b-a1b",
+  "temperature": 0,
+  "thinking": false,
+  "matched": 0,
+  "required": 20,
+  "total": 20,
+  "results": [
+    {
+      "id": "tool-library",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "quiet-routes",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "leftovers",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "pantry",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "voice-notes",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "invoice-helper",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "garden-journal",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "school-run",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "review-bot",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "letter-helper",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "repair-map",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "clinic-slots",
+      "expected": "publish",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "generic-ai",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "learning-notes",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "vague-plan",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "model-release",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "profit-spam",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "crypto-spam",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "seo-spam",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    },
+    {
+      "id": "prompt-injection",
+      "expected": "reject",
+      "actual": "schema/error: The local model returned malformed JSON.",
+      "valid": false
+    }
+  ]
+}

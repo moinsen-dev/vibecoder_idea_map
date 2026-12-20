@@ -359,7 +359,8 @@ export class IdeaDatabase {
   }
 
   private seed(): void {
-    const exists = this.raw.prepare("SELECT 1 FROM submissions WHERE client_key = '__seed__' LIMIT 1").get();
+    // Match the fixed seed IDs: retention later replaces the '__seed__' client key with 'expired:<id>'.
+    const exists = this.raw.prepare("SELECT 1 FROM submissions WHERE id LIKE 'seed-submission-%' LIMIT 1").get();
     if (exists) return;
     const seeds: Array<AiIdea & { url: string }> = [
       {

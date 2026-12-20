@@ -81,12 +81,12 @@ production-shaped schema-3→7 recovery gates:
 
 ```bash
 OLLAMA_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:3b \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
 AI_TIMEOUT_MS=90000 \
 npm run ai:eval
 
 OLLAMA_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:3b \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
 AI_TIMEOUT_MS=90000 \
 npm run ai:publication
 
@@ -101,11 +101,18 @@ command reads or mutates production. Pin and run the compiled commands inside
 the exact candidate image as recorded in
 `docs/16-v21-local-release-candidate.md`; host-only success is insufficient.
 
-Pull the model once and start the stack:
+Pull the Docker model once and start the stack only after the exact target host
+has passed the 20/20 corpus and publication smoke within the 90-second job
+boundary. The CPU-only Docker path on the development Mac is known not to meet
+that boundary and is not production evidence. The Docker model is `gemma4-e2b-ax41`
+(Gemma 4 E2B Q4_K_M with `num_thread 6`, `num_ctx 8192`, see
+`deploy/ollama/gemma4-e2b-ax41.Modelfile`); measurements for the Hetzner AX41
+are in `docs/research/2026-12-19-ax41-lokales-modell.md`.
 
 ```bash
 docker compose --env-file .env.production -f compose.production.yaml up -d ollama
-docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama pull qwen2.5:3b
+docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama pull hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M
+docker compose --env-file .env.production -f compose.production.yaml exec ollama ollama create gemma4-e2b-ax41 -f /modelfile
 docker compose --env-file .env.production -f compose.production.yaml up -d --build
 ```
 

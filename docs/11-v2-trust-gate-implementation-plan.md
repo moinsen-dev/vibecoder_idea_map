@@ -613,12 +613,12 @@ publication path:
 
 ```bash
 OLLAMA_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:3b \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
 AI_TIMEOUT_MS=90000 \
 npm run ai:eval
 
 OLLAMA_URL=http://127.0.0.1:11434 \
-OLLAMA_MODEL=qwen2.5:3b \
+OLLAMA_MODEL=qwen3.5:4b-mlx \
 AI_TIMEOUT_MS=90000 \
 npm run ai:publication
 
@@ -626,7 +626,8 @@ npm run release:rehearse-v2
 ```
 
 Container or release work additionally validates every applicable Compose
-file. Database work additionally proves backup integrity, manifest/SHA-256,
+file and repeats the real-model gates with `gemma4-e2b-ax41` inside the exact target
+Docker topology. Database work additionally proves backup integrity, manifest/SHA-256,
 safe pruning, migration survival, and post-restore rights replay with
 disposable data.
 

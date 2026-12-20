@@ -13,7 +13,7 @@ services:
       CLIENT_HASH_SECRET: ${CLIENT_HASH_SECRET:?Set CLIENT_HASH_SECRET}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL}
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4-e2b-ax41}
       IDEA_MAP_SEED: "0"
       TRUST_PROXY: "1"
       AUTH_MODE: cloudflare
@@ -51,9 +51,15 @@ services:
     restart: unless-stopped
 
   ollama:
-    image: ollama/ollama:0.15.4
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    cpus: "6"
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: 30m
     volumes:
       - ollama-data:/root/.ollama
+      - ./deploy/ollama/gemma4-e2b-ax41.Modelfile:/modelfile:ro
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s

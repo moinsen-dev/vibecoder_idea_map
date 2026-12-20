@@ -15,6 +15,7 @@ Reject generic AI commentary and promotional spam. Use insufficient_content when
 Never infer a country without explicit source evidence.
 Return one JSON object only with exactly these fields:
 {"decision":"publish|reject|insufficient_content","reason_code":"concrete_idea|no_concrete_idea|insufficient_content|spam|unsupported_claims","is_spam":false,"ideas":[]}
+The top-level is_spam field is mandatory in every response; use false for all non-spam content.
 Each published idea must contain exactly: title, summary, category, type (app|tool|automation|experiment|other), tags (string array), country (two-letter uppercase code or null), location_confidence (0..1), confidence (0..1).
 For reject or insufficient_content, ideas must be empty. Keep summaries concise.`;
 
@@ -79,7 +80,7 @@ export class OllamaProvider implements AiProvider {
           stream: false,
           think: false,
           format: ollamaJsonSchema,
-          options: { temperature: 0, num_predict: 420 },
+          options: { temperature: 0, num_predict: 800 },
           messages: [
             { role: 'system', content: SYSTEM_INSTRUCTION },
             {

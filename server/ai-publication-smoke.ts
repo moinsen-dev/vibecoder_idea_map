@@ -27,7 +27,7 @@ const acquirer: SourceAcquirer = {
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'idea-map-ai-publication-'));
 const databasePath = join(temporaryDirectory, 'publication.sqlite');
 const ollamaUrl = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
-const ollamaModel = process.env.OLLAMA_MODEL ?? 'qwen2.5:3b';
+const ollamaModel = process.env.OLLAMA_MODEL ?? 'gemma4-e2b-ax41';
 const aiTimeoutMs = process.env.AI_TIMEOUT_MS ?? '90000';
 const config = loadConfig({
   NODE_ENV: 'test',

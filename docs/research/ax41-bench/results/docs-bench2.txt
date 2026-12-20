@@ -1,0 +1,14 @@
+ok Qwen3.5-4B-Q4_0.gguf
+ok gemma-4-E4B-it-Q4_K_M.gguf
+ok Qwen3.5-0.8B-Q4_K_M.gguf
+-rw-rw-r-- 1 udi udi 16947541728 Dec 19 10:38 gemma-4-26B-A4B-it-UD-Q4_K_M.gguf
+-rw-rw-r-- 1 udi udi  3106738272 Dec 19 10:34 gemma-4-E2B-it-Q4_K_M.gguf
+-rw-rw-r-- 1 udi udi  4977171584 Dec 19 13:00 gemma-4-E4B-it-Q4_K_M.gguf
+-rw-rw-r-- 1 udi udi  2244011552 Dec 19 10:35 granite-4.2-3b-Q4_K_M.gguf
+### Qwen3.5-4B-Q4_0.gguf
+| qwen35 4B Q4_0                 |   2.40 GiB |     4.21 B | CPU        |       6 |          pp2048 |         49.29 ± 0.00 |
+| qwen35 4B Q4_0                 |   2.40 GiB |     4.21 B | CPU        |       6 |           tg128 |         10.28 ± 0.00 |
+### gemma-4-E4B-it-Q4_K_M.gguf
+| gemma4 E4B Q4_K - Medium       |   4.62 GiB |     7.52 B | CPU        |       6 |          pp2048 |         85.34 ± 0.00 |
+| gemma4 E4B Q4_K - Medium       |   4.62 GiB |     7.52 B | CPU        |       6 |           tg128 |          9.36 ± 0.00 |
+ 13:03:28 up 5 days,  3:40,  1 user,  load average: 8.23, 7.83, 8.81

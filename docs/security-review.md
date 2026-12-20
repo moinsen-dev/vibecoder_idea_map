@@ -16,6 +16,14 @@ globe pulse. It contained no external data, but was removed and replaced with
 explicit `document.createElement()` calls. The finding is absent from the
 retest.
 
-`npm audit --omit=dev` reports zero known production dependency
-vulnerabilities. URL-policy, privacy, rate-limit, model-failure, and security
+On 2026-12-19 `npm audit` had drifted to 15 advisories (9 production,
+including critical `proxy-addr` IPv4-mapped-IPv6 trust bypass affecting the
+HMAC client key behind `trust proxy`, and critical `maplibre-gl`
+`DOM.sanitize()` bypass). All were fixed within the existing semver ranges
+(express 5.3.0, maplibre-gl 5.24.2, compression 1.8.2, zod 4.6.7, vite 7.3.8,
+vitest 4.1.12). The npm 10.9.8 arborist crashes on this tree
+(`reading 'edgesOut'`); `npx npm@11 audit fix` produced the lockfile, and a
+clean `npm ci` with npm 10 then reports zero known vulnerabilities (full tree).
+Re-run `npm audit` at every release gate: advisories drift without code changes.
+URL-policy, privacy, rate-limit, model-failure, and security
 header behavior are covered by the repository tests.

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { IdeaDatabase } from './database.js';
 
@@ -207,5 +210,22 @@ describe('privacy retention', () => {
     expect(database.raw.prepare('SELECT COUNT(*) AS count FROM idea_revisions').get()).toEqual({ count: 1 });
     expect(database.raw.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);
     database.close();
+  });
+
+  it('does not reseed demo data after retention anonymized the seed client key', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'idea-map-seed-'));
+    const path = join(dir, 'seed.sqlite');
+    try {
+      const first = new IdeaDatabase(path, true);
+      first.applyRetention({ rejectedSubmissionDays: 30, eventDays: 30, reportDays: 90 }, Date.now() + 365 * DAY);
+      expect(first.raw.prepare("SELECT COUNT(*) AS n FROM submissions WHERE client_key = '__seed__'").get()).toEqual({ n: 0 });
+      first.raw.close();
+
+      const reopened = new IdeaDatabase(path, true);
+      expect(reopened.raw.prepare("SELECT COUNT(*) AS n FROM ideas WHERE record_kind = 'demo'").get()).toEqual({ n: 6 });
+      reopened.raw.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -63,12 +63,12 @@ export function ExploreView({ ideas, onSelect }: ExploreViewProps) {
                 className="explore-row"
                 key={idea.id}
                 onClick={() => onSelect(idea)}
-                aria-label={`View AI interpretation for ${idea.title}`}
                 style={{ '--idea-color': color } as React.CSSProperties}
               >
                 <span className="explore-index">{String(index + 1).padStart(2, '0')}</span>
                 <span className="explore-row-copy">
                   <span><i aria-hidden="true" />{idea.category} · {countryName(idea.countryCode)}</span>
+                  <span className="sr-only">View AI interpretation for </span>
                   <strong>{idea.title}</strong>
                   <p>{idea.summary}</p>
                 </span>
