@@ -624,10 +624,12 @@ test('pointer flick gives the globe damped momentum before idle motion resumes',
   expect(dampedSpeed).toBeLessThan(releaseSpeed);
   await expect(globe).toHaveAttribute('data-rotation-paused', 'true');
   await expect(globe).toHaveAttribute('data-rotation-paused', 'false', { timeout: 6_000 });
+  // The idle spin eases in over a couple of seconds, so measure after the ramp instead of at the first frame.
+  await page.waitForTimeout(2_800);
   const centerBeforeResume = centerFrom(await globe.getAttribute('data-center'));
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(500);
   const centerAfterResume = centerFrom(await globe.getAttribute('data-center'));
-  expect(longitudeDistance(centerBeforeResume[0], centerAfterResume[0])).toBeGreaterThan(0.02);
+  expect(longitudeDistance(centerBeforeResume[0], centerAfterResume[0])).toBeGreaterThan(0.5);
 });
 
 test('renders 1,000 local markers and remains interactive', async ({ page }) => {

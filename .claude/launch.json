@@ -9,6 +9,15 @@
         "PORT=3100 VITE_API_PORT=3100 OLLAMA_URL=http://127.0.0.1:11434 OLLAMA_MODEL=qwen3.5:4b-mlx AI_TIMEOUT_MS=90000 npm run dev"
       ],
       "port": 5173
+    },
+    {
+      "name": "idea-map-fixtures",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PORT=3101 VITE_API_PORT=3101 VITE_DEV_PORT=5174 IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 AUTH_MODE=fixture PUBLIC_ORIGIN=http://127.0.0.1:5174 DATABASE_PATH=:memory: npm run dev"
+      ],
+      "port": 5174
     }
   ]
 }
