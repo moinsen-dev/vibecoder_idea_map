@@ -128,8 +128,8 @@ try {
   const migrations = migrated.raw.prepare(`
     SELECT version, name, checksum FROM schema_migrations ORDER BY version
   `).all() as Array<{ version: number; name: string; checksum: string }>;
-  assert.equal(schemaVersion, 7);
-  assert.deepEqual(migrations.map(({ version }) => version), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(schemaVersion, 8);
+  assert.deepEqual(migrations.map(({ version }) => version), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.ok(migrations.every(({ checksum }) => /^[a-f0-9]{64}$/.test(checksum)));
   assert.deepEqual(migrated.raw.pragma('foreign_key_check'), []);
   assert.deepEqual(migrated.raw.pragma('integrity_check'), [{ integrity_check: 'ok' }]);
@@ -171,7 +171,7 @@ try {
   migrated.close();
 
   const backup = runBackup();
-  assert.equal(backup.schemaVersion, 7);
+  assert.equal(backup.schemaVersion, 8);
   assert.equal(backup.integrity, 'ok');
   assert.equal(backup.counts.ideas, 1);
   assert.equal(backup.counts.reports, 1);
