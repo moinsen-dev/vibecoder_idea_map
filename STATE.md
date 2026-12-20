@@ -4,6 +4,14 @@ Last updated: 2026-12-19, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-20, Umzug auf `develop` (Schema 8) vorbereitet, **nicht ausgeführt**: Runbook `docs/20-develop-migration-runbook.md`.
+Neu auf `develop`: Schema 8 (Stadt und Anzeige-Koordinaten je Idee; das Modell nennt nur die Stadt, die
+Koordinaten kommen aus der lokalen GeoNames-Tabelle `server/data/`, CC BY 4.0), Betreiberbefehle `set-idea-city`,
+`set-idea-location`, `clear-idea-location`. Probelauf auf dem AX41 an einer Kopie der echten Datenbank:
+Schema 3 → 8, Integrität ok, 3 Ideen erhalten; Korpus mit neuem Prompt 20/20. Im Dockerfile wird
+`better-sqlite3` 13 jetzt im Build-Schritt kompiliert (kein Linux-Prebuild). Live-Seite: Cenavo ist dort per
+Datenkorrektur auf `DE` gesetzt (Sicherung `/data/pre-cenavo-de-20261220.sqlite` im Volumen); Hamburg kommt erst mit dem Umzug.
+
 2026-12-20, später: **Idea Map ist öffentlich** unter https://ideamap.moinsen.dev (Schema-3-Stand, Tag
 `schema3-v1-live-20261220`; Tag `schema3-v1-final` plus Rechtstexte aus `docs/19`, Modell `gemma4-e2b-ax41`).
 Rechts-Checkliste `docs/14` abgehakt bis auf die Freigabe außerhalb von Git (Uli). DNS: CNAME `ideamap` →
