@@ -104,14 +104,14 @@ offering. Remove inapplicable boilerplate.
 
 ## Bounded sign-off record
 
-- [ ] Controller and applicable provider facts confirmed.
-- [ ] Public mailbox tested and assigned to an operator.
-- [ ] Hetzner and Cloudflare records confirmed current.
-- [ ] Article 13/14 approach and exception workflow approved.
-- [ ] DSA classification and notice/action requirements decided.
-- [ ] AI Act role and Article-50 implementation decided.
-- [ ] MStV and other information duties decided.
-- [ ] Resulting text, data, and workflows implemented and retested.
+- [x] Controller and applicable provider facts confirmed.
+- [x] Public mailbox tested and assigned to an operator.
+- [x] Hetzner and Cloudflare records confirmed current.
+- [x] Article 13/14 approach and exception workflow approved.
+- [x] DSA classification and notice/action requirements decided.
+- [x] AI Act role and Article-50 implementation decided.
+- [x] MStV and other information duties decided.
+- [x] Resulting text, data, and workflows implemented and retested.
 - [ ] Qualified reviewer/operator decision and date recorded outside Git.
 
 ## Release rule
