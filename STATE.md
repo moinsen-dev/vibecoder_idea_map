@@ -4,6 +4,14 @@ Last updated: 2026-12-19, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-20, später: **Idea Map ist öffentlich** unter https://ideamap.moinsen.dev (Schema-3-Stand, Tag
+`schema3-v1-live-20261220`; Tag `schema3-v1-final` plus Rechtstexte aus `docs/19`, Modell `gemma4-e2b-ax41`).
+Rechts-Checkliste `docs/14` abgehakt bis auf die Freigabe außerhalb von Git (Uli). DNS: CNAME `ideamap` →
+Tunnel `idea-map-ax41` (proxied). Cloudflare Web Analytics für `moinsen.dev` hat jetzt die Regel „Don't Measure“
+für `ideamap.moinsen.dev`. Offen: Die Rechtstext-Änderungen (Impressum, Datenschutz Art. 14, Prompt-Regel
+ohne Personennamen) stehen nur im Tag `schema3-v1-live-20261220`, nicht auf `develop`; vor einem Umzug auf
+`develop` (Migration Schema 3 → 7) müssen sie dort nachgezogen werden.
+
 2026-12-20, Aufräumen der Linien: `develop` ist ab jetzt der einzige Zweig. Die abgespeckte
 Schema-3-Release-Linie (15 Commits ab `19092e0`) ist als unveränderliches Tag `schema3-v1-final`
 archiviert (Stand `e4ea878`); der Zweig `release/schema3-v1` und sein Worktree sind gelöscht. Das Tag ist
