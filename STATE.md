@@ -87,7 +87,7 @@ unchanged `0/5` protocol remains optional later research and is not represented
 as user validation.
 
 The current 2026-08-10 local implementation prepares the first founder gate on
-both `develop` and the isolated Tag `schema3-v1-final` worktree. Public/legal and
+both `develop` and the archived tag `schema3-v1-final`. Public/legal and
 production-example contact is standardized on `business@moinsen.dev`.
 The exact Idea Map well-known path now fails closed as a non-cacheable
 `text/plain` 404 unless an operator installs one valid project/organization
@@ -179,7 +179,7 @@ passed on the host and inside local image
 The image is local only. Controlled real-domain proof, qualified legal review,
 deployment authorization, deployment, and public verification remain open.
 
-A separate Tag `schema3-v1-final` branch isolates the V1/schema-3 release from
+The archived tag `schema3-v1-final` (formerly the branch `release/schema3-v1`) isolates the V1/schema-3 release from
 the V2.1 runtime. Its app candidate is `703ba8d`, its tagged evidence update is
 `87b9d4a`, its off-host backup update is `862dc4e`, and its current legal-gate
 head is `72bbf74`. The annotated tag remains
