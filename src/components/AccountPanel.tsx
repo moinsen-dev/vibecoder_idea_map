@@ -155,6 +155,7 @@ export function AccountPanel({
           </div>
           <button ref={closeButton} type="button" onClick={onClose} aria-label="Profil schließen"><X aria-hidden="true" /></button>
         </header>
+        {message ? <p className="account-message" role="alert">{message}</p> : null}
 
         {account.kind === 'loading' ? <p className="account-note">Profil wird geladen…</p> : null}
 
@@ -188,17 +189,18 @@ export function AccountPanel({
               <form className="activation-form" onSubmit={activate}>
                 <p>Complete this one-time setup before publishing. Each confirmation is versioned and recorded separately.</p>
                 <label><input type="checkbox" checked={terms} onChange={(event) => setTerms(event.target.checked)} />
-                  <span>I accept the <a href="/nutzungsbedingungen">terms of use</a>.</span>
+                  <span>I accept the <a href="/nutzungsbedingungen" target="_blank" rel="noopener">terms of use</a>.</span>
                 </label>
                 <label><input type="checkbox" checked={privacy} onChange={(event) => setPrivacy(event.target.checked)} />
-                  <span>I have read the <a href="/datenschutz">privacy notice</a>.</span>
+                  <span>I have read the <a href="/datenschutz" target="_blank" rel="noopener">privacy notice</a>.</span>
                 </label>
                 <label><input type="checkbox" checked={adult} onChange={(event) => setAdult(event.target.checked)} />
                   <span>I confirm that I am at least 18 years old.</span>
                 </label>
-                <button className="account-primary" type="submit" disabled={busy || !terms || !privacy || !adult}>
+                <button className="account-primary" type="submit" disabled={busy || !terms || !privacy || !adult} aria-describedby="activation-hint">
                   {busy ? 'Activating…' : 'Activate account'}
                 </button>
+                {!terms || !privacy || !adult ? <small className="activation-hint" id="activation-hint">Tick all three boxes to activate your account.</small> : null}
               </form>
             ) : null}
 
@@ -254,7 +256,6 @@ export function AccountPanel({
           </div>
         ) : null}
 
-        {message ? <p className="account-message" role="status">{message}</p> : null}
       </section>
     </div>
   );

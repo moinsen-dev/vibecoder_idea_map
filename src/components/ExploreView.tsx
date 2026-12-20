@@ -54,7 +54,7 @@ export function ExploreView({ ideas, onSelect }: ExploreViewProps) {
         </aside>
 
         <div className="explore-results">
-          <div className="results-heading"><span>{visible.length} interpretations</span><span>Newest first</span></div>
+          <div className="results-heading"><span>{visible.length} {visible.length === 1 ? 'interpretation' : 'interpretations'}</span><span>Newest first</span></div>
           {visible.length ? visible.map((idea, index) => {
             const color = colorForCategory(idea.category);
             return (

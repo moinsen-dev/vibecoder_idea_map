@@ -14,3 +14,7 @@ data/*.sqlite*
 backups/
 *.log
 .DS_Store
+
+web-agent-testers/runs/
+web-agent-testers/run/
+web-agent-testers/report/

@@ -39,13 +39,13 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, turnstileRes
             type="url"
             inputMode="url"
             autoComplete="url"
-            placeholder="Paste a public project link..."
+            placeholder={canPublish ? 'Paste a public project link...' : 'Activate your free account to paste a link'}
             value={url}
             onChange={(event) => onUrlChange(event.target.value)}
             required
             disabled={busy || !canPublish}
           />
-          <span className="compact-placeholder" aria-hidden="true">Paste a link...</span>
+          <span className="compact-placeholder" aria-hidden="true">{canPublish ? 'Paste a link...' : 'Account needed'}</span>
         </label>
         <button className="discover-button" type={canPublish ? 'submit' : 'button'} onClick={canPublish ? undefined : onAccount} disabled={busy || account.kind === 'loading' || (canPublish && Boolean(siteKey && !turnstileToken))}>
           {busy ? <LoaderCircle className="spinner" aria-hidden="true" /> : null}

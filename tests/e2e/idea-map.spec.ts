@@ -102,7 +102,7 @@ test('keeps browsing public while anonymous publishing fails closed', async ({ p
   await gotoApp(page);
 
   await expect(page.getByText('Just discovered')).toBeVisible();
-  await expect(page.getByPlaceholder(/public project link/i)).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: 'Public idea URL' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Verified account required · Browsing stays public')).toBeVisible();
   await page.locator('.account-button').dispatchEvent('click');
