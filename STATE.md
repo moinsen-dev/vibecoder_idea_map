@@ -9,8 +9,9 @@ deployt). `mcp/` heißt jetzt `ideamap-mcp` (frei auf npm, kein `@moinsen`-Scope
 `npx -y ideamap-mcp`; aus dem Tarball per `npx --package` geprüft: 17 Werkzeuge, Live-Suche ok, ohne Anmeldung sauber
 abgelehnt. Skill `skills/submit-to-ideamap/SKILL.md` (Link finden, bestätigen lassen, MCP einrichten, anmelden,
 einreichen; ohne Konto Vorschlag per curl); `npx skills add <repo> --list` findet ihn. Der Server liefert ihn unter
-`/skill.md` aus, `llms.txt` verweist darauf. **Vor Nutzung durch andere:** `npm publish` in `mcp/` (Konto
-`moinsen-developer`) und ein Deploy, damit `/skill.md` live ist.
+`/skill.md` aus, `llms.txt` verweist darauf. **Live** seit 21.12. (Image `idea-map-app:develop-54d2da9`, keine Migration):
+`/skill.md` und `/skills/submit-to-ideamap/SKILL.md` 200 `text/markdown`. **Offen:** `npm publish` in `mcp/` braucht
+Ulis 2FA (kein Token in Secretariat).
 
 2026-12-21, 15:15: **Vorschläge ohne Konto prüft jetzt die lokale KI statt des Betreibers** (`83c6b55`, Image
 `idea-map-app:develop-83c6b55`, keine Migration). Ein Vorschlag wird beim Eingang freigegeben und läuft durch dieselbe
