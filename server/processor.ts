@@ -1,4 +1,4 @@
-import type { AiProvider } from './ai.js';
+import { PROMPT_VERSION, type AiProvider } from './ai.js';
 import type { AppConfig } from './config.js';
 import type { IdeaDatabase } from './database.js';
 import { AppError } from './errors.js';
@@ -60,7 +60,7 @@ export class SubmissionProcessor {
       }
       this.database.applyRefresh(id, output, Date.now(), {
         modelName: this.config.ollamaModel,
-        promptVersion: 'idea-map-v1',
+        promptVersion: PROMPT_VERSION,
         extractorVersion: 'readability-v1',
         sourceFingerprint: createHash('sha256').update(document.text).digest('hex'),
       });
@@ -91,7 +91,7 @@ export class SubmissionProcessor {
           if (output.decision === 'publish') {
             const event = this.database.publish(submission.id, output, Date.now(), {
               modelName: this.config.ollamaModel,
-              promptVersion: 'idea-map-v1',
+              promptVersion: PROMPT_VERSION,
               extractorVersion: 'readability-v1',
               sourceFingerprint: createHash('sha256').update(document.text).digest('hex'),
             });

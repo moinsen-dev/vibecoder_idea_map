@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OllamaProvider } from './ai.js';
+import { OllamaProvider, PROMPT_VERSION } from './ai.js';
 import { createIdeaMap } from './app.js';
 import { loadConfig } from './config.js';
 import type { SourceAcquirer } from './fetcher.js';
@@ -148,7 +148,7 @@ try {
   assert.equal(counts.revisions, counts.ideas);
   assert.equal(counts.demo_ideas, 0);
   assert.equal(provenance.model_name, ollamaModel);
-  assert.equal(provenance.prompt_version, 'idea-map-v1');
+  assert.equal(provenance.prompt_version, PROMPT_VERSION);
   assert.equal(provenance.extractor_version, 'readability-v1');
   assert.match(provenance.source_fingerprint, /^[a-f0-9]{64}$/);
 

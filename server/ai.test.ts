@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FixtureAiProvider, OllamaProvider, validateAiOutput } from './ai.js';
+import { FixtureAiProvider, OllamaProvider, PROMPT_VERSION, SYSTEM_INSTRUCTION, validateAiOutput } from './ai.js';
+import { nonEnglishMarkers } from './ai-language.js';
 
 describe('AI contract', () => {
   it('validates a bounded publication output', () => {
@@ -78,5 +79,37 @@ describe('AI contract', () => {
     expect(request.messages.find((message) => message.role === 'system')?.content)
       .toContain('is_spam field is mandatory in every response');
     fetchMock.mockRestore();
+  });
+
+  it('tells the model to write every published field in English and keep proper names', async () => {
+    expect(SYSTEM_INSTRUCTION).toMatch(/title, summary, category and every tag in English, whatever language the source/);
+    expect(SYSTEM_INSTRUCTION).toContain('keep proper names');
+    expect(PROMPT_VERSION).toBe('idea-map-v2');
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({
+      message: { content: JSON.stringify({ decision: 'reject', reason_code: 'no_concrete_idea', is_spam: false, ideas: [] }) },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const provider = new OllamaProvider({ ollamaUrl: 'http://localhost:11434', ollamaModel: 'test', aiTimeoutMs: 50 });
+    await provider.analyze({ title: 'Unsere App', text: 'Wir haben eine App gebaut.', sourceUrl: 'https://example.de' });
+    const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(request.messages.find((message) => message.role === 'system')?.content).toBe(SYSTEM_INSTRUCTION);
+    fetchMock.mockRestore();
+  });
+
+  it('flags German or Spanish idea text and accepts English with foreign proper names', () => {
+    expect(nonEnglishMarkers({
+      title: 'Leihkiste', summary: 'Eine Web-App für Nachbarn, die Werkzeuge mit dem Handy reservieren.',
+      category: 'Gemeinschaft', tags: ['nachbarschaft'],
+    })).toEqual(expect.arrayContaining(['eine', 'für', 'mit', 'dem']));
+    expect(nonEnglishMarkers({
+      title: 'Riego para huertos', summary: 'Una aplicación que avisa a los voluntarios cuando hay que regar.',
+      category: 'Agricultura', tags: ['huerto'],
+    })).toEqual(expect.arrayContaining(['para', 'una', 'aplicación', 'los', 'que']));
+    expect(nonEnglishMarkers({
+      title: 'Leihkiste', summary: 'A neighborhood web app from Hamburg for lending drills and ladders.',
+      category: 'Community', tags: ['sharing', 'neighborhood'],
+    })).toEqual([]);
   });
 });
