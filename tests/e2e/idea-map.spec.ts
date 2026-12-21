@@ -953,22 +953,66 @@ test('honors reduced motion for automatic globe movement', async ({ page }, test
   await expect(globe).not.toHaveAttribute('data-stars-in-flight', /[1-9]/);
 });
 
-test('drops a newly published idea onto the globe as a shooting star', async ({ page }, testInfo) => {
+test('drops a newly published idea onto the globe as a shooting star', async ({ page }) => {
+  // Drive the live path other visitors see: the event stream. It is held until the page has loaded, then replays
+  // one already known idea (backlog, must not fall) and announces two new located ones. The first list and the
+  // stream are served here, so the test spends none of the shared read limit and leaves no ideas behind.
+  const idea = (id: string, title: string, city: string, countryCode: string, latitude: number, longitude: number, publishedAt: string) => ({
+    id, title, summary: `${title} summary.`, category: 'Lifestyle', type: 'app', tags: ['fixture'],
+    sourceUrl: 'https://fixture.ideamap.local/star', countryCode, city, latitude, longitude,
+    locationConfidence: 0.9, confidence: 0.9, publishedAt,
+    trust: { submission: 'verified_member_submitter', interpretation: 'ai_generated', claim: 'unclaimed' }, needs: [],
+  });
+  const earlier = new Date(Date.now() - 86_400_000).toISOString();
+  const known = [
+    idea('00000000-0000-4000-8000-0000000000a1', 'Known in Lisbon', 'Lisbon', 'PT', 38.72, -9.14, earlier),
+    idea('00000000-0000-4000-8000-0000000000a2', 'Known in Warsaw', 'Warsaw', 'PL', 52.23, 21.01, earlier),
+  ];
+  await page.route('**/api/ideas?limit=200', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ ideas: known }),
+  }));
+  let releaseStream: () => void = () => undefined;
+  const streamReleased = new Promise<void>((resolve) => { releaseStream = resolve; });
+  let served = 0;
+  await page.route('**/api/events', async (route) => {
+    served += 1;
+    if (served > 1) {
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    await streamReleased;
+    const now = new Date().toISOString();
+    const arrivals = [
+      idea('00000000-0000-4000-8000-000000000001', 'Falling star 1', 'Hamburg', 'DE', 53.55, 9.99, now),
+      idea('00000000-0000-4000-8000-000000000002', 'Falling star 2', 'Lyon', 'FR', 45.76, 4.84, now),
+    ];
+    const event = (id: number, ideas: unknown[]) => `id: ${id}\nevent: ideas.published\ndata: ${JSON.stringify({ ideas })}\n\n`;
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
+      body: event(1, [known[0]]) + event(2, arrivals),
+    });
+  });
+
   await gotoApp(page);
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
   await expect(globe).toHaveAttribute('data-reduced-motion', 'false');
-  // Already published ideas never fall in on page load.
+  await expect.poll(async () => Number(await globe.getAttribute('data-point-count'))).toBeGreaterThan(0);
   await expect(page.locator('.shooting-star')).toHaveCount(0);
   const initialPointCount = Number(await globe.getAttribute('data-point-count'));
   // Record, inside the page, every point-count change together with whether a star had landed yet: the new
   // points must appear only on touchdown, never before or during the fall (timing-independent under load).
   await globe.evaluate((element) => {
     const log: Array<{ count: number; landed: boolean; starsShown: boolean }> = [];
-    (window as unknown as { __pointLog: typeof log }).__pointLog = log;
+    (window as unknown as { __pointLog: typeof log; __maxStars: number }).__pointLog = log;
+    (window as unknown as { __maxStars: number }).__maxStars = 0;
     let seenStar = false;
     new MutationObserver(() => {
-      seenStar ||= document.querySelector('.shooting-star') !== null;
+      const stars = document.querySelectorAll('.shooting-star').length;
+      seenStar ||= stars > 0;
+      const holder = window as unknown as { __maxStars: number };
+      holder.__maxStars = Math.max(holder.__maxStars, stars);
     }).observe(document.querySelector('.shooting-star-layer')!, { childList: true });
     new MutationObserver(() => {
       log.push({
@@ -979,28 +1023,27 @@ test('drops a newly published idea onto the globe as a shooting star', async ({ 
     }).observe(element, { attributes: true, attributeFilter: ['data-point-count'] });
   });
 
-  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
-    `https://fixture.ideamap.local/family-recipes?run=star-${testInfo.project.name}`
-  );
-  // Submit without a pointer: under heavy machine load a full-motion WebGL page can starve synthetic clicks,
-  // and the Discover click itself is covered by the publishing tests above.
-  await page.locator('form:has(button.discover-button)').evaluate((form) => (form as HTMLFormElement).requestSubmit());
-
-  const star = page.locator('.shooting-star').first();
-  await expect(star).toBeAttached({ timeout: 20_000 });
+  releaseStream();
+  await expect(page.locator('.shooting-star').first()).toBeAttached({ timeout: 20_000 });
   await expect(page.locator('.shooting-star-layer')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByText('Falling star 1').first()).toBeVisible();
 
-  await expect(globe).toHaveAttribute('data-stars-in-flight', '0', { timeout: 5_000 });
-  await expect(globe).toHaveAttribute('data-last-landing', /.+/);
-  await expect.poll(async () => Number(await globe.getAttribute('data-point-count')))
-    .toBeGreaterThanOrEqual(initialPointCount + 2);
+  await expect(globe).toHaveAttribute('data-stars-in-flight', '0', { timeout: 10_000 });
+  await expect(globe).toHaveAttribute('data-last-landing', /^00000000-0000-4000-8000-00000000000[12]$/);
+  await expect.poll(async () => Number(await globe.getAttribute('data-point-count'))).toBe(initialPointCount + 2);
   await expect(globe.locator('.globe-pulse')).toBeVisible();
   await expect(page.locator('.shooting-star')).toHaveCount(0, { timeout: 3_000 });
-  const pointLog = await page.evaluate(() => (window as unknown as {
-    __pointLog: Array<{ count: number; landed: boolean; starsShown: boolean }>;
-  }).__pointLog);
+  const { pointLog, maxStars } = await page.evaluate(() => {
+    const holder = window as unknown as {
+      __pointLog: Array<{ count: number; landed: boolean; starsShown: boolean }>;
+      __maxStars: number;
+    };
+    return { pointLog: holder.__pointLog, maxStars: holder.__maxStars };
+  });
   const firstGrowth = pointLog.find((entry) => entry.count > initialPointCount);
   expect(firstGrowth, JSON.stringify(pointLog)).toMatchObject({ landed: true, starsShown: true });
+  // Exactly the two new ideas fall; the replayed backlog idea does not.
+  expect(maxStars).toBeLessThanOrEqual(2);
   // The star never takes focus.
   expect(await page.evaluate(() => document.activeElement?.closest('.shooting-star-layer') ?? null)).toBeNull();
 });

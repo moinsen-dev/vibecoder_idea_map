@@ -4,6 +4,15 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21, vormittags: **Sternschnuppe für neue Ideen, nur lokal** (Branch `claude/modest-cori-424de1`, nicht gepusht,
+nicht deployt). Eine live eintreffende Idee (Event-Stream, Einreichung, Abfrage) fällt als Sternschnuppe auf ihre Stadt-
+bzw. Landeskoordinate; Punkt und Puls erscheinen erst beim Aufschlag. Ideen auf der Rückseite tauchen am Globusrand ab,
+der Globus wird nie neu ausgerichtet, die Ebene ist `aria-hidden`, bei reduzierter Bewegung gibt es keinen Stern. Rückspiel
+des Streams und schon bekannte Ideen fallen nicht. Die erste Ideenliste wird jetzt gemischt statt ersetzt. E2E-Ports per
+`E2E_WEB_PORT`/`E2E_API_PORT` wählbar. Belege: `npm run check` grün (161 Unit-Tests), `npm run test:e2e` 55 grün /
+2 übersprungen / 1 rot; das rote (`matches complementary needs` mobil, doppelte „Family Pantry List“) scheitert genauso auf
+`e926b6d` (dort zusätzlich `machine-readable views` mobil am Lese-Limit 240/Min). Browser Desktop und Handy als Video geprüft.
+
 2026-12-21: **Fix „Complete setup“ live** (`c3fc81f`, Image `idea-map-app:develop-c3fc81f`, nur App neu gebaut, keine
 Migration). Aktive Konten mit veralteter Regel-Bestätigung sehen im Profil jetzt das Formular „Confirm and continue“
 (vorher nur bei Status `pending`, das Profil blieb leer). Geprüft: Container gesund, ausgeliefertes Bundle enthält den Fix,
