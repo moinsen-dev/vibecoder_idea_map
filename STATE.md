@@ -4,6 +4,11 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21: **Fix „Complete setup“ live** (`c3fc81f`, Image `idea-map-app:develop-c3fc81f`, nur App neu gebaut, keine
+Migration). Aktive Konten mit veralteter Regel-Bestätigung sehen im Profil jetzt das Formular „Confirm and continue“
+(vorher nur bei Status `pending`, das Profil blieb leer). Geprüft: Container gesund, ausgeliefertes Bundle enthält den Fix,
+`/`, `/api/ideas`, `/api/stats` 200. Ulis eigene Bestätigung steht noch aus.
+
 2026-12-20, 15:35: **Schema 10 (Paket 4) ist live.** Sicherung vorher `idea-map-20261220T143455Z` (Schema 9, SHA-256
 `90aaf2b4…`, auf dem Mac nachgerechnet, Integrität ok, 3 Ideen). Code per `git archive` (`666f2ca`) nach `~/idea-map`,
 Image `idea-map-app:develop-666f2ca`; `.env.production` mit `V2_PRIVACY_VERSION=privacy-2026-12-20-schema10`
