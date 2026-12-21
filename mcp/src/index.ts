@@ -20,7 +20,7 @@ const server = new McpServer(
   {
     instructions: [
       'Idea Map is a public map of concrete apps, tools, automations and experiments, each read from a public link by a local AI.',
-      'Reading (search_ideas, get_idea, map_stats) needs no sign-in.',
+      'Reading (search_ideas, get_idea, map_stats) needs no sign-in, and neither does suggest_link: it hands a public link to the operator for review before the AI reads it.',
       'To act for the user (submit links, correct, withdraw, say what an idea looks for), call sign_in: it returns a link and a code the user must open and approve in the browser; then call sign_in again to finish.',
       'Never invent facts about an idea. Never try to contact other members: introductions are double opt-in and only people send them in the browser.',
     ].join(' '),
@@ -156,6 +156,26 @@ server.registerTool('submit_links', {
     }
   }
   return results;
+}));
+
+server.registerTool('suggest_link', {
+  title: 'Suggest a link without an account',
+  description: 'Suggests one public project link without signing in. The operator reviews it first; only after approval does the local AI read the page and publish its ideas. 3 suggestions per network and day. Call again with suggestion_id to see the outcome. Signed-in members should use submit_links instead, which publishes directly.',
+  inputSchema: {
+    url: z.string().url().optional(),
+    suggestion_id: z.string().min(1).max(80).optional().describe('Check an earlier suggestion instead of sending a new one'),
+  },
+  annotations: { openWorldHint: true },
+}, ({ url, suggestion_id }) => run(async () => {
+  if (suggestion_id) {
+    const body = await client.read<{ suggestion: { status: string; processing: string | null; ideas: Array<{ id: string; title: string }> } }>(
+      `/api/suggestions/${encodeURIComponent(suggestion_id)}`,
+    );
+    return { ...body.suggestion, ideas: body.suggestion.ideas.map((idea) => ({ ...idea, url: ideaLink(idea.id) })) };
+  }
+  if (!url) throw new Error('Give a url to suggest or a suggestion_id to check.');
+  const created = await client.post<{ suggestion: { id: string; status: string } }>('/api/suggestions', { url });
+  return { ...created.suggestion, next: 'Waits for operator review. Check later with suggestion_id.' };
 }));
 
 server.registerTool('submission_status', {

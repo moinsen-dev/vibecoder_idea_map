@@ -181,6 +181,52 @@ describe('Idea Map HTTP API', () => {
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM member_limits').get()).toEqual({ count: 0 });
   });
 
+  it('stores an account-free suggestion for review without fetching it, then publishes it after approval', async () => {
+    const runtime = fixtureRuntime();
+    const created = await request(runtime.app).post('/api/suggestions')
+      .send({ url: 'https://fixture.ideamap.local/family-recipes?utm_source=e2e' })
+      .expect(202);
+    const id = created.body.suggestion.id as string;
+    expect(created.body.suggestion.status).toBe('pending');
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 0 });
+    const stored = runtime.database.raw.prepare('SELECT * FROM anonymous_suggestions').all() as Array<Record<string, unknown>>;
+    expect(stored).toHaveLength(1);
+    expect(JSON.stringify(stored)).not.toContain('127.0.0.1');
+    expect(stored[0]!.client_key).toMatch(/^[a-f0-9]{64}$/);
+
+    await request(runtime.app).post('/api/suggestions')
+      .send({ url: 'https://fixture.ideamap.local/family-recipes' })
+      .expect(409).expect(({ body }) => expect(body.error.code).toBe('DUPLICATE_SUBMISSION'));
+
+    const review = runtime.database.reviewAnonymousSuggestion(id, 'approve');
+    expect(review.outcome).toBe('approved');
+    runtime.processor.wake();
+    await runtime.processor.idle();
+    const status = await request(runtime.app).get(`/api/suggestions/${id}`).expect(200);
+    expect(status.body.suggestion).toMatchObject({ status: 'approved', processing: 'published' });
+    expect(status.body.suggestion.ideas.map((idea: { title: string }) => idea.title))
+      .toEqual(['Leftover Recipe Planner', 'Family Pantry List']);
+    const feed = await request(runtime.app).get('/api/ideas').expect(200);
+    expect(feed.body.ideas.every((idea: { trust: { submission: string } }) => (
+      idea.trust.submission === 'reviewed_anonymous_suggestion'
+    ))).toBe(true);
+    expect(runtime.database.reviewAnonymousSuggestion(id, 'reject')).toEqual({ outcome: 'not_pending' });
+  });
+
+  it('limits account-free suggestions per network and rejects them without a fetch', async () => {
+    const runtime = fixtureRuntime();
+    for (const path of ['a', 'b', 'c']) {
+      await request(runtime.app).post('/api/suggestions').send({ url: `https://example.org/${path}` }).expect(202);
+    }
+    await request(runtime.app).post('/api/suggestions').send({ url: 'https://example.org/d' })
+      .expect(429).expect(({ body }) => expect(body.error.code).toBe('RATE_LIMITED'));
+    await request(runtime.app).post('/api/suggestions').send({ url: 'not a url' }).expect(400);
+    const [first] = runtime.database.listPendingSuggestions();
+    expect(runtime.database.reviewAnonymousSuggestion(first!.id, 'reject').outcome).toBe('rejected');
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 0 });
+    await request(runtime.app).get('/api/suggestions/unknown').expect(404);
+  });
+
   it('requires exact activation policies and same-origin CSRF before account mutations', async () => {
     const runtime = fixtureRuntime();
     const pending = await getSession(runtime, 'policy-member');

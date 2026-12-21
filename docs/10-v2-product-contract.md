@@ -11,6 +11,19 @@ The dependency-ordered V2.1 trust-gate implementation and migration plan is
 mechanisms without changing this product contract and is not implementation or
 deployment evidence.
 
+## Amendment 2026-12-21: account-free suggestions with operator review
+
+The user decided on 2026-12-21 that visitors may suggest a public link without
+an account. This does not open anonymous publishing: a suggestion stores only
+the canonical URL and the pseudonymous HMAC network key, is neither fetched nor
+read by the AI, and stays invisible until the operator approves it. Approval
+queues an ordinary submission; its ideas carry the public trust label
+`reviewed_anonymous_suggestion` ("suggested without an account, approved by the
+operator"). Limits: 3 suggestions per network and day, at most 200 pending.
+Unreviewed and rejected suggestions expire after 32 days. Verified members keep
+direct publishing. "No anonymous publishing" below means no publication
+without either a verified member or an operator decision.
+
 ## Contract boundary
 
 Idea Map V2 turns the public idea radar into a verified project, collaboration,
@@ -589,7 +602,7 @@ V2 is not complete until fresh evidence proves all of the following:
 
 ## Constraints
 
-- No anonymous publishing.
+- No anonymous publishing; account-free suggestions publish only after operator approval (amendment 2026-12-21).
 - No public email, open messaging, behavioral profiling, or external analytics.
 - No paid placement inside organic ranking.
 - No third-party advertising, investment transaction, or fundraising workflow.

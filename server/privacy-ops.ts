@@ -44,6 +44,14 @@ try {
   if (command === 'archive-idea' && first) {
     finish({ archived: database.archiveIdea(first), ideaId: first });
   }
+  if (command === 'list-suggestions') {
+    finish({ suggestions: database.listPendingSuggestions() });
+  }
+  if ((command === 'approve-suggestion' || command === 'reject-suggestion') && first) {
+    const review = database.reviewAnonymousSuggestion(first, command === 'approve-suggestion' ? 'approve' : 'reject');
+    finish({ suggestionId: first, ...review, ...(review.outcome === 'approved'
+      ? { next: 'The running app picks the submission up within a minute.' } : {}) });
+  }
   if (command === 'find-actor' && first) {
     finish({ actors: database.actorsByEmail(first) });
   }
@@ -64,7 +72,7 @@ try {
   const trustResult = runTrustOperatorCommand(database, process.argv.slice(2));
   if (trustResult) finish(trustResult);
   finish({
-    error: `Usage: list-reports | list-connection-reports | resolve-connection-report <id> | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | preview-retention | run-retention | replay-rights <manifest.json> <journal.jsonl> [--apply] | ${TRUST_OPERATOR_USAGE}`,
+    error: `Usage: list-reports | list-suggestions | approve-suggestion <id> | reject-suggestion <id> | list-connection-reports | resolve-connection-report <id> | resolve-report <id> <resolved|dismissed> | archive-idea <id> | find-actor <email> | delete-actor <id> | preview-retention | run-retention | replay-rights <manifest.json> <journal.jsonl> [--apply] | ${TRUST_OPERATOR_USAGE}`,
   }, 2);
 } catch (error) {
   database?.close();

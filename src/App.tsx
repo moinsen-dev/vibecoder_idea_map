@@ -381,9 +381,33 @@ function App() {
     pollTimer.current = window.setTimeout(() => void pollSubmission(id, attempt + 1), 1000);
   }, [applyPayload, refreshMetrics]);
 
+  const suggest = async (link: URL) => {
+    setSubmission({ kind: 'processing', message: 'Sending your suggestion…' });
+    try {
+      await fetch('/api/suggestions', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url: link.toString() }),
+      }).then(readJson);
+      setUrl('');
+      setSubmission({
+        kind: 'published',
+        message: 'Thanks. Your suggestion waits for review; once approved, the local AI reads it and the idea appears on the map.',
+      });
+    } catch (error) {
+      const details = error as Error & { status?: number; body?: unknown };
+      const status = details.status ?? 0;
+      if (status === 429) setSubmission({ kind: 'limited', message: messageFrom(details.body, details.message) });
+      else if (status === 503) setSubmission({ kind: 'unavailable', message: messageFrom(details.body, 'The review queue is full. Try again later.') });
+      else setSubmission({ kind: 'error', message: details.message || 'The link could not be suggested.' });
+    }
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (account.kind !== 'member' || !account.session.canPublish) {
+    const visitor = account.kind === 'signed-out' || account.kind === 'unavailable';
+    if (!visitor && (account.kind !== 'member' || !account.session.canPublish)) {
       setAccountOpen(true);
       return;
     }
@@ -395,6 +419,11 @@ function App() {
       setSubmission({ kind: 'error', message: 'Paste a complete public http or https link.' });
       return;
     }
+    if (visitor) {
+      await suggest(parsed);
+      return;
+    }
+    if (account.kind !== 'member') return;
     setSubmission({ kind: 'processing', message: 'Reading the source and looking for concrete ideas…' });
     try {
       const payload = await fetch('/api/account/submissions', {

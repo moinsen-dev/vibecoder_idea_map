@@ -98,15 +98,20 @@ test('renders an honest empty state instead of decorative demo data', async ({ p
     .toHaveCount(3);
 });
 
-test('keeps browsing public while anonymous publishing fails closed', async ({ page }) => {
+test('lets a visitor suggest a link for review without publishing it', async ({ page }, testInfo) => {
   await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': 'anonymous' });
   await gotoApp(page);
 
   await expect(page.getByText('Just discovered')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Public idea URL' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Verified account required · Browsing stays public')).toBeVisible();
-  await page.locator('.account-button').dispatchEvent('click');
+  const field = page.getByRole('textbox', { name: 'Public idea URL' });
+  await expect(page.getByRole('button', { name: 'Suggest' })).toBeVisible({ timeout: 15_000 });
+  await expect(field).toBeEnabled();
+  await expect(page.getByText(/No account needed · Reviewed before the AI reads it/)).toBeVisible();
+  await field.fill(`https://example.org/suggested-${testInfo.project.name}`);
+  await page.getByRole('button', { name: 'Suggest' }).click();
+  await expect(page.getByRole('status')).toContainText('Your suggestion waits for review');
+  await expect(field).toHaveValue('');
+  await page.getByRole('button', { name: 'Sign in to publish directly' }).click();
   const dialog = page.getByRole('dialog', { name: 'Profile' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Sign in now' }))
@@ -128,7 +133,7 @@ test('treats the Cloudflare Access login redirect of the session probe as signed
   });
   await gotoApp(page);
 
-  await expect(page.getByRole('button', { name: 'Sign in to submit' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Suggest' })).toBeVisible({ timeout: 15_000 });
   await page.locator('.account-button').dispatchEvent('click');
   const dialog = page.getByRole('dialog', { name: 'Profile' });
   await expect(dialog.getByRole('link', { name: 'Sign in now' })).toBeVisible();

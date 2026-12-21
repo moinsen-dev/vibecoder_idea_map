@@ -53,6 +53,11 @@ export class IdeaMapClient {
     return this.request<T>(path);
   }
 
+  /** Account-free POST to a public endpoint (link suggestions for operator review). */
+  post<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>(path, { method: 'POST', body });
+  }
+
   async credentials(): Promise<Credentials | null> {
     try {
       const stored = JSON.parse(await readFile(this.credentialFile, 'utf8')) as Credentials;

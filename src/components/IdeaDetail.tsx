@@ -1,6 +1,7 @@
 import { Bot, Building2, Check, Copy, ExternalLink, Flag, HandHeart, Link2, Send, ShieldCheck, Sparkles, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AccountState, Idea, MemberOrganization } from '../types';
+import { submissionTrustLabel } from '../types';
 import { colorForType } from '../data';
 import { messageFrom, normalizeIdea, readJson, reportIdFrom } from '../api';
 import { useModalFocusTrap } from './useModalFocusTrap';
@@ -239,7 +240,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
           <p className="detail-summary">{idea.summary}</p>
 
           <section className="detail-trust" aria-label="Public trust signals">
-            <span><ShieldCheck aria-hidden="true" /><b>{idea.trust.submission === 'verified_member_submitter' ? 'Verified member submission' : 'Legacy submission'}</b><em>Identity remains private</em></span>
+            <span><ShieldCheck aria-hidden="true" /><b>{submissionTrustLabel(idea.trust.submission, 'long')}</b><em>Identity remains private</em></span>
             <span><Bot aria-hidden="true" /><b>{edited ? 'Edited by submitter' : 'AI interpretation'}</b><em>Check the original source</em></span>
             <span><UserRound aria-hidden="true" /><b>{claimLabel}</b><em>Creator claim status</em></span>
           </section>

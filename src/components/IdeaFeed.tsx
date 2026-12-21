@@ -1,5 +1,6 @@
 import { Bot, ChevronRight, GripHorizontal, ShieldCheck } from 'lucide-react';
 import type { Idea } from '../types';
+import { submissionTrustLabel } from '../types';
 import { colorForType } from '../data';
 
 interface IdeaFeedProps {
@@ -55,7 +56,7 @@ export function IdeaFeed({ ideas, latestId, onSelect }: IdeaFeedProps) {
                     <span>{idea.city ? `${idea.city}, ${countryName(idea.countryCode)}` : countryName(idea.countryCode)}</span>
                   </span>
                   <span className="idea-trust">
-                    <span><ShieldCheck aria-hidden="true" />{idea.trust.submission === 'verified_member_submitter' ? 'Verified member' : 'Legacy submission'}</span>
+                    <span><ShieldCheck aria-hidden="true" />{submissionTrustLabel(idea.trust.submission)}</span>
                     <span><Bot aria-hidden="true" />{idea.trust.interpretation === 'submitter_edited' ? 'Edited by submitter' : 'AI interpretation'}</span>
                   </span>
                 </span>

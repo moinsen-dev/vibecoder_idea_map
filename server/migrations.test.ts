@@ -30,7 +30,7 @@ function insertPublishedFixture(database: Database.Database, now: number) {
 describe('versioned database migrations', () => {
   it('records checksummed migrations, versions the schema, and separates demo data', () => {
     const database = new IdeaDatabase(':memory:', true);
-    expect(database.raw.pragma('user_version', { simple: true })).toBe(10);
+    expect(database.raw.pragma('user_version', { simple: true })).toBe(11);
     expect(database.raw.prepare('SELECT version, name FROM schema_migrations ORDER BY version').all())
       .toEqual([
         { version: 1, name: 'baseline' },
@@ -43,6 +43,7 @@ describe('versioned database migrations', () => {
         { version: 8, name: 'operator-curated-display-coordinates' },
         { version: 9, name: 'submitter-managed-ideas' },
         { version: 10, name: 'matching-connections-agent-access' },
+        { version: 11, name: 'anonymous-suggestions' },
       ]);
     expect(database.raw.prepare("SELECT COUNT(*) count FROM ideas WHERE record_kind = 'demo'").get())
       .toEqual({ count: 6 });
@@ -78,7 +79,7 @@ describe('versioned database migrations', () => {
 
     runMigrations(database, now + 1);
 
-    expect(database.pragma('user_version', { simple: true })).toBe(10);
+    expect(database.pragma('user_version', { simple: true })).toBe(11);
     expect(database.prepare('SELECT id, current_revision FROM ideas').get())
       .toEqual({ id: 'idea-1', current_revision: 1 });
     expect(database.prepare('SELECT idea_id, revision FROM idea_revisions').get())
@@ -138,7 +139,7 @@ describe('versioned database migrations', () => {
 
     runMigrations(database, now + 1);
 
-    expect(database.pragma('user_version', { simple: true })).toBe(10);
+    expect(database.pragma('user_version', { simple: true })).toBe(11);
     expect(database.prepare('SELECT submission_id, trust_gate FROM submission_accountability').get())
       .toEqual({ submission_id: 'submission-1', trust_gate: 'verified_member' });
     expect(database.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);

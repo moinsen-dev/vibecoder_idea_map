@@ -37,6 +37,12 @@ describe('privacy retention', () => {
       VALUES ('expired-limit-key', ?, ?, ?)
     `).run(old, old, old);
     database.raw.prepare("INSERT INTO inference_days (day, count) VALUES ('2026-01-01', 4)").run();
+    database.createAnonymousSuggestion('https://example.org/stale', 'example.org', 'old-suggestion-key', old);
+    const declined = database.createAnonymousSuggestion('https://example.org/declined', 'example.org', 'old-suggestion-key', old);
+    database.reviewAnonymousSuggestion(declined.id, 'reject', old);
+    const approved = database.createAnonymousSuggestion('https://example.org/approved', 'example.org', 'old-suggestion-key', old);
+    database.reviewAnonymousSuggestion(approved.id, 'approve', old);
+    const fresh = database.createAnonymousSuggestion('https://example.org/fresh', 'example.org', 'fresh-suggestion-key', now);
 
     const policy = { rejectedSubmissionDays: 30, eventDays: 30, reportDays: 90 };
     const preview = database.previewRetention(policy, now);
@@ -68,7 +74,13 @@ describe('privacy retention', () => {
       purgedHeldActorTombstones: 0,
       deletedOrphanedOrganizations: 0,
       deletedPrivacyHolds: 0,
+      deletedSuggestions: 2,
+      anonymizedSuggestions: 1,
     });
+    expect(database.getAnonymousSuggestion(fresh.id)?.status).toBe('pending');
+    expect(database.getAnonymousSuggestion(approved.id)?.submissionId).not.toBeNull();
+    expect(database.raw.prepare('SELECT client_key FROM anonymous_suggestions WHERE id = ?').get(approved.id))
+      .toEqual({ client_key: `expired:${approved.id}` });
     expect(database.listIdeas()).toHaveLength(1);
     expect(database.raw.prepare('SELECT COUNT(*) count FROM idea_revisions').get()).toEqual({ count: 1 });
     expect(database.getSubmissionRow(accepted.id)?.client_key).toBe(`expired:${accepted.id}`);

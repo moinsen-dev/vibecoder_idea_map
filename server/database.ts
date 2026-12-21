@@ -53,7 +53,7 @@ export type PublicIdea = {
   sourceDomain: string;
   publishedAt: string;
   trust: {
-    submission: 'legacy_unverified_submitter' | 'verified_member_submitter';
+    submission: 'legacy_unverified_submitter' | 'verified_member_submitter' | 'reviewed_anonymous_suggestion';
     interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
@@ -300,6 +300,51 @@ export type PrivacyHoldRecord = {
   createdAt: string;
 };
 
+/** Account-free suggestions per pseudonymous network and day, and the size of the operator review queue. */
+export const SUGGESTIONS_PER_NETWORK_PER_DAY = 3;
+export const SUGGESTION_QUEUE_LIMIT = 200;
+
+export type SuggestionStatus = 'pending' | 'approved' | 'rejected';
+
+export type AnonymousSuggestion = {
+  id: string;
+  url: string;
+  sourceDomain: string;
+  status: SuggestionStatus;
+  submissionId: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+};
+
+export type SuggestionReview =
+  | { outcome: 'approved'; suggestion: AnonymousSuggestion; submissionId: string }
+  | { outcome: 'rejected'; suggestion: AnonymousSuggestion }
+  | { outcome: 'duplicate'; suggestion: AnonymousSuggestion; submissionId: string }
+  | { outcome: 'not_pending' };
+
+type SuggestionRow = {
+  id: string;
+  canonical_url: string;
+  source_domain: string;
+  client_key: string;
+  status: SuggestionStatus;
+  submission_id: string | null;
+  created_at: number;
+  reviewed_at: number | null;
+};
+
+function toSuggestion(row: SuggestionRow): AnonymousSuggestion {
+  return {
+    id: row.id,
+    url: row.canonical_url,
+    sourceDomain: row.source_domain,
+    status: row.status,
+    submissionId: row.submission_id,
+    createdAt: new Date(row.created_at).toISOString(),
+    reviewedAt: row.reviewed_at === null ? null : new Date(row.reviewed_at).toISOString(),
+  };
+}
+
 export type RetentionResult = {
   deletedSubmissions: number;
   anonymizedPublishedSubmissions: number;
@@ -321,6 +366,8 @@ export type RetentionResult = {
   purgedHeldActorTombstones: number;
   deletedOrphanedOrganizations: number;
   deletedPrivacyHolds: number;
+  deletedSuggestions: number;
+  anonymizedSuggestions: number;
 };
 
 function toIdea(row: IdeaRow, trust: PublicIdea['trust'], needs: NeedKind[] = []): PublicIdea {
@@ -572,6 +619,70 @@ export class IdeaDatabase {
       VALUES (?, ?, ?, ?, 'queued', ?, ?)
     `).run(id, canonicalUrl, sourceDomain, clientKey, now, now);
     return this.getSubmissionRow(id)!;
+  }
+
+  /** A visitor's link suggestion; nothing is fetched until the operator approves it. */
+  createAnonymousSuggestion(canonicalUrl: string, sourceDomain: string, clientKey: string, now = Date.now()): AnonymousSuggestion {
+    const id = randomUUID();
+    this.raw.prepare(`
+      INSERT INTO anonymous_suggestions (id, canonical_url, source_domain, client_key, status, created_at)
+      VALUES (?, ?, ?, ?, 'pending', ?)
+    `).run(id, canonicalUrl, sourceDomain, clientKey, now);
+    return this.getAnonymousSuggestion(id)!;
+  }
+
+  getAnonymousSuggestion(id: string): AnonymousSuggestion | null {
+    const row = this.raw.prepare('SELECT * FROM anonymous_suggestions WHERE id = ?').get(id) as SuggestionRow | undefined;
+    return row ? toSuggestion(row) : null;
+  }
+
+  findPendingSuggestionByUrl(canonicalUrl: string): AnonymousSuggestion | null {
+    const row = this.raw.prepare(`
+      SELECT * FROM anonymous_suggestions WHERE canonical_url = ? AND status = 'pending'
+    `).get(canonicalUrl) as SuggestionRow | undefined;
+    return row ? toSuggestion(row) : null;
+  }
+
+  countRecentSuggestions(clientKey: string, since: number): number {
+    return (this.raw.prepare(`
+      SELECT COUNT(*) AS count FROM anonymous_suggestions WHERE client_key = ? AND created_at >= ?
+    `).get(clientKey, since) as { count: number }).count;
+  }
+
+  countPendingSuggestions(): number {
+    return (this.raw.prepare(`
+      SELECT COUNT(*) AS count FROM anonymous_suggestions WHERE status = 'pending'
+    `).get() as { count: number }).count;
+  }
+
+  listPendingSuggestions(): AnonymousSuggestion[] {
+    return (this.raw.prepare(`
+      SELECT * FROM anonymous_suggestions WHERE status = 'pending' ORDER BY created_at
+    `).all() as SuggestionRow[]).map(toSuggestion);
+  }
+
+  /**
+   * Operator decision on a pending suggestion. Approval queues an ordinary submission under the suggester's
+   * pseudonymous network key, so abuse signals from processing still land on that network.
+   */
+  reviewAnonymousSuggestion(id: string, decision: 'approve' | 'reject', now = Date.now()): SuggestionReview {
+    return this.raw.transaction((): SuggestionReview => {
+      const row = this.raw.prepare(`
+        SELECT * FROM anonymous_suggestions WHERE id = ? AND status = 'pending'
+      `).get(id) as SuggestionRow | undefined;
+      if (!row) return { outcome: 'not_pending' };
+      const settle = (status: SuggestionStatus, submissionId: string | null) => {
+        this.raw.prepare(`
+          UPDATE anonymous_suggestions SET status = ?, submission_id = ?, reviewed_at = ? WHERE id = ?
+        `).run(status, submissionId, now, id);
+        return this.getAnonymousSuggestion(id)!;
+      };
+      if (decision === 'reject') return { outcome: 'rejected', suggestion: settle('rejected', null) };
+      const existing = this.findSubmissionByUrl(row.canonical_url);
+      if (existing) return { outcome: 'duplicate', suggestion: settle('rejected', null), submissionId: existing.id };
+      const submission = this.createSubmission(row.canonical_url, row.source_domain, row.client_key, now);
+      return { outcome: 'approved', suggestion: settle('approved', submission.id), submissionId: submission.id };
+    })();
   }
 
   createSubmissionForActor(
@@ -1150,8 +1261,13 @@ export class IdeaDatabase {
         : claim?.status === 'revoked'
           ? 'revoked'
           : 'unclaimed';
+    const reviewedSuggestion = !verifiedMemberGate && Boolean(this.raw.prepare(`
+      SELECT 1 FROM anonymous_suggestions WHERE submission_id = ? AND status = 'approved' LIMIT 1
+    `).get(submissionId));
     return {
-      submission: verifiedMemberGate ? 'verified_member_submitter' : 'legacy_unverified_submitter',
+      submission: verifiedMemberGate
+        ? 'verified_member_submitter'
+        : reviewedSuggestion ? 'reviewed_anonymous_suggestion' : 'legacy_unverified_submitter',
       interpretation: row.interpretation ?? 'ai_generated',
       claim: claimState,
     };
@@ -1429,6 +1545,17 @@ export class IdeaDatabase {
               AND h.released_at IS NULL AND h.expires_at >= ?
           )
       `).run(now).changes;
+      // Unreviewed and rejected suggestions expire with the pseudonymous client window; approved ones keep
+      // only the link to their submission (for the public trust label) and lose the network key.
+      const deletedSuggestions = this.raw.prepare(`
+        DELETE FROM anonymous_suggestions
+        WHERE (status IN ('pending', 'rejected') AND COALESCE(reviewed_at, created_at) < ?)
+           OR (status = 'approved' AND submission_id IS NULL AND reviewed_at < ?)
+      `).run(clientCutoff, clientCutoff).changes;
+      const anonymizedSuggestions = this.raw.prepare(`
+        UPDATE anonymous_suggestions SET client_key = 'expired:' || id
+        WHERE status = 'approved' AND reviewed_at < ? AND client_key NOT LIKE 'expired:%'
+      `).run(clientCutoff).changes;
       const deletedPrivacyHolds = this.raw.prepare(`
         DELETE FROM privacy_holds
         WHERE (released_at IS NOT NULL AND released_at < ?)
@@ -1455,6 +1582,8 @@ export class IdeaDatabase {
         purgedHeldActorTombstones,
         deletedOrphanedOrganizations,
         deletedPrivacyHolds,
+        deletedSuggestions,
+        anonymizedSuggestions,
       };
     })();
   }

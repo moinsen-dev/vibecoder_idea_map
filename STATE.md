@@ -4,6 +4,17 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21, nachmittags: **Vorschläge ohne Konto, mit Prüfung** (Branch `claude/anonymous-suggestions`, nur lokal,
+nicht gemergt, nicht live; Schema 11). Uli hat Variante A gewählt. `POST /api/suggestions` speichert nur URL, Domain,
+Zeit und HMAC-Netzschlüssel (3 je Netz und Tag, höchstens 200 offen, Duplikate 409); nichts wird abgerufen oder von der
+KI gelesen, bevor der Betreiber `npm run privacy -- approve-suggestion ID` ausführt (`list-suggestions`,
+`reject-suggestion`). Freigabe legt eine normale Einreichung an, die laufende App holt sie binnen einer Minute ab;
+Vertrauensmarke `reviewed_anonymous_suggestion`. Formular für Besucher („Suggest“), MCP-Werkzeug `suggest_link`,
+`llms.txt` und OpenAPI. Datenschutztext, AGB, `docs/09`, Vertrags-Nachtrag in `docs/10`, `AGENTS.md` angepasst.
+Belege: `npm run check` grün (166 Unit-Tests), E2E 55 grün / 2 übersprungen / 1 rot (Screenshot-Protokollfehler,
+einzeln 2/2 grün), Desktop- und Handy-Screenshot geprüft. **Vor Deploy:** Sicherung, `V2_PRIVACY_VERSION` anheben,
+prüfen, ob die Cloudflare-Bot-Challenge `POST /api/suggestions` für Programme blockt (Browser geht).
+
 2026-12-21, mittags: **Englisch-Regel und Sternschnuppe live** (`176ac06`, Image `idea-map-app:develop-176ac06`, keine
 Migration). Sicherung vorher `idea-map-20261221T095931Z` (Schema 10, SHA-256 `7f96b2bf…`, auf dem Mac nachgerechnet,
 Integrität ok, 18 Ideen). Korpus-Gate: `gemma4-e2b-ax41` im Produktions-Netz zuerst 22/23 (Titel von `de-rechnungen`

@@ -181,7 +181,7 @@ describe('version-aware backups', () => {
       sha256: string; snapshotStartedAt: string; createdAt: string;
     };
 
-    expect(result.schemaVersion).toBe(10);
+    expect(result.schemaVersion).toBe(11);
     expect(result.counts).toMatchObject({
       actors: 3,
       identities: 2,

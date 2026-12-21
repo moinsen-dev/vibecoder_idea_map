@@ -636,6 +636,31 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 11,
+    name: 'anonymous-suggestions',
+    // A visitor without an account may suggest a public link. The suggestion holds only the URL and the keyed,
+    // pseudonymous network key; nothing is fetched or read by the AI until the operator approves it. Approval
+    // creates an ordinary submission, so the published idea keeps the normal provenance and revision history.
+    sql: `
+      CREATE TABLE anonymous_suggestions (
+        id TEXT PRIMARY KEY,
+        canonical_url TEXT NOT NULL,
+        source_domain TEXT NOT NULL,
+        client_key TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'approved', 'rejected')),
+        submission_id TEXT REFERENCES submissions(id) ON DELETE SET NULL,
+        created_at INTEGER NOT NULL,
+        reviewed_at INTEGER
+      );
+      CREATE UNIQUE INDEX anonymous_suggestions_one_pending
+        ON anonymous_suggestions(canonical_url) WHERE status = 'pending';
+      CREATE INDEX anonymous_suggestions_client ON anonymous_suggestions(client_key, created_at);
+      CREATE INDEX anonymous_suggestions_status ON anonymous_suggestions(status, created_at);
+      CREATE INDEX anonymous_suggestions_submission ON anonymous_suggestions(submission_id);
+    `,
+  },
 ];
 
 export const latestSchemaVersion = migrations.at(-1)?.version ?? 0;

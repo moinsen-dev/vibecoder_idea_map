@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import type { AppConfig } from './config.js';
-import { NEED_KINDS, type IdeaDatabase, type IdeaQuery, type PublicIdea } from './database.js';
+import { NEED_KINDS, SUGGESTIONS_PER_NETWORK_PER_DAY, type IdeaDatabase, type IdeaQuery, type PublicIdea } from './database.js';
 import { AppError } from './errors.js';
 import { deriveClientKey } from './ip.js';
 
@@ -59,6 +59,7 @@ function placeLabel(idea: PublicIdea): string {
 const trustText: Record<string, string> = {
   verified_member_submitter: 'Submitted by a verified member',
   legacy_unverified_submitter: 'Submitted before account verification',
+  reviewed_anonymous_suggestion: 'Suggested without an account, approved by the operator',
   ai_generated: 'Text written by the local AI from the source',
   submitter_edited: 'Text edited by the person who submitted it',
   unclaimed: 'Not claimed by its creator',
@@ -171,6 +172,10 @@ export function publicReadRouter(
       `- [RSS feed](${origin}/feed.xml): the 50 newest ideas.`,
       `- [OpenAPI description](${origin}/openapi.json)`,
       `- Human-readable page per idea: ${origin}/i/{id}`,
+      '',
+      '## Suggest a link without an account',
+      '',
+      `- POST ${origin}/api/suggestions with JSON \`{"url": "https://..."}\` suggests one public project link. No account is needed; an operator reviews it before the local AI reads the source. Poll \`GET ${origin}/api/suggestions/{id}\` for the outcome. Limit: ${SUGGESTIONS_PER_NETWORK_PER_DAY} per network and day.`,
       '',
       '## Act for a member',
       '',
@@ -375,6 +380,27 @@ function openApi(origin: string) {
         get: {
           summary: 'Totals and distributions over all published ideas',
           responses: { 200: { description: 'Statistics' } },
+        },
+      },
+      '/api/suggestions': {
+        post: {
+          summary: 'Suggest one public project link without an account; an operator reviews it before the AI reads it',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { type: 'object', required: ['url'], properties: { url: { type: 'string', format: 'uri' } } } } },
+          },
+          responses: {
+            202: { description: 'Suggestion stored as pending' },
+            409: { description: 'Already submitted or suggested' },
+            429: { description: `More than ${SUGGESTIONS_PER_NETWORK_PER_DAY} suggestions from this network today` },
+          },
+        },
+      },
+      '/api/suggestions/{id}': {
+        get: {
+          summary: 'Review and processing state of a suggestion',
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Suggestion state' }, 404: { description: 'Unknown or expired' } },
         },
       },
     },

@@ -16,6 +16,9 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
   const busy = state.kind === 'processing';
   const canPublish = account.kind === 'member' && account.session.canPublish;
   const suspended = account.kind === 'member' && account.session.account.status === 'suspended';
+  // Visitors without an account may suggest a link; an operator reviews it before the AI reads the source.
+  const canSuggest = account.kind === 'signed-out' || account.kind === 'unavailable';
+  const canSend = canPublish || canSuggest;
   const actionLabel = account.kind === 'loading'
     ? 'Checking account'
     : suspended
@@ -24,7 +27,7 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
       ? 'Complete setup'
       : account.kind === 'member'
         ? 'Discover'
-        : 'Sign in to submit';
+        : 'Suggest';
   return (
     <section className="submission-region" aria-label="Discover an idea">
       <form className="submission-form" onSubmit={onSubmit}>
@@ -35,15 +38,15 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
             type="url"
             inputMode="url"
             autoComplete="url"
-            placeholder={canPublish ? 'Paste a public project link...' : 'Activate your free account to paste a link'}
+            placeholder={canSend ? 'Paste a public project link...' : 'Activate your free account to paste a link'}
             value={url}
             onChange={(event) => onUrlChange(event.target.value)}
             required
-            disabled={busy || !canPublish}
+            disabled={busy || !canSend}
           />
-          <span className="compact-placeholder" aria-hidden="true">{canPublish ? 'Paste a link...' : 'Account needed'}</span>
+          <span className="compact-placeholder" aria-hidden="true">{canSend ? 'Paste a link...' : 'Account needed'}</span>
         </label>
-        <button className="discover-button" type={canPublish ? 'submit' : 'button'} onClick={canPublish ? undefined : onAccount} disabled={busy || account.kind === 'loading'}>
+        <button className="discover-button" type={canSend ? 'submit' : 'button'} onClick={canSend ? undefined : onAccount} disabled={busy || account.kind === 'loading'}>
           {busy ? <LoaderCircle className="spinner" aria-hidden="true" /> : null}
           <span>{busy ? 'Analyzing' : actionLabel}</span>
           {!busy ? <ArrowRight aria-hidden="true" /> : null}
@@ -54,7 +57,14 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
           ? 'Verified member submission · AI interpretation'
           : suspended
             ? 'Account paused · Browsing and rights reports stay public'
-            : 'Verified account required · Browsing stays public'}
+            : canSuggest
+              ? (
+                <>
+                  No account needed · Reviewed before the AI reads it ·{' '}
+                  <button type="button" className="inline-link" onClick={onAccount}>Sign in to publish directly</button>
+                </>
+              )
+              : 'Verified account required · Browsing stays public'}
       </p>
       <p className={`submission-message ${state.kind}`} role="status" aria-live="polite">
         {state.message}

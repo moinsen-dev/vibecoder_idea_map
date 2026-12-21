@@ -22,8 +22,10 @@ export function normalizeIdea(value: unknown): Idea | null {
     }
   })();
   const trust = asObject(item.trust);
-  const submissionTrust = text(trust?.submission) === 'verified_member_submitter'
-    ? 'verified_member_submitter'
+  const submissionValue = text(trust?.submission);
+  const submissionTrust: Idea['trust']['submission'] = submissionValue === 'verified_member_submitter'
+    || submissionValue === 'reviewed_anonymous_suggestion'
+    ? submissionValue
     : 'legacy_unverified_submitter';
   const claimValue = text(trust?.claim);
   const claimTrust: Idea['trust']['claim'] = [

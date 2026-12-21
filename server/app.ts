@@ -29,7 +29,7 @@ import {
 import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
 import { publicReadRouter } from './public-read.js';
-import { NEED_KINDS } from './database.js';
+import { NEED_KINDS, SUGGESTION_QUEUE_LIMIT, SUGGESTIONS_PER_NETWORK_PER_DAY } from './database.js';
 import { EmbeddingIndexer, FixtureEmbeddingProvider, OllamaEmbeddingProvider, type EmbeddingProvider } from './embeddings.js';
 import { CONNECTION_INTENTS, ConnectionService } from './connections.js';
 import { AgentAccess } from './agent-access.js';
@@ -46,6 +46,7 @@ export type AppDependencies = {
   startProcessor?: boolean;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const submissionBodySchema = z.object({
   url: z.string().trim().min(1).max(2048),
 }).strict();
@@ -223,7 +224,56 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   app.post('/api/submissions', async (request, response, next) => {
     try {
-      throw new AppError('AUTH_REQUIRED', 'Sign in with a verified account to submit a source.', 401);
+      throw new AppError(
+        'AUTH_REQUIRED',
+        'Sign in with a verified account to publish, or send the link to /api/suggestions for operator review.',
+        401,
+      );
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Account-free link suggestions: stored for operator review, never fetched or read by the AI before approval.
+  app.post('/api/suggestions', async (request, response, next) => {
+    try {
+      const body = submissionBodySchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
+      const url = normalizePublicUrl(body.data.url);
+      const clientKey = deriveClientKey(clientAddress(request, config.trustProxy), config.secret);
+      const now = Date.now();
+      if (database.findSubmissionByUrl(url.toString()) || database.findPendingSuggestionByUrl(url.toString())) {
+        abuse.addAbuse(clientKey, 1, now);
+        throw new AppError('DUPLICATE_SUBMISSION', 'This source has already been submitted or suggested.', 409);
+      }
+      if (database.countRecentSuggestions(clientKey, now - DAY_MS) >= SUGGESTIONS_PER_NETWORK_PER_DAY) {
+        throw new AppError('RATE_LIMITED', 'The daily suggestion limit for this network has been reached.', 429, 3600);
+      }
+      if (database.countPendingSuggestions() >= SUGGESTION_QUEUE_LIMIT) {
+        throw new AppError('QUEUE_FULL', 'The review queue is full. Try again later.', 503, 3600);
+      }
+      abuse.checkAndConsume(clientKey, now);
+      const suggestion = database.createAnonymousSuggestion(url.toString(), url.hostname, clientKey, now);
+      response.status(202).json({ suggestion: { id: suggestion.id, status: suggestion.status } });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/suggestions/:id', (request, response, next) => {
+    try {
+      const suggestion = database.getAnonymousSuggestion(String(request.params.id));
+      if (!suggestion) throw new AppError('NOT_FOUND', 'Suggestion not found.', 404);
+      const submission = suggestion.submissionId ? database.getSubmissionRow(suggestion.submissionId) : undefined;
+      const ideas = submission?.status === 'published' ? database.ideasForSubmission(submission.id) : [];
+      response.json({
+        suggestion: {
+          id: suggestion.id,
+          status: suggestion.status,
+          processing: submission?.status ?? null,
+          ideas: ideas.map((idea) => ({ id: idea.id, title: idea.title })),
+        },
+      });
     } catch (error) {
       next(error);
     }
@@ -1098,6 +1148,9 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   runRetention();
   const retentionTimer = setInterval(runRetention, 6 * 60 * 60 * 1000);
   retentionTimer.unref();
+  // Operator commands (approved suggestions, operator ingest) queue work from another process; pick it up.
+  const queueTimer = setInterval(() => processor.wake(), 60 * 1000);
+  queueTimer.unref();
   if (dependencies.startProcessor !== false) {
     processor.start();
     indexer.start();
@@ -1115,6 +1168,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     members,
     async close() {
       clearInterval(retentionTimer);
+      clearInterval(queueTimer);
       processor.stop();
       indexer.stop();
       await processor.idle();
