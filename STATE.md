@@ -4,6 +4,12 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21: **Kein Einreichungslimit mehr für @moinsen.dev live** (`5781e28`, Image `idea-map-app:develop-5781e28`,
+nur App neu gebaut, keine Migration). `.env.production` hat `UNLIMITED_SUBMITTER_DOMAINS=moinsen.dev` (Kopie vorher:
+`.env.production.pre-unlimited`). Bestätigte Konten dieser Domain überspringen Mitglieder- und Netzwerklimit;
+Warteschlange, Modell-Tagesbudget (100) und Duplikatprüfung gelten weiter. Geprüft: Container gesund, Variable im
+Container gesetzt, `/`, `/api/ideas`, `/api/stats` 200.
+
 2026-12-21: **Fix „Complete setup“ live** (`c3fc81f`, Image `idea-map-app:develop-c3fc81f`, nur App neu gebaut, keine
 Migration). Aktive Konten mit veralteter Regel-Bestätigung sehen im Profil jetzt das Formular „Confirm and continue“
 (vorher nur bei Status `pending`, das Profil blieb leer). Geprüft: Container gesund, ausgeliefertes Bundle enthält den Fix,
