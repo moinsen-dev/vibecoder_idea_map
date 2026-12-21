@@ -89,6 +89,10 @@ describe('public reading for people and agents', () => {
     expect((await request(target.app).get('/sitemap.xml').expect(200)).text).toContain(`<loc>${ORIGIN}/i/${idea.id}</loc>`);
     expect((await request(target.app).get('/feed.xml').expect(200)).text).toContain('<title>Leftover Recipe Planner</title>');
     expect((await request(target.app).get('/openapi.json').expect(200)).body.paths['/api/ideas']).toBeDefined();
+    expect(llms.text).toContain(`${ORIGIN}/skill.md`);
+    const skill = await request(target.app).get('/skill.md').expect(200).expect('Content-Type', /text\/markdown/);
+    expect(skill.text).toMatch(/^---\nname: submit-to-ideamap\n/);
+    expect((await request(target.app).get('/skills/submit-to-ideamap/SKILL.md').expect(200)).text).toBe(skill.text);
 
     const page = await request(target.app).get(`/i/${idea.id}`).set('Accept', 'text/html').expect(200);
     expect(page.text).toContain('<h1>Leftover Recipe Planner</h1>');

@@ -151,6 +151,17 @@ export function publicReadRouter(
     ].join('\n'));
   });
 
+  // The agent skill "submit-to-ideamap", served as plain Markdown so any agent can fetch and install it.
+  const skillPath = [
+    resolve(process.cwd(), 'skills', 'submit-to-ideamap', 'SKILL.md'),
+    resolve(process.cwd(), 'dist-server', 'skills', 'submit-to-ideamap', 'SKILL.md'),
+  ].find((candidate) => existsSync(candidate));
+  router.get(['/skill.md', '/skills/submit-to-ideamap/SKILL.md'], (_request, response, next) => {
+    if (!skillPath) return next(new AppError('NOT_FOUND', 'Skill not found.', 404));
+    response.type('text/markdown').setHeader('Cache-Control', 'public, max-age=300');
+    response.send(readFileSync(skillPath, 'utf8'));
+  });
+
   router.get('/llms.txt', (_request, response) => {
     const stats = database.detailedStats();
     const latest = database.searchIdeas({ limit: 20 });
@@ -179,7 +190,8 @@ export function publicReadRouter(
       '',
       '## Act for a member',
       '',
-      '- Members can let an agent manage their own ideas: the Idea Map MCP server (see the project README) signs in with a device code the member approves in the browser, then uses a personal access token on `/api/agent/*`.',
+      '- Members can let an agent manage their own ideas: the Idea Map MCP server (`npx -y ideamap-mcp`) signs in with a device code the member approves in the browser, then uses a personal access token on `/api/agent/*`.',
+      `- Agent skill that puts the current project on the map: ${origin}/skill.md (or \`npx skills add moinsen-dev/vibecoder_idea_map --skill submit-to-ideamap\`).`,
       '- Agents cannot contact other members. Introductions are double opt-in and sent by people in the browser.',
       '',
       '## Rules for citing',

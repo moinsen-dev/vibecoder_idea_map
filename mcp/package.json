@@ -1,19 +1,36 @@
 {
-  "name": "idea-map-mcp",
+  "name": "ideamap-mcp",
   "version": "0.1.0",
-  "description": "MCP server for Idea Map: read the public map and manage your own ideas after a device sign-in.",
+  "description": "MCP server for Idea Map (ideamap.moinsen.dev): search the public map, put your project links on it and manage your ideas after a device sign-in.",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "bin": {
-    "idea-map-mcp": "dist/index.js"
+    "ideamap-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist/*.js",
+    "README.md"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "idea-map",
+    "claude",
+    "agents"
+  ],
+  "homepage": "https://ideamap.moinsen.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moinsen-dev/vibecoder_idea_map.git",
+    "directory": "mcp"
   },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --test dist/*.test.js"
+    "test": "node --test dist/*.test.js",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

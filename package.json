@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "concurrently -k -n api,web -c cyan,green \"tsx watch server/index.ts\" \"vite --host 0.0.0.0\"",
-    "build": "vite build && tsc -p tsconfig.server.json && node -e \"require('node:fs').cpSync('server/data','dist-server/data',{recursive:true})\"",
+    "build": "vite build && tsc -p tsconfig.server.json && node -e \"require('node:fs').cpSync('server/data','dist-server/data',{recursive:true});require('node:fs').cpSync('skills','dist-server/skills',{recursive:true})\"",
     "start": "node dist-server/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",

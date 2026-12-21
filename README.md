@@ -128,16 +128,24 @@ files older than the policy after a fresh integrity-checked backup succeeds.
 
 ## Agents and the MCP server
 
-`mcp/` holds a stdio MCP server (`idea-map-mcp`). It reads the public map
+`mcp/` holds a stdio MCP server, packaged as `ideamap-mcp` for npm. It reads the public map
 without an account and, after a device login, manages the member's own ideas:
 submit links, edit, refresh, withdraw, restore, say what an idea looks for and
 offers, and read suggestions and contact requests. It cannot contact other
 members; people send contact requests only in the browser.
 
 ```bash
-cd mcp && npm install && npm run build
+claude mcp add -s user idea-map -- npx -y ideamap-mcp      # once the package is on npm
+cd mcp && npm install && npm run build                       # from this repo instead
 claude mcp add idea-map -- node "$PWD/dist/index.js"
 ```
+
+The agent skill `skills/submit-to-ideamap/SKILL.md` puts the current project on
+the map: it finds the public link, asks for confirmation, installs the MCP
+server if needed, signs in once and submits. It is served at `/skill.md` and
+installs with `npx skills add moinsen-dev/vibecoder_idea_map --skill submit-to-ideamap`.
+Publishing a new package version: `cd mcp && npm version patch && npm publish`
+(needs the npm account `moinsen-developer`).
 
 `IDEA_MAP_URL` (default `https://ideamap.moinsen.dev`) selects the server;
 credentials are stored with mode 0600 in `~/.config/idea-map/credentials.json`
