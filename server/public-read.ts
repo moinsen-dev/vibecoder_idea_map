@@ -59,7 +59,7 @@ function placeLabel(idea: PublicIdea): string {
 const trustText: Record<string, string> = {
   verified_member_submitter: 'Submitted by a verified member',
   legacy_unverified_submitter: 'Submitted before account verification',
-  reviewed_anonymous_suggestion: 'Suggested without an account, approved by the operator',
+  reviewed_anonymous_suggestion: 'Suggested without an account, checked by the local AI',
   ai_generated: 'Text written by the local AI from the source',
   submitter_edited: 'Text edited by the person who submitted it',
   unclaimed: 'Not claimed by its creator',
@@ -175,7 +175,7 @@ export function publicReadRouter(
       '',
       '## Suggest a link without an account',
       '',
-      `- POST ${origin}/api/suggestions with JSON \`{"url": "https://..."}\` suggests one public project link. No account is needed; an operator reviews it before the local AI reads the source. Poll \`GET ${origin}/api/suggestions/{id}\` for the outcome. Limit: ${SUGGESTIONS_PER_NETWORK_PER_DAY} per network and day.`,
+      `- POST ${origin}/api/suggestions with JSON \`{"url": "https://..."}\` suggests one public project link. No account is needed; the local AI reads it like any submission and publishes only concrete ideas. Poll \`GET ${origin}/api/suggestions/{id}\` for the outcome. Limit: ${SUGGESTIONS_PER_NETWORK_PER_DAY} per network and day.`,
       '',
       '## Act for a member',
       '',
@@ -384,7 +384,7 @@ function openApi(origin: string) {
       },
       '/api/suggestions': {
         post: {
-          summary: 'Suggest one public project link without an account; an operator reviews it before the AI reads it',
+          summary: 'Suggest one public project link without an account; the local AI reads it and publishes only concrete ideas',
           requestBody: {
             required: true,
             content: { 'application/json': { schema: { type: 'object', required: ['url'], properties: { url: { type: 'string', format: 'uri' } } } } },

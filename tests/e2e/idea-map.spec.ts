@@ -98,7 +98,7 @@ test('renders an honest empty state instead of decorative demo data', async ({ p
     .toHaveCount(3);
 });
 
-test('lets a visitor suggest a link for review without publishing it', async ({ page }, testInfo) => {
+test('lets a visitor suggest a link that the local AI reads', async ({ page }, testInfo) => {
   await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': 'anonymous' });
   await gotoApp(page);
 
@@ -106,10 +106,10 @@ test('lets a visitor suggest a link for review without publishing it', async ({ 
   const field = page.getByRole('textbox', { name: 'Public idea URL' });
   await expect(page.getByRole('button', { name: 'Suggest' })).toBeVisible({ timeout: 15_000 });
   await expect(field).toBeEnabled();
-  await expect(page.getByText(/No account needed · Reviewed before the AI reads it/)).toBeVisible();
-  await field.fill(`https://example.org/suggested-${testInfo.project.name}`);
+  await expect(page.getByText(/No account needed · Checked by the local AI/)).toBeVisible();
+  await field.fill(`https://fixture.ideamap.local/no-idea?suggested=${testInfo.project.name}`);
   await page.getByRole('button', { name: 'Suggest' }).click();
-  await expect(page.getByRole('status')).toContainText('Your suggestion waits for review');
+  await expect(page.getByRole('status')).toContainText('The local AI is reading it now');
   await expect(field).toHaveValue('');
   await page.getByRole('button', { name: 'Sign in to publish directly' }).click();
   const dialog = page.getByRole('dialog', { name: 'Profile' });

@@ -181,14 +181,13 @@ describe('Idea Map HTTP API', () => {
     expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM member_limits').get()).toEqual({ count: 0 });
   });
 
-  it('stores an account-free suggestion for review without fetching it, then publishes it after approval', async () => {
+  it('lets the local AI read an account-free suggestion at once and publishes only what it accepts', async () => {
     const runtime = fixtureRuntime();
     const created = await request(runtime.app).post('/api/suggestions')
       .send({ url: 'https://fixture.ideamap.local/family-recipes?utm_source=e2e' })
       .expect(202);
     const id = created.body.suggestion.id as string;
-    expect(created.body.suggestion.status).toBe('pending');
-    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 0 });
+    expect(created.body.suggestion.status).toBe('approved');
     const stored = runtime.database.raw.prepare('SELECT * FROM anonymous_suggestions').all() as Array<Record<string, unknown>>;
     expect(stored).toHaveLength(1);
     expect(JSON.stringify(stored)).not.toContain('127.0.0.1');
@@ -198,9 +197,6 @@ describe('Idea Map HTTP API', () => {
       .send({ url: 'https://fixture.ideamap.local/family-recipes' })
       .expect(409).expect(({ body }) => expect(body.error.code).toBe('DUPLICATE_SUBMISSION'));
 
-    const review = runtime.database.reviewAnonymousSuggestion(id, 'approve');
-    expect(review.outcome).toBe('approved');
-    runtime.processor.wake();
     await runtime.processor.idle();
     const status = await request(runtime.app).get(`/api/suggestions/${id}`).expect(200);
     expect(status.body.suggestion).toMatchObject({ status: 'approved', processing: 'published' });
@@ -211,19 +207,25 @@ describe('Idea Map HTTP API', () => {
       idea.trust.submission === 'reviewed_anonymous_suggestion'
     ))).toBe(true);
     expect(runtime.database.reviewAnonymousSuggestion(id, 'reject')).toEqual({ outcome: 'not_pending' });
+
+    // The same AI gate rejects a suggestion without a concrete idea: nothing is published.
+    const rejected = await request(runtime.app).post('/api/suggestions')
+      .send({ url: 'https://fixture.ideamap.local/no-idea' }).expect(202);
+    await runtime.processor.idle();
+    const outcome = await request(runtime.app).get(`/api/suggestions/${rejected.body.suggestion.id}`).expect(200);
+    expect(outcome.body.suggestion.ideas).toEqual([]);
+    expect(outcome.body.suggestion.processing).not.toBe('published');
   });
 
-  it('limits account-free suggestions per network and rejects them without a fetch', async () => {
+  it('limits account-free suggestions per network', async () => {
     const runtime = fixtureRuntime();
     for (const path of ['a', 'b', 'c']) {
-      await request(runtime.app).post('/api/suggestions').send({ url: `https://example.org/${path}` }).expect(202);
+      await request(runtime.app).post('/api/suggestions').send({ url: `https://fixture.ideamap.local/no-idea?s=${path}` }).expect(202);
     }
-    await request(runtime.app).post('/api/suggestions').send({ url: 'https://example.org/d' })
+    await request(runtime.app).post('/api/suggestions').send({ url: 'https://fixture.ideamap.local/no-idea?s=d' })
       .expect(429).expect(({ body }) => expect(body.error.code).toBe('RATE_LIMITED'));
     await request(runtime.app).post('/api/suggestions').send({ url: 'not a url' }).expect(400);
-    const [first] = runtime.database.listPendingSuggestions();
-    expect(runtime.database.reviewAnonymousSuggestion(first!.id, 'reject').outcome).toBe('rejected');
-    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 0 });
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM submissions').get()).toEqual({ count: 3 });
     await request(runtime.app).get('/api/suggestions/unknown').expect(404);
   });
 

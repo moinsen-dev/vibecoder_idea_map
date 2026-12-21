@@ -93,9 +93,9 @@ explicit product and privacy decision.
   Access applies only to `/api/account/*`, with JWT validation repeated at the
   origin. Direct submissions require an active member whose email is not on the
   local disposable-domain list. Visitors may suggest a link at
-  `/api/suggestions` (schema 11); a suggestion is never fetched or read by the
-  AI before the operator approves it with `npm run privacy --
-  approve-suggestion ID`. Public reports rely on the pseudonymous network limit
+  `/api/suggestions` (schema 11); a suggestion is approved on arrival and read by
+  the same local AI gate as a member submission (3 per network and day); the
+  operator can still `list-suggestions` and `reject-suggestion`. Public reports rely on the pseudonymous network limit
   and duplicate check. There is no human-verification widget (Turnstile was
   removed on 2026-12-20). Public read paths (`/api/ideas`, `/api/stats`,
   `/i/:id`, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, `/feed.xml`,

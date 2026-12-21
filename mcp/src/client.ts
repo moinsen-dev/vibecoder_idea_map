@@ -53,7 +53,7 @@ export class IdeaMapClient {
     return this.request<T>(path);
   }
 
-  /** Account-free POST to a public endpoint (link suggestions for operator review). */
+  /** Account-free POST to a public endpoint (account-free link suggestions). */
   post<T>(path: string, body: unknown): Promise<T> {
     return this.request<T>(path, { method: 'POST', body });
   }

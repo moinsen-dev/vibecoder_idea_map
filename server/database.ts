@@ -300,7 +300,7 @@ export type PrivacyHoldRecord = {
   createdAt: string;
 };
 
-/** Account-free suggestions per pseudonymous network and day, and the size of the operator review queue. */
+/** Account-free suggestions per pseudonymous network and day, and the most that may wait unreviewed. */
 export const SUGGESTIONS_PER_NETWORK_PER_DAY = 3;
 export const SUGGESTION_QUEUE_LIMIT = 200;
 
@@ -621,7 +621,7 @@ export class IdeaDatabase {
     return this.getSubmissionRow(id)!;
   }
 
-  /** A visitor's link suggestion; nothing is fetched until the operator approves it. */
+  /** A visitor's link suggestion; the app approves it at once, the operator can still reject a pending one. */
   createAnonymousSuggestion(canonicalUrl: string, sourceDomain: string, clientKey: string, now = Date.now()): AnonymousSuggestion {
     const id = randomUUID();
     this.raw.prepare(`

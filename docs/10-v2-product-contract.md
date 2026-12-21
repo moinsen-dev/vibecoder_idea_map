@@ -24,6 +24,15 @@ Unreviewed and rejected suggestions expire after 32 days. Verified members keep
 direct publishing. "No anonymous publishing" below means no publication
 without either a verified member or an operator decision.
 
+Changed on 2026-12-21 (user decision: "via AI on the AX41"): a suggestion is
+approved on arrival and goes through the same local AI gate as a member
+submission (concrete ideas only; spam, vague text and unsupported claims are
+rejected). The trust label now reads "suggested without an account, checked by
+the local AI". The operator keeps `list-suggestions`, `reject-suggestion` and
+`archive-idea`. The 3-per-network daily limit, the processing queue limit and
+the global model budget stay. This replaces the operator-decision condition
+above for suggestions.
+
 ## Contract boundary
 
 Idea Map V2 turns the public idea radar into a verified project, collaboration,
@@ -602,7 +611,7 @@ V2 is not complete until fresh evidence proves all of the following:
 
 ## Constraints
 
-- No anonymous publishing; account-free suggestions publish only after operator approval (amendment 2026-12-21).
+- No anonymous publishing beyond account-free suggestions, which publish only through the local AI gate (amendment 2026-12-21).
 - No public email, open messaging, behavioral profiling, or external analytics.
 - No paid placement inside organic ranking.
 - No third-party advertising, investment transaction, or fundraising workflow.

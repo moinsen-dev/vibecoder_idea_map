@@ -393,13 +393,13 @@ function App() {
       setUrl('');
       setSubmission({
         kind: 'published',
-        message: 'Thanks. Your suggestion waits for review; once approved, the local AI reads it and the idea appears on the map.',
+        message: 'Thanks. The local AI is reading it now; if it finds a concrete idea, it appears on the map in a few minutes.',
       });
     } catch (error) {
       const details = error as Error & { status?: number; body?: unknown };
       const status = details.status ?? 0;
       if (status === 429) setSubmission({ kind: 'limited', message: messageFrom(details.body, details.message) });
-      else if (status === 503) setSubmission({ kind: 'unavailable', message: messageFrom(details.body, 'The review queue is full. Try again later.') });
+      else if (status === 503) setSubmission({ kind: 'unavailable', message: messageFrom(details.body, 'The processing queue is full. Try again later.') });
       else setSubmission({ kind: 'error', message: details.message || 'The link could not be suggested.' });
     }
   };

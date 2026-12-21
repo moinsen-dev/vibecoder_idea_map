@@ -180,6 +180,6 @@ export interface MemberSubmission {
 /** Public wording for how an idea reached the map; never names the person. */
 export function submissionTrustLabel(value: Idea['trust']['submission'], form: 'short' | 'long' = 'short'): string {
   if (value === 'verified_member_submitter') return form === 'long' ? 'Verified member submission' : 'Verified member';
-  if (value === 'reviewed_anonymous_suggestion') return form === 'long' ? 'Suggested without account, operator approved' : 'Reviewed suggestion';
+  if (value === 'reviewed_anonymous_suggestion') return form === 'long' ? 'Suggested without account, checked by local AI' : 'AI-checked suggestion';
   return 'Legacy submission';
 }

@@ -29,7 +29,7 @@ import {
 import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
 import { publicReadRouter } from './public-read.js';
-import { NEED_KINDS, SUGGESTION_QUEUE_LIMIT, SUGGESTIONS_PER_NETWORK_PER_DAY } from './database.js';
+import { NEED_KINDS, SUGGESTIONS_PER_NETWORK_PER_DAY } from './database.js';
 import { EmbeddingIndexer, FixtureEmbeddingProvider, OllamaEmbeddingProvider, type EmbeddingProvider } from './embeddings.js';
 import { CONNECTION_INTENTS, ConnectionService } from './connections.js';
 import { AgentAccess } from './agent-access.js';
@@ -226,7 +226,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     try {
       throw new AppError(
         'AUTH_REQUIRED',
-        'Sign in with a verified account to publish, or send the link to /api/suggestions for operator review.',
+        'Sign in with a verified account to publish, or suggest the link at /api/suggestions without an account.',
         401,
       );
     } catch (error) {
@@ -234,7 +234,8 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     }
   });
 
-  // Account-free link suggestions: stored for operator review, never fetched or read by the AI before approval.
+  // Account-free link suggestions: approved at once and read by the same local AI gate as member submissions,
+  // which rejects spam, vague text and unsupported claims. The operator can still list and reject them.
   app.post('/api/suggestions', async (request, response, next) => {
     try {
       const body = submissionBodySchema.safeParse(request.body);
@@ -249,12 +250,15 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       if (database.countRecentSuggestions(clientKey, now - DAY_MS) >= SUGGESTIONS_PER_NETWORK_PER_DAY) {
         throw new AppError('RATE_LIMITED', 'The daily suggestion limit for this network has been reached.', 429, 3600);
       }
-      if (database.countPendingSuggestions() >= SUGGESTION_QUEUE_LIMIT) {
-        throw new AppError('QUEUE_FULL', 'The review queue is full. Try again later.', 503, 3600);
+      if (database.countActiveQueue() >= config.queueLimit) {
+        throw new AppError('QUEUE_FULL', 'The local processing queue is full. Try again later.', 503, 60);
       }
       abuse.checkAndConsume(clientKey, now);
       const suggestion = database.createAnonymousSuggestion(url.toString(), url.hostname, clientKey, now);
-      response.status(202).json({ suggestion: { id: suggestion.id, status: suggestion.status } });
+      const review = database.reviewAnonymousSuggestion(suggestion.id, 'approve', now);
+      processor.wake();
+      const settled = 'suggestion' in review ? review.suggestion : suggestion;
+      response.status(202).json({ suggestion: { id: settled.id, status: settled.status } });
     } catch (error) {
       next(error);
     }

@@ -1,6 +1,6 @@
 # Idea Map — Feature-Umfang „nutzbar und anziehend“
 
-Stand: 2026-12-20. Status: **Paket 1–3 gebaut und seit 2026-12-20 live** (Schema 9, Lesepfade für Agenten über Cloudflare freigegeben); **Paket 4 lokal gebaut, nicht deployt** (Schema 10, dazu lokale Embeddings und ein MCP-Server mit Geräte-Anmeldung).
+Stand: 2026-12-21. Status: **Paket 1–4 live** (Paket 1–3 seit 2026-12-20 mit Schema 9, Paket 4 seit 2026-12-20 mit Schema 10: lokale Embeddings, Suchen/Bieten, Kontaktanfragen, MCP-Server mit Geräte-Anmeldung). Danach live: Ideen nur auf Englisch, Sternschnuppe, Vorschläge ohne Konto (Schema 11, seit 2026-12-21 von der lokalen KI statt vom Betreiber geprüft).
 Grundlage: Live-Seite https://ideamap.moinsen.dev (Schema 8), `docs/01`, `docs/10`.
 
 ## Was heute nicht trägt (gemessen am 2026-12-20)

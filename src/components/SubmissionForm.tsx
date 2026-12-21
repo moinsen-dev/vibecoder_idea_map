@@ -16,7 +16,7 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
   const busy = state.kind === 'processing';
   const canPublish = account.kind === 'member' && account.session.canPublish;
   const suspended = account.kind === 'member' && account.session.account.status === 'suspended';
-  // Visitors without an account may suggest a link; an operator reviews it before the AI reads the source.
+  // Visitors without an account may suggest a link; the local AI reads it like a member submission.
   const canSuggest = account.kind === 'signed-out' || account.kind === 'unavailable';
   const canSend = canPublish || canSuggest;
   const actionLabel = account.kind === 'loading'
@@ -60,7 +60,7 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
             : canSuggest
               ? (
                 <>
-                  No account needed · Reviewed before the AI reads it ·{' '}
+                  No account needed · Checked by the local AI ·{' '}
                   <button type="button" className="inline-link" onClick={onAccount}>Sign in to publish directly</button>
                 </>
               )
