@@ -16,10 +16,18 @@ import {
   sampleAngularVelocity,
   type GlobeVector,
 } from '../globe-physics';
+import { SHOOTING_STAR, fallProgress, landingTarget, starStart } from '../shooting-star';
+
+/** Ideas that just arrived live; `seq` changes once per arrival so repeated ids still count as a new event. */
+export interface IdeaArrival {
+  ids: string[];
+  seq: number;
+}
 
 interface IdeaGlobeProps {
   ideas: Idea[];
   latestId: string | null;
+  arrival?: IdeaArrival | null;
   onSelectIdea?: (id: string) => void;
   children?: ReactNode;
 }
@@ -130,6 +138,18 @@ function arcCollection(ideas: Idea[]): FeatureCollection<LineString> {
   return { type: 'FeatureCollection', features };
 }
 
+function createShootingStar(color: string): HTMLDivElement {
+  const element = document.createElement('div');
+  element.className = 'shooting-star';
+  element.style.setProperty('--star-color', color);
+  const tail = document.createElement('span');
+  tail.className = 'shooting-star-tail';
+  const head = document.createElement('i');
+  head.className = 'shooting-star-head';
+  element.append(tail, head);
+  return element;
+}
+
 function createPulseElement(): HTMLDivElement {
   const element = document.createElement('div');
   element.className = 'globe-pulse';
@@ -139,17 +159,31 @@ function createPulseElement(): HTMLDivElement {
   return element;
 }
 
-export function IdeaGlobe({ ideas, latestId, onSelectIdea, children }: IdeaGlobeProps) {
+export function IdeaGlobe({ ideas, latestId, arrival = null, onSelectIdea, children }: IdeaGlobeProps) {
   const selectRef = useRef(onSelectIdea);
   selectRef.current = onSelectIdea;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const pulseRef = useRef<Marker | null>(null);
   const starfieldRef = useRef<HTMLDivElement>(null);
+  const starLayerRef = useRef<HTMLDivElement>(null);
+  const ideasRef = useRef(ideas);
+  ideasRef.current = ideas;
+  const flightCancelsRef = useRef(new Set<() => void>());
   const [ready, setReady] = useState(false);
   const [interacted, setInteracted] = useState(false);
-  const points = useMemo(() => pointCollection(ideas), [ideas]);
-  const arcs = useMemo(() => arcCollection(ideas), [ideas]);
+  // Ideas whose star is still falling: their point (and arc) appears only when the star touches down.
+  const [inFlight, setInFlight] = useState<ReadonlySet<string>>(() => new Set());
+  const [handledArrivalSeq, setHandledArrivalSeq] = useState<number | null>(null);
+  const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // An arrival not yet launched is already held back, so its point never flashes up for a frame before the star.
+  const pendingArrival = arrival && ready && !reduceMotion && arrival.seq !== handledArrivalSeq ? arrival.ids : null;
+  const groundedIdeas = useMemo(() => {
+    if (!inFlight.size && !pendingArrival) return ideas;
+    return ideas.filter((idea) => !inFlight.has(idea.id) && !pendingArrival?.includes(idea.id));
+  }, [ideas, inFlight, pendingArrival]);
+  const points = useMemo(() => pointCollection(groundedIdeas), [groundedIdeas]);
+  const arcs = useMemo(() => arcCollection(groundedIdeas), [groundedIdeas]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -452,7 +486,10 @@ export function IdeaGlobe({ ideas, latestId, onSelectIdea, children }: IdeaGlobe
     container.addEventListener('pointercancel', cancelPointerRotation);
     container.addEventListener('wheel', pauseForWheelZoom, { passive: true });
 
+    const flightCancels = flightCancelsRef.current;
     return () => {
+      flightCancels.forEach((cancel) => cancel());
+      flightCancels.clear();
       cancelAnimationFrame(animationFrame);
       window.clearTimeout(resumeTimer);
       pulseRef.current?.remove();
@@ -479,10 +516,102 @@ export function IdeaGlobe({ ideas, latestId, onSelectIdea, children }: IdeaGlobe
     (map.getSource('arcs') as GeoJSONSource | undefined)?.setData(arcs);
   }, [arcs, ready]);
 
+  // A newly published idea falls from the sky as a shooting star and lands where it came from. Decorative only:
+  // nothing here is focusable or announced, the globe is never recentered, and reduced motion skips it entirely.
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    const layer = starLayerRef.current;
+    if (!arrival || handledArrivalSeq === arrival.seq) return;
+    setHandledArrivalSeq(arrival.seq);
+    if (!map || !ready || !container || !layer) return;
+    if (reduceMotion || !container.clientWidth || !container.clientHeight) return;
+    const landings = arrival.ids.flatMap((id) => {
+      const idea = ideasRef.current.find((candidate) => candidate.id === id);
+      const coordinate = idea ? ideaCoordinate(idea) : null;
+      return idea && coordinate ? [{ idea, coordinate }] : [];
+    });
+    if (!landings.length) return;
+    const cancels = flightCancelsRef.current;
+    const setFlying = (id: string, flying: boolean) => setInFlight((current) => {
+      if (current.has(id) === flying) return current;
+      const next = new Set(current);
+      if (flying) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    const writeCount = (delta: number) => {
+      container.dataset.starsInFlight = String(Math.max(0, Number(container.dataset.starsInFlight ?? 0) + delta));
+    };
+
+    landings.forEach(({ idea, coordinate }, index) => {
+      setFlying(idea.id, true);
+      writeCount(1);
+      let frame = 0;
+      let launchTimer = 0;
+      let finishTimer = 0;
+      let star: HTMLDivElement | null = null;
+      let settled = false;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        setFlying(idea.id, false);
+        writeCount(-1);
+        container.dataset.lastLanding = idea.id;
+      };
+      // Ends this flight at any stage (normal finish or unmount); the idea's point is always released.
+      const finish = () => {
+        window.clearTimeout(launchTimer);
+        window.clearTimeout(finishTimer);
+        cancelAnimationFrame(frame);
+        star?.remove();
+        star = null;
+        settle();
+        cancels.delete(finish);
+      };
+      const launch = () => {
+        star = createShootingStar(colorForType(idea.type));
+        const tail = star.firstElementChild as HTMLElement;
+        layer.append(star);
+        const startedAt = performance.now();
+        let origin: { x: number; y: number } | null = null;
+        const step = (now: number) => {
+          if (!star) return;
+          const center = map.getCenter();
+          const { coordinate: aim, behindGlobe } = landingTarget([center.lng, center.lat], coordinate);
+          const projected = map.project(aim);
+          const mapBox = container.getBoundingClientRect();
+          const layerBox = layer.getBoundingClientRect();
+          const target = { x: projected.x + mapBox.left - layerBox.left, y: projected.y + mapBox.top - layerBox.top };
+          origin ??= starStart(target, layerBox.width);
+          const elapsed = now - startedAt;
+          const progress = fallProgress(elapsed);
+          const x = origin.x + (target.x - origin.x) * progress;
+          const y = origin.y + (target.y - origin.y) * progress;
+          const angle = Math.atan2(target.y - origin.y, target.x - origin.x);
+          star.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${angle.toFixed(4)}rad)`;
+          tail.style.transform = `scaleX(${(0.3 + 0.7 * Math.min(1, progress * 1.6)).toFixed(3)})`;
+          if (behindGlobe) star.style.opacity = String(Math.max(0, Math.min(1, (1 - progress) / 0.25)));
+          if (elapsed < SHOOTING_STAR.fallMs) {
+            frame = requestAnimationFrame(step);
+            return;
+          }
+          star.classList.add(behindGlobe ? 'is-hidden' : 'is-landed');
+          settle();
+          finishTimer = window.setTimeout(finish, 900);
+        };
+        frame = requestAnimationFrame(step);
+      };
+      cancels.add(finish);
+      launchTimer = window.setTimeout(launch, index * SHOOTING_STAR.staggerMs);
+    });
+  }, [arrival, handledArrivalSeq, ready, reduceMotion]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !latestId) return;
-    const latest = ideas.find((idea) => idea.id === latestId);
+    // Only a grounded idea pulses: one whose star is still falling gets its pulse on touchdown.
+    const latest = groundedIdeas.find((idea) => idea.id === latestId);
     const coordinates = latest ? ideaCoordinate(latest) : null;
     pulseRef.current?.remove();
     pulseRef.current = null;
@@ -500,7 +629,7 @@ export function IdeaGlobe({ ideas, latestId, onSelectIdea, children }: IdeaGlobe
       }
     }, 10_000);
     return () => window.clearTimeout(timer);
-  }, [ideas, latestId, ready]);
+  }, [groundedIdeas, latestId, ready]);
 
   return (
     <section className="globe-stage" aria-label="Interactive live world view" id="live">
@@ -516,6 +645,7 @@ export function IdeaGlobe({ ideas, latestId, onSelectIdea, children }: IdeaGlobe
         data-arc-count={String(arcs.features.length)}
         onPointerDownCapture={() => setInteracted(true)}
       />
+      <div ref={starLayerRef} className="shooting-star-layer" aria-hidden="true" />
       <p className="globe-help">Drag to spin · Scroll to zoom · Click a point</p>
       {children}
     </section>

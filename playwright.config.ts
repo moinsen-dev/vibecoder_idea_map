@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Parallel worktrees can pick their own ports: E2E_WEB_PORT=45273 E2E_API_PORT=43100 npm run test:e2e
+const webPort = Number(process.env.E2E_WEB_PORT ?? 45173);
+const apiPort = Number(process.env.E2E_API_PORT ?? 43000);
+process.env.E2E_WEB_PORT = String(webPort);
+process.env.E2E_API_PORT = String(apiPort);
+const origin = `http://127.0.0.1:${webPort}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -7,13 +14,13 @@ export default defineConfig({
   retries: 0,
   timeout: 45_000,
   use: {
-    baseURL: 'http://127.0.0.1:45173',
+    baseURL: origin,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
   webServer: {
-    command: 'PORT=43000 VITE_API_PORT=43000 VITE_DEV_PORT=45173 IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 AUTH_MODE=fixture PUBLIC_ORIGIN=http://127.0.0.1:45173 V2_TERMS_VERSION=terms-v2.1-e2e V2_PRIVACY_VERSION=privacy-v2.1-e2e V2_ADULT_VERSION=adult-v2.1-e2e DATABASE_PATH=:memory: HOURLY_LIMIT=100 DAILY_LIMIT=100 npm run dev',
-    url: 'http://127.0.0.1:45173/api/health',
+    command: `PORT=${apiPort} VITE_API_PORT=${apiPort} VITE_DEV_PORT=${webPort} IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 AUTH_MODE=fixture PUBLIC_ORIGIN=${origin} V2_TERMS_VERSION=terms-v2.1-e2e V2_PRIVACY_VERSION=privacy-v2.1-e2e V2_ADULT_VERSION=adult-v2.1-e2e DATABASE_PATH=:memory: HOURLY_LIMIT=100 DAILY_LIMIT=100 npm run dev`,
+    url: `${origin}/api/health`,
     timeout: 120_000,
     reuseExistingServer: false
   },

@@ -3,7 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { Header } from './components/Header';
 import { AccountPanel } from './components/AccountPanel';
 import { SubmissionForm } from './components/SubmissionForm';
-import { IdeaGlobe } from './components/IdeaGlobe';
+import { IdeaGlobe, type IdeaArrival } from './components/IdeaGlobe';
 import { IdeaFeed } from './components/IdeaFeed';
 import { Metrics } from './components/Metrics';
 import { IdeaDetail } from './components/IdeaDetail';
@@ -23,6 +23,8 @@ import type { AccountSession, AccountState, AppView, ExploreFilter, Idea, IdeaTy
 const finalStatuses = new Set(['published', 'publish', 'rejected', 'reject', 'unreadable', 'insufficient_content', 'failed', 'error']);
 
 const FEED_LIMIT = 200;
+/** Ideas published before the page opened are history, not arrivals; the grace absorbs server/client clock skew. */
+const ARRIVAL_CLOCK_GRACE_MS = 120_000;
 
 /** The product views own a path each, so every screen and every filtered list can be linked and shared. */
 function viewFromPath(pathname: string): AppView {
@@ -103,6 +105,12 @@ function App() {
     ideasToday: 0,
   });
   const [latestId, setLatestId] = useState<string | null>(null);
+  const [arrival, setArrival] = useState<IdeaArrival | null>(null);
+  // Ids already on the map; only ideas outside this set count as a live arrival (no star for re-sent or reloaded ones).
+  const knownIdeaIds = useRef(new Set<string>());
+  // The event stream replays its backlog on connect; nothing counts as an arrival until the first list has loaded.
+  const arrivalsOpen = useRef(false);
+  const pageOpenedAt = useRef(Date.now());
   const [submission, setSubmission] = useState<SubmissionState>({ kind: 'idle', message: '' });
   const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
   const [account, setAccount] = useState<AccountState>({ kind: 'loading' });
@@ -113,13 +121,24 @@ function App() {
   const applyPayload = useCallback((payload: unknown) => {
     const incoming = extractIdeas(payload);
     if (incoming.length) {
+      const fresh = incoming
+        .filter((idea) => arrivalsOpen.current
+          && !knownIdeaIds.current.has(idea.id)
+          && !(Date.parse(idea.publishedAt) < pageOpenedAt.current - ARRIVAL_CLOCK_GRACE_MS))
+        .map((idea) => idea.id);
+      incoming.forEach((idea) => knownIdeaIds.current.add(idea.id));
       setIdeas((current) => mergeIdeas(current, incoming));
       setLatestId(incoming[0].id);
+      if (fresh.length) setArrival((previous) => ({ ids: fresh, seq: (previous?.seq ?? 0) + 1 }));
     }
     const nextMetrics = extractMetrics(payload);
     if (nextMetrics) setMetrics(nextMetrics);
     return incoming;
   }, []);
+
+  useEffect(() => {
+    ideas.forEach((idea) => knownIdeaIds.current.add(idea.id));
+  }, [ideas]);
 
   const visibleIdeas = useMemo(
     () => (hiddenTypes.size ? ideas.filter((idea) => !hiddenTypes.has(idea.type)) : ideas),
@@ -192,13 +211,21 @@ function App() {
   useEffect(() => {
     if (!isProductPage) return;
     let cancelled = false;
-    Promise.allSettled([fetch(`/api/ideas?limit=${FEED_LIMIT}`).then(readJson), fetch('/api/stats').then(readJson)])
+    const ideasRequest = fetch(`/api/ideas?limit=${FEED_LIMIT}`)
+      .then(readJson)
+      .then((value) => {
+        extractIdeas(value).forEach((idea) => knownIdeaIds.current.add(idea.id));
+        return value;
+      })
+      .finally(() => { arrivalsOpen.current = true; });
+    Promise.allSettled([ideasRequest, fetch('/api/stats').then(readJson)])
       .then(([ideasResult, metricsResult]) => {
         if (cancelled) return;
         if (ideasResult.status === 'fulfilled') {
           const loaded = extractIdeas(ideasResult.value);
-          setIdeas(loaded);
-          setLatestId(loaded[0]?.id ?? null);
+          // Keep ideas that arrived live while this first request was still in flight.
+          setIdeas((current) => mergeIdeas(current, loaded));
+          setLatestId((current) => current ?? loaded[0]?.id ?? null);
         }
         if (metricsResult.status === 'fulfilled') {
           const loaded = extractMetrics(metricsResult.value);
@@ -464,7 +491,7 @@ function App() {
               </p>
             </SubmissionForm>
             <div className="live-grid">
-              <IdeaGlobe ideas={visibleIdeas} latestId={latestId} onSelectIdea={selectIdeaById}>
+              <IdeaGlobe ideas={visibleIdeas} latestId={latestId} arrival={arrival} onSelectIdea={selectIdeaById}>
                 <GlobeLegend
                   stats={stats}
                   hidden={hiddenTypes}

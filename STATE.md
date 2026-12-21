@@ -4,6 +4,19 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21, vormittags: **Sternschnuppe für neue Ideen** (Branch `claude/modest-cori-424de1`, in `develop` gemergt, nicht deployt). Eine live eintreffende Idee (Event-Stream, Einreichung, Abfrage) fällt als Sternschnuppe auf ihre Stadt-
+bzw. Landeskoordinate; Punkt und Puls erscheinen erst beim Aufschlag. Ideen auf der Rückseite tauchen am Globusrand ab,
+der Globus wird nie neu ausgerichtet, die Ebene ist `aria-hidden`, bei reduzierter Bewegung gibt es keinen Stern. Rückspiel
+des Streams und schon bekannte Ideen fallen nicht. Die erste Ideenliste wird jetzt gemischt statt ersetzt. E2E-Ports per
+`E2E_WEB_PORT`/`E2E_API_PORT` wählbar. Belege: `npm run check` grün (161 Unit-Tests), `npm run test:e2e` 55 grün /
+2 übersprungen / 1 rot; das rote (`matches complementary needs` mobil, doppelte „Family Pantry List“) scheitert genauso auf
+`e926b6d` (dort zusätzlich `machine-readable views` mobil am Lese-Limit 240/Min). Browser Desktop und Handy als Video geprüft.
+
+2026-12-21: **Nur noch Englisch** (Branch `claude/affectionate-vaughan-aff943`, `58c4401`, in `develop` gemergt, nicht
+deployt): Titel und Texte jeder Idee kommen englisch heraus, egal in welcher Sprache die Quelle ist; Mac-Modell 23/23.
+**Vor einem Deploy:** Korpus mit `gemma4-e2b-ax41` in der Docker-Topologie; danach umkreis, KMU, Kinpal, Secretariat,
+TesterPayKit und Kajuto neu einlesen lassen (Sprache bzw. Land).
+
 2026-12-21: **9 eigene Projekte per MCP eingereicht** (eigenes Konto auf moinsen.dev), alle veröffentlicht, 16 Ideen: Liva,
 Secretariat (3), TesterPayKit, Kajuto, Adventurist, TinIdeas (3, davon 2 Beispielideen der Landingpage: „Neighbourhood
 tool library“, „ShelfMind“, beide danach zurückgezogen), umkreis, KMU (3), Kinpal. Offen: umkreis, KMU, Kinpal auf Deutsch; Secretariat, TesterPayKit
