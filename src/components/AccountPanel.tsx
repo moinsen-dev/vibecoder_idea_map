@@ -87,7 +87,9 @@ export function AccountPanel({
       const activated = extractAccountSession(payload);
       if (!activated) throw new Error('The account session could not be refreshed.');
       onSession(activated);
-      setMessage('Account activated. You can now submit public project links.');
+      setMessage(session.account.status === 'pending'
+        ? 'Account activated. You can now submit public project links.'
+        : 'Confirmed. You can submit public project links again.');
     } catch (error) {
       const details = error as Error & { body?: unknown };
       setMessage(messageFrom(details.body, details.message || 'The account could not be activated.'));
@@ -185,9 +187,11 @@ export function AccountPanel({
               <span className="account-verified-state"><ShieldCheck aria-hidden="true" />Email confirmed</span>
             </div>
 
-            {session.account.status === 'pending' ? (
+            {session.account.status === 'pending' || (session.account.status === 'active' && !session.canPublish) ? (
               <form className="activation-form" onSubmit={activate}>
-                <p>Complete this one-time setup before publishing. Each confirmation is versioned and recorded separately.</p>
+                <p>{session.account.status === 'pending'
+                  ? 'Complete this one-time setup before publishing. Each confirmation is versioned and recorded separately.'
+                  : 'Our terms or privacy notice changed. Confirm the current versions to keep publishing. Each confirmation is versioned and recorded separately.'}</p>
                 <label><input type="checkbox" checked={terms} onChange={(event) => setTerms(event.target.checked)} />
                   <span>I accept the <a href="/nutzungsbedingungen" target="_blank" rel="noopener">terms of use</a>.</span>
                 </label>
@@ -198,7 +202,7 @@ export function AccountPanel({
                   <span>I confirm that I am at least 18 years old.</span>
                 </label>
                 <button className="account-primary" type="submit" disabled={busy || !terms || !privacy || !adult} aria-describedby="activation-hint">
-                  {busy ? 'Activating…' : 'Activate account'}
+                  {busy ? 'Saving…' : session.account.status === 'pending' ? 'Activate account' : 'Confirm and continue'}
                 </button>
                 {!terms || !privacy || !adult ? <small className="activation-hint" id="activation-hint">Tick all three boxes to activate your account.</small> : null}
               </form>

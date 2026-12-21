@@ -264,6 +264,37 @@ test('activates a new verified account with current policies', async ({ page }, 
   await expect(page.getByRole('button', { name: 'Discover' })).toBeEnabled();
 });
 
+test('lets an active member confirm a changed privacy notice from the profile', async ({ page }, testInfo) => {
+  const actor = `reconsent-${testInfo.project.name}`;
+  await page.setExtraHTTPHeaders({ 'X-Idea-Map-Fixture-Actor': actor });
+  await fixtureMember(page, actor);
+  let stale = true;
+  await page.route('**/api/account/session', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (stale && body.session) {
+      body.session.policies.privacy = false;
+      body.session.canPublish = false;
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await gotoApp(page);
+  const setup = page.getByRole('button', { name: 'Complete setup' });
+  await expect(setup).toBeVisible({ timeout: 15_000 });
+  await setup.dispatchEvent('click');
+  const dialog = page.getByRole('dialog', { name: 'Profile' });
+  await expect(dialog.getByText(/terms or privacy notice changed/i)).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: /terms of use/i })).toBeChecked();
+  const privacy = dialog.getByRole('checkbox', { name: /privacy notice/i });
+  await expect(privacy).not.toBeChecked();
+  await privacy.dispatchEvent('click');
+  stale = false;
+  await dialog.getByRole('button', { name: 'Confirm and continue' }).dispatchEvent('click');
+  await expect(dialog.getByText('Confirmed. You can submit public project links again.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close profile' }).dispatchEvent('click');
+  await expect(page.getByRole('button', { name: 'Discover' })).toBeEnabled();
+});
+
 test('deletes private account data through a deliberate two-step action', async ({ page }) => {
   await gotoApp(page);
   await expect(page.locator('.account-button')).toContainText('Profile', { timeout: 15_000 });
