@@ -6,7 +6,7 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 2026-12-21: **9 eigene Projekte per MCP eingereicht** (eigenes Konto auf moinsen.dev), alle veröffentlicht, 16 Ideen: Liva,
 Secretariat (3), TesterPayKit, Kajuto, Adventurist, TinIdeas (3, davon 2 Beispielideen der Landingpage: „Neighbourhood
-tool library“, „ShelfMind“), umkreis, KMU (3), Kinpal. Offen: umkreis, KMU, Kinpal auf Deutsch; Secretariat, TesterPayKit
+tool library“, „ShelfMind“, beide danach zurückgezogen), umkreis, KMU (3), Kinpal. Offen: umkreis, KMU, Kinpal auf Deutsch; Secretariat, TesterPayKit
 und Kajuto mit Land US; keine Bedarfe gesetzt.
 
 2026-12-21: **Kein Einreichungslimit mehr für @moinsen.dev live** (`5781e28`, Image `idea-map-app:develop-5781e28`,
