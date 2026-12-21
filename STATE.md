@@ -4,7 +4,17 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
-2026-12-21, vormittags: **Sternschnuppe für neue Ideen** (Branch `claude/modest-cori-424de1`, in `develop` gemergt, nicht deployt). Eine live eintreffende Idee (Event-Stream, Einreichung, Abfrage) fällt als Sternschnuppe auf ihre Stadt-
+2026-12-21, mittags: **Englisch-Regel und Sternschnuppe live** (`176ac06`, Image `idea-map-app:develop-176ac06`, keine
+Migration). Sicherung vorher `idea-map-20261221T095931Z` (Schema 10, SHA-256 `7f96b2bf…`, auf dem Mac nachgerechnet,
+Integrität ok, 18 Ideen). Korpus-Gate: `gemma4-e2b-ax41` im Produktions-Netz zuerst 22/23 (Titel von `de-rechnungen`
+blieb deutsch), nach geschärfter Titelregel 23/23; `qwen3.5:4b-mlx` auf dem Mac ebenfalls 23/23. Danach: Container
+gesund, Schema 10, Integrität ok, 18 Ideen, `/`, `/api/ideas`, `/api/stats`, `/llms.txt` 200, Bundle enthält die
+Sternschnuppe. Lese-Grenze jetzt per `READ_LIMIT_PER_MINUTE` (Standard 240). **Offen:** umkreis, KMU, Kinpal (deutsch)
+und Secretariat, TesterPayKit, Kajuto (Land US) per `refresh_idea` neu einlesen. Git: `develop` per Force-Push ab
+`e926b6d` umgeschrieben, damit die Konto-Adresse aus `STATE.md` und `server/api.test.ts` verschwindet; sie bleibt
+als Autor-Adresse in allen Commits sichtbar (Git-Konfiguration).
+
+2026-12-21, vormittags: **Sternschnuppe für neue Ideen** (Branch `claude/modest-cori-424de1`, in `develop` gemergt, seit 21.12. mittags live). Eine live eintreffende Idee (Event-Stream, Einreichung, Abfrage) fällt als Sternschnuppe auf ihre Stadt-
 bzw. Landeskoordinate; Punkt und Puls erscheinen erst beim Aufschlag. Ideen auf der Rückseite tauchen am Globusrand ab,
 der Globus wird nie neu ausgerichtet, die Ebene ist `aria-hidden`, bei reduzierter Bewegung gibt es keinen Stern. Rückspiel
 des Streams und schon bekannte Ideen fallen nicht. Die erste Ideenliste wird jetzt gemischt statt ersetzt. E2E-Ports per
@@ -12,8 +22,8 @@ des Streams und schon bekannte Ideen fallen nicht. Die erste Ideenliste wird jet
 2 übersprungen / 1 rot; das rote (`matches complementary needs` mobil, doppelte „Family Pantry List“) scheitert genauso auf
 `e926b6d` (dort zusätzlich `machine-readable views` mobil am Lese-Limit 240/Min). Browser Desktop und Handy als Video geprüft.
 
-2026-12-21: **Nur noch Englisch** (Branch `claude/affectionate-vaughan-aff943`, `58c4401`, in `develop` gemergt, nicht
-deployt): Titel und Texte jeder Idee kommen englisch heraus, egal in welcher Sprache die Quelle ist; Mac-Modell 23/23.
+2026-12-21: **Nur noch Englisch** (Branch `claude/affectionate-vaughan-aff943`, `58c4401`, in `develop` gemergt, live
+seit 21.12. mittags): Titel und Texte jeder Idee kommen englisch heraus, egal in welcher Sprache die Quelle ist; Mac-Modell 23/23.
 **Vor einem Deploy:** Korpus mit `gemma4-e2b-ax41` in der Docker-Topologie; danach umkreis, KMU, Kinpal, Secretariat,
 TesterPayKit und Kajuto neu einlesen lassen (Sprache bzw. Land).
 
