@@ -110,6 +110,19 @@ main { min-height: calc(100vh - 74px); }
 .globe-pulse i { position: absolute; inset: 50%; width: 15px; height: 15px; margin: -7.5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px 5px rgba(206,255,40,.72), 0 0 30px 15px rgba(206,255,40,.24); }
 .globe-pulse b { position: absolute; inset: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: white; }
 
+/* A newly published idea falls in as a shooting star; purely decorative and skipped under reduced motion. */
+.shooting-star-layer { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+.shooting-star { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform, opacity; }
+.shooting-star-tail { position: absolute; right: 0; top: -1.5px; width: 170px; height: 3px; border-radius: 3px; transform-origin: 100% 50%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--star-color) 35%, transparent) 55%, color-mix(in srgb, var(--star-color) 85%, white)); filter: drop-shadow(0 0 4px var(--star-color)); transition: opacity .25s ease-out; }
+.shooting-star-head { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: white; box-shadow: 0 0 6px 2px var(--star-color), 0 0 18px 7px color-mix(in srgb, var(--star-color) 45%, transparent); }
+.shooting-star.is-landed .shooting-star-tail, .shooting-star.is-hidden .shooting-star-tail { opacity: 0; }
+.shooting-star.is-landed .shooting-star-head { animation: star-impact .85s ease-out forwards; }
+@keyframes star-impact {
+  0% { transform: scale(1); opacity: 1; }
+  25% { transform: scale(2.6); opacity: .95; }
+  100% { transform: scale(7); opacity: 0; box-shadow: 0 0 2px 1px var(--star-color), 0 0 10px 3px transparent; }
+}
+
 .desktop-feed-status { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 12px; padding: 0 26px; border-bottom: 0; color: var(--lime); font-size: 15px; min-width: 0; }
 .desktop-feed-status svg { width: 21px; flex: 0 0 auto; }
 .desktop-feed-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -971,6 +984,7 @@ main { min-height: calc(100vh - 74px); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .globe-pulse::before, .globe-pulse::after, .globe-pulse span { animation: none; transform: scale(2.2); opacity: .45; }
+  .shooting-star-layer { display: none; }
 }
 
 /* Live intro, legend and clickable points */

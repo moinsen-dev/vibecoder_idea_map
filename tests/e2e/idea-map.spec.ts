@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 
-const ORIGIN = 'http://127.0.0.1:45173';
+const ORIGIN = `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 45173}`;
+const API_ORIGIN = `http://127.0.0.1:${process.env.E2E_API_PORT ?? 43000}`;
 
 async function gotoApp(page: Page, path = '/') {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
@@ -688,7 +689,7 @@ test('serves public machine-readable views without a browser', async ({ request 
   const body = await ideas.json() as { ideas: { id: string; title: string }[] };
   expect(body.ideas.length).toBeGreaterThan(0);
   // The dev proxy hands browsers the SPA; the API origin is what serves the prerendered page in production.
-  const page = await request.get(`http://127.0.0.1:43000/i/${encodeURIComponent(body.ideas[0].id)}`, { headers: { Accept: 'text/html' } });
+  const page = await request.get(`${API_ORIGIN}/i/${encodeURIComponent(body.ideas[0].id)}`, { headers: { Accept: 'text/html' } });
   expect(page.ok()).toBe(true);
   const html = await page.text();
   expect(html).toContain('<article');
@@ -947,4 +948,38 @@ test('honors reduced motion for automatic globe movement', async ({ page }, test
   await expect(pulse).toBeVisible({ timeout: 20_000 });
   const animationName = await pulse.evaluate((element) => getComputedStyle(element, '::before').animationName);
   expect(['', 'none']).toContain(animationName);
+  // Reduced motion: new ideas simply appear, no shooting star.
+  await expect(page.locator('.shooting-star')).toHaveCount(0);
+  await expect(globe).not.toHaveAttribute('data-stars-in-flight', /[1-9]/);
+});
+
+test('drops a newly published idea onto the globe as a shooting star', async ({ page }, testInfo) => {
+  await gotoApp(page);
+  const globe = page.getByTestId('globe');
+  await expect(globe).toHaveAttribute('data-ready', 'true');
+  await expect(globe).toHaveAttribute('data-reduced-motion', 'false');
+  // Already published ideas never fall in on page load.
+  await expect(page.locator('.shooting-star')).toHaveCount(0);
+  const initialPointCount = Number(await globe.getAttribute('data-point-count'));
+
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
+    `https://fixture.ideamap.local/family-recipes?run=star-${testInfo.project.name}`
+  );
+  await page.getByRole('button', { name: 'Discover' }).click();
+
+  const star = page.locator('.shooting-star').first();
+  await expect(star).toBeAttached({ timeout: 20_000 });
+  await expect(page.locator('.shooting-star-layer')).toHaveAttribute('aria-hidden', 'true');
+  // While the star falls, its idea is not yet a point on the map.
+  expect(Number(await globe.getAttribute('data-point-count'))).toBe(initialPointCount);
+  await expect(globe).toHaveAttribute('data-stars-in-flight', /[1-9]/);
+
+  await expect(globe).toHaveAttribute('data-stars-in-flight', '0', { timeout: 5_000 });
+  await expect(globe).toHaveAttribute('data-last-landing', /.+/);
+  await expect.poll(async () => Number(await globe.getAttribute('data-point-count')))
+    .toBeGreaterThanOrEqual(initialPointCount + 2);
+  await expect(globe.locator('.globe-pulse')).toBeVisible();
+  await expect(page.locator('.shooting-star')).toHaveCount(0, { timeout: 3_000 });
+  // The star never takes focus.
+  expect(await page.evaluate(() => document.activeElement?.closest('.shooting-star-layer') ?? null)).toBeNull();
 });
