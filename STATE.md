@@ -4,6 +4,16 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21, 15:15: **Vorschläge ohne Konto prüft jetzt die lokale KI statt des Betreibers** (`83c6b55`, Image
+`idea-map-app:develop-83c6b55`, keine Migration). Ein Vorschlag wird beim Eingang freigegeben und läuft durch dieselbe
+KI-Prüfung wie Mitglieds-Einreichungen; 3 je Netz und Tag, Warteschlangen-Grenze und Modell-Budget bleiben,
+`list-suggestions`/`reject-suggestion`/`archive-idea` bleiben für den Betreiber. Sicherung vorher
+`idea-map-20261221T141059Z` (Schema 11, SHA-256 `ad08357c…`, auf dem Mac nachgerechnet, Integrität ok, 18 Ideen).
+`.env.production`: `V2_PRIVACY_VERSION=privacy-2026-12-21-ai-suggestions` (Kopie vorher `.env.production.pre-ai-suggestions`);
+Uli muss die Datenschutz-Version einmal bestätigen. Danach: Container gesund, Schema 11, Integrität ok, 18 Ideen;
+`/`, `/api/ideas`, `/api/stats`, `/llms.txt`, `/openapi.json` 200; `llms.txt` und Bundle tragen die neuen Texte.
+Kein Live-POST auf `/api/suggestions` (hätte eine echte Einreichung ausgelöst).
+
 2026-12-21, 11:55: **Vorschläge ohne Konto live** (`47346dd`, Image `idea-map-app:develop-47346dd`, Schema 11).
 Sicherung vorher `idea-map-20261221T104958Z` (Schema 10, SHA-256 `b24a2cba…`, auf dem Mac nachgerechnet, Integrität ok,
 18 Ideen). `.env.production` mit `V2_PRIVACY_VERSION=privacy-2026-12-21-schema11` (Kopie vorher:
