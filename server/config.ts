@@ -20,6 +20,7 @@ const envSchema = z.object({
   CONTACT_EMAIL: z.string().email().default(CANONICAL_CONTACT_EMAIL),
   HOURLY_LIMIT: z.coerce.number().int().positive().default(3),
   DAILY_LIMIT: z.coerce.number().int().positive().default(10),
+  UNLIMITED_SUBMITTER_DOMAINS: z.string().default(''),
   GLOBAL_DAILY_INFERENCE_LIMIT: z.coerce.number().int().positive().default(100),
   QUEUE_LIMIT: z.coerce.number().int().positive().default(25),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
@@ -56,6 +57,8 @@ export type AppConfig = {
   contactEmail: string;
   hourlyLimit: number;
   dailyLimit: number;
+  /** Verified member email domains exempt from member and network submission limits (operator's own accounts). */
+  unlimitedSubmitterDomains: string[];
   globalDailyInferenceLimit: number;
   queueLimit: number;
   aiTimeoutMs: number;
@@ -135,6 +138,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     contactEmail: parsed.CONTACT_EMAIL,
     hourlyLimit: parsed.HOURLY_LIMIT,
     dailyLimit: parsed.DAILY_LIMIT,
+    unlimitedSubmitterDomains: parsed.UNLIMITED_SUBMITTER_DOMAINS.split(',')
+      .map((domain) => domain.trim().toLowerCase().replace(/^@/, ''))
+      .filter(Boolean),
     globalDailyInferenceLimit: parsed.GLOBAL_DAILY_INFERENCE_LIMIT,
     queueLimit: parsed.QUEUE_LIMIT,
     aiTimeoutMs: parsed.AI_TIMEOUT_MS,

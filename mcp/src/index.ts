@@ -134,7 +134,7 @@ async function waitForSubmission(id: string, seconds: number) {
 
 server.registerTool('submit_links', {
   title: 'Put links on the map',
-  description: 'Submits one or more public links (for example the user\'s own live apps or projects). The server reads each page with its local AI and publishes the concrete ideas it finds. Members may submit 3 links per hour and 10 per day; the tool stops at the limit and says when to continue.',
+  description: 'Submits one or more public links (for example the user\'s own live apps or projects). The server reads each page with its local AI and publishes the concrete ideas it finds. Members may submit 3 links per hour and 10 per day (accounts on the operator domain have no limit); the tool stops at a limit and says when to continue.',
   inputSchema: {
     urls: z.array(z.string().url()).min(1).max(10),
     wait_seconds: z.number().int().min(0).max(180).optional().describe('How long to wait for each reading (default 90)'),

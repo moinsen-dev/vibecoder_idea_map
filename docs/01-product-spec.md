@@ -100,6 +100,12 @@ The main screen is the product. It contains:
   privacy-preserving client key.
 - A new or standard member also has a private 3-per-hour and 10-per-day
   allowance; passing one allowance never bypasses the other.
+- Exception (decided 2026-12-21): members whose verified email belongs to a
+  domain in `UNLIMITED_SUBMITTER_DOMAINS` (production: `moinsen.dev`, the
+  operator) skip both allowances, in the browser and through connected
+  programs. The queue limit, the global daily model budget and the duplicate
+  check still apply. The domain comes from the verified identity, never from
+  the request.
 - Raw IP addresses are never persisted. A server-secret HMAC is stored with a
   short retention period; IPv6 is normalized to a network prefix.
 - Ordinary relevance rejection does not penalize the client.

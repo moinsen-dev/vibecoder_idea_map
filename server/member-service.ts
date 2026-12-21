@@ -34,7 +34,7 @@ export class MemberService {
   constructor(
     private readonly database: IdeaDatabase,
     private readonly abuse: AbuseGuard,
-    private readonly config: Pick<AppConfig, 'policyVersions' | 'queueLimit'>,
+    private readonly config: Pick<AppConfig, 'policyVersions' | 'queueLimit' | 'unlimitedSubmitterDomains'>,
   ) {}
 
   session(actor: PublicActor, identity: AccessIdentity): PrivateMemberSession {
@@ -147,6 +147,12 @@ export class MemberService {
     this.database.putMemberLimit(row);
   }
 
+  /** The operator's own verified addresses skip rate limits; the queue, model budget and duplicate checks still apply. */
+  isUnlimitedSubmitter(email: string): boolean {
+    const domain = email.trim().toLowerCase().split('@').at(-1) ?? '';
+    return email.includes('@') && this.config.unlimitedSubmitterDomains.includes(domain);
+  }
+
   queueSubmission(input: {
     actor: PublicActor;
     identity: AccessIdentity;
@@ -170,8 +176,10 @@ export class MemberService {
       if (this.database.countActiveQueue() >= this.config.queueLimit) {
         throw new AppError('QUEUE_FULL', 'The local processing queue is full. Try again later.', 503, 60);
       }
-      this.abuse.checkAndConsume(input.clientKey, now);
-      this.consumeMemberLimit(session.account, now);
+      if (!this.isUnlimitedSubmitter(input.identity.email)) {
+        this.abuse.checkAndConsume(input.clientKey, now);
+        this.consumeMemberLimit(session.account, now);
+      }
       if (existing) {
         return this.database.requeueFailedSubmissionForActor(existing.id, input.clientKey, input.actor.id, now);
       }

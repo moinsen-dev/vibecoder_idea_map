@@ -353,6 +353,31 @@ describe('Idea Map HTTP API', () => {
     expect(runtime.database.raw.prepare('SELECT hour_count FROM client_limits').get()).toEqual({ hour_count: 3 });
   });
 
+  it('lets verified members of an operator domain skip member and network limits only', async () => {
+    const runtime = fixtureRuntime({ HOURLY_LIMIT: '1', DAILY_LIMIT: '1', UNLIMITED_SUBMITTER_DOMAINS: ' @Example.Test ' });
+    const session = await activate(runtime, 'operator-member');
+    for (const suffix of ['one', 'two', 'three', 'four', 'five']) {
+      await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session, 'operator-member'))
+        .send({ url: `https://fixture.ideamap.local/no-idea?operator=${suffix}` }).expect(202);
+    }
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM member_limits').get()).toEqual({ count: 0 });
+    expect(runtime.database.raw.prepare('SELECT COUNT(*) count FROM client_limits').get()).toEqual({ count: 0 });
+    await request(runtime.app).post('/api/account/submissions').set(mutationHeaders(session, 'operator-member'))
+      .send({ url: 'https://fixture.ideamap.local/no-idea?operator=one' })
+      .expect(409).expect(({ body }) => expect(body.error.code).toBe('DUPLICATE_SUBMISSION'));
+
+    const other = fixtureRuntime({ HOURLY_LIMIT: '1', DAILY_LIMIT: '1', UNLIMITED_SUBMITTER_DOMAINS: 'moinsen.dev' });
+    const regular = await activate(other, 'regular-member');
+    await request(other.app).post('/api/account/submissions').set(mutationHeaders(regular, 'regular-member'))
+      .send({ url: 'https://fixture.ideamap.local/no-idea?regular=one' }).expect(202);
+    await request(other.app).post('/api/account/submissions').set(mutationHeaders(regular, 'regular-member'))
+      .send({ url: 'https://fixture.ideamap.local/no-idea?regular=two' }).expect(429);
+    expect(other.members.isUnlimitedSubmitter('member@moinsen.dev')).toBe(true);
+    expect(other.members.isUnlimitedSubmitter('uli@evil-moinsen.dev')).toBe(false);
+    expect(other.members.isUnlimitedSubmitter('moinsen.dev@example.org')).toBe(false);
+    expect(other.members.isUnlimitedSubmitter('moinsen.dev')).toBe(false);
+  });
+
   it('never persists or returns the raw client address', async () => {
     const runtime = fixtureRuntime({ IDEA_MAP_TRUST_PROXY: '1' });
     const session = await activate(runtime);

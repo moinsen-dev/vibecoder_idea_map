@@ -1112,6 +1112,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     indexer,
     connections,
     agentAccess,
+    members,
     async close() {
       clearInterval(retentionTimer);
       processor.stop();
