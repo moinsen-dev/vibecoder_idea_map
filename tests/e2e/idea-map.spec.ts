@@ -647,8 +647,9 @@ test('matches complementary needs, connects by double opt-in and lets a program 
 
   await page.reload();
   const suggestions = page.locator('.my-matches');
-  await expect(suggestions.getByText('Family Pantry List')).toBeVisible();
-  await expect(suggestions.getByText(/offers testing, which you are looking for/)).toBeVisible();
+  // The other project's run may have left its own pantry suggestion on the shared server.
+  await expect(suggestions.getByText('Family Pantry List').first()).toBeVisible();
+  await expect(suggestions.getByText(/offers testing, which you are looking for/).first()).toBeVisible();
 
   expect((await page.request.post('/api/account/connections', {
     headers: other.write,

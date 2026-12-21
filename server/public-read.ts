@@ -88,13 +88,13 @@ class ReadLimiter {
 
 export function publicReadRouter(
   database: IdeaDatabase,
-  config: Pick<AppConfig, 'publicOrigin' | 'secret' | 'trustProxy'>,
+  config: Pick<AppConfig, 'publicOrigin' | 'secret' | 'trustProxy' | 'readLimitPerMinute'>,
   clientAddress: (request: Request) => string,
   contactAvailable: (ideaId: string) => boolean = () => false,
 ) {
   const router = express.Router();
   const origin = config.publicOrigin.replace(/\/+$/, '');
-  const limiter = new ReadLimiter(240);
+  const limiter = new ReadLimiter(config.readLimitPerMinute);
   const indexPath = resolve(process.cwd(), 'dist', 'index.html');
   const indexTemplate = () => (existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : null);
   const ideaUrl = (id: string) => `${origin}/i/${encodeURIComponent(id)}`;
@@ -108,7 +108,7 @@ export function publicReadRouter(
     }
     const key = deriveClientKey(clientAddress(request), config.secret);
     if (!limiter.take(key)) {
-      next(new AppError('RATE_LIMITED', 'Too many read requests. Slow down to 240 per minute.', 429, 60));
+      next(new AppError('RATE_LIMITED', `Too many read requests. Slow down to ${config.readLimitPerMinute} per minute.`, 429, 60));
       return;
     }
     // Public reads carry no credentials, so any origin (and any agent) may use them.

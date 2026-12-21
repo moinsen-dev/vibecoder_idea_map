@@ -19,7 +19,7 @@ export default defineConfig({
     screenshot: 'only-on-failure'
   },
   webServer: {
-    command: `PORT=${apiPort} VITE_API_PORT=${apiPort} VITE_DEV_PORT=${webPort} IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 AUTH_MODE=fixture PUBLIC_ORIGIN=${origin} V2_TERMS_VERSION=terms-v2.1-e2e V2_PRIVACY_VERSION=privacy-v2.1-e2e V2_ADULT_VERSION=adult-v2.1-e2e DATABASE_PATH=:memory: HOURLY_LIMIT=100 DAILY_LIMIT=100 npm run dev`,
+    command: `PORT=${apiPort} VITE_API_PORT=${apiPort} VITE_DEV_PORT=${webPort} IDEA_MAP_FIXTURES=1 IDEA_MAP_SEED=1 AUTH_MODE=fixture PUBLIC_ORIGIN=${origin} V2_TERMS_VERSION=terms-v2.1-e2e V2_PRIVACY_VERSION=privacy-v2.1-e2e V2_ADULT_VERSION=adult-v2.1-e2e DATABASE_PATH=:memory: HOURLY_LIMIT=100 DAILY_LIMIT=100 READ_LIMIT_PER_MINUTE=100000 npm run dev`,
     url: `${origin}/api/health`,
     timeout: 120_000,
     reuseExistingServer: false
