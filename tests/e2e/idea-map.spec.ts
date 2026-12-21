@@ -961,18 +961,34 @@ test('drops a newly published idea onto the globe as a shooting star', async ({ 
   // Already published ideas never fall in on page load.
   await expect(page.locator('.shooting-star')).toHaveCount(0);
   const initialPointCount = Number(await globe.getAttribute('data-point-count'));
+  // Record, inside the page, every point-count change together with whether a star had landed yet: the new
+  // points must appear only on touchdown, never before or during the fall (timing-independent under load).
+  await globe.evaluate((element) => {
+    const log: Array<{ count: number; landed: boolean; starsShown: boolean }> = [];
+    (window as unknown as { __pointLog: typeof log }).__pointLog = log;
+    let seenStar = false;
+    new MutationObserver(() => {
+      seenStar ||= document.querySelector('.shooting-star') !== null;
+    }).observe(document.querySelector('.shooting-star-layer')!, { childList: true });
+    new MutationObserver(() => {
+      log.push({
+        count: Number(element.getAttribute('data-point-count')),
+        landed: element.hasAttribute('data-last-landing'),
+        starsShown: seenStar || document.querySelector('.shooting-star') !== null,
+      });
+    }).observe(element, { attributes: true, attributeFilter: ['data-point-count'] });
+  });
 
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?run=star-${testInfo.project.name}`
   );
-  await page.getByRole('button', { name: 'Discover' }).click();
+  // Submit without a pointer: under heavy machine load a full-motion WebGL page can starve synthetic clicks,
+  // and the Discover click itself is covered by the publishing tests above.
+  await page.locator('form:has(button.discover-button)').evaluate((form) => (form as HTMLFormElement).requestSubmit());
 
   const star = page.locator('.shooting-star').first();
   await expect(star).toBeAttached({ timeout: 20_000 });
   await expect(page.locator('.shooting-star-layer')).toHaveAttribute('aria-hidden', 'true');
-  // While the star falls, its idea is not yet a point on the map.
-  expect(Number(await globe.getAttribute('data-point-count'))).toBe(initialPointCount);
-  await expect(globe).toHaveAttribute('data-stars-in-flight', /[1-9]/);
 
   await expect(globe).toHaveAttribute('data-stars-in-flight', '0', { timeout: 5_000 });
   await expect(globe).toHaveAttribute('data-last-landing', /.+/);
@@ -980,6 +996,11 @@ test('drops a newly published idea onto the globe as a shooting star', async ({ 
     .toBeGreaterThanOrEqual(initialPointCount + 2);
   await expect(globe.locator('.globe-pulse')).toBeVisible();
   await expect(page.locator('.shooting-star')).toHaveCount(0, { timeout: 3_000 });
+  const pointLog = await page.evaluate(() => (window as unknown as {
+    __pointLog: Array<{ count: number; landed: boolean; starsShown: boolean }>;
+  }).__pointLog);
+  const firstGrowth = pointLog.find((entry) => entry.count > initialPointCount);
+  expect(firstGrowth, JSON.stringify(pointLog)).toMatchObject({ landed: true, starsShown: true });
   // The star never takes focus.
   expect(await page.evaluate(() => document.activeElement?.closest('.shooting-star-layer') ?? null)).toBeNull();
 });

@@ -169,16 +169,19 @@ export function IdeaGlobe({ ideas, latestId, arrival = null, onSelectIdea, child
   const starLayerRef = useRef<HTMLDivElement>(null);
   const ideasRef = useRef(ideas);
   ideasRef.current = ideas;
-  const handledArrivalRef = useRef<number | null>(null);
   const flightCancelsRef = useRef(new Set<() => void>());
   const [ready, setReady] = useState(false);
   const [interacted, setInteracted] = useState(false);
   // Ideas whose star is still falling: their point (and arc) appears only when the star touches down.
   const [inFlight, setInFlight] = useState<ReadonlySet<string>>(() => new Set());
-  const groundedIdeas = useMemo(
-    () => (inFlight.size ? ideas.filter((idea) => !inFlight.has(idea.id)) : ideas),
-    [ideas, inFlight],
-  );
+  const [handledArrivalSeq, setHandledArrivalSeq] = useState<number | null>(null);
+  const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // An arrival not yet launched is already held back, so its point never flashes up for a frame before the star.
+  const pendingArrival = arrival && ready && !reduceMotion && arrival.seq !== handledArrivalSeq ? arrival.ids : null;
+  const groundedIdeas = useMemo(() => {
+    if (!inFlight.size && !pendingArrival) return ideas;
+    return ideas.filter((idea) => !inFlight.has(idea.id) && !pendingArrival?.includes(idea.id));
+  }, [ideas, inFlight, pendingArrival]);
   const points = useMemo(() => pointCollection(groundedIdeas), [groundedIdeas]);
   const arcs = useMemo(() => arcCollection(groundedIdeas), [groundedIdeas]);
 
@@ -519,10 +522,10 @@ export function IdeaGlobe({ ideas, latestId, arrival = null, onSelectIdea, child
     const map = mapRef.current;
     const container = containerRef.current;
     const layer = starLayerRef.current;
-    if (!arrival || handledArrivalRef.current === arrival.seq) return;
+    if (!arrival || handledArrivalSeq === arrival.seq) return;
+    setHandledArrivalSeq(arrival.seq);
     if (!map || !ready || !container || !layer) return;
-    handledArrivalRef.current = arrival.seq;
-    if (container.dataset.reducedMotion === 'true' || !container.clientWidth || !container.clientHeight) return;
+    if (reduceMotion || !container.clientWidth || !container.clientHeight) return;
     const landings = arrival.ids.flatMap((id) => {
       const idea = ideasRef.current.find((candidate) => candidate.id === id);
       const coordinate = idea ? ideaCoordinate(idea) : null;
@@ -602,13 +605,14 @@ export function IdeaGlobe({ ideas, latestId, arrival = null, onSelectIdea, child
       cancels.add(finish);
       launchTimer = window.setTimeout(launch, index * SHOOTING_STAR.staggerMs);
     });
-  }, [arrival, ready]);
+  }, [arrival, handledArrivalSeq, ready, reduceMotion]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !latestId) return;
-    const latest = ideas.find((idea) => idea.id === latestId);
-    const coordinates = latest && !inFlight.has(latest.id) ? ideaCoordinate(latest) : null;
+    // Only a grounded idea pulses: one whose star is still falling gets its pulse on touchdown.
+    const latest = groundedIdeas.find((idea) => idea.id === latestId);
+    const coordinates = latest ? ideaCoordinate(latest) : null;
     pulseRef.current?.remove();
     pulseRef.current = null;
     if (containerRef.current) delete containerRef.current.dataset.pulseId;
@@ -625,7 +629,7 @@ export function IdeaGlobe({ ideas, latestId, arrival = null, onSelectIdea, child
       }
     }, 10_000);
     return () => window.clearTimeout(timer);
-  }, [ideas, inFlight, latestId, ready]);
+  }, [groundedIdeas, latestId, ready]);
 
   return (
     <section className="globe-stage" aria-label="Interactive live world view" id="live">
