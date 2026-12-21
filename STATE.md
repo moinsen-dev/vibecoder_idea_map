@@ -4,6 +4,16 @@ Last updated: 2026-12-20, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-21, 11:55: **Vorschläge ohne Konto live** (`47346dd`, Image `idea-map-app:develop-47346dd`, Schema 11).
+Sicherung vorher `idea-map-20261221T104958Z` (Schema 10, SHA-256 `b24a2cba…`, auf dem Mac nachgerechnet, Integrität ok,
+18 Ideen). `.env.production` mit `V2_PRIVACY_VERSION=privacy-2026-12-21-schema11` (Kopie vorher:
+`.env.production.pre-schema11`); Uli muss die Datenschutz-Version einmal bestätigen. Danach: Container gesund,
+`user_version=11`, Integrität ok, 18 Ideen; `/`, `/api/ideas`, `/api/stats`, `/llms.txt`, `/openapi.json` 200, beide
+enthalten `/api/suggestions`; Bundle enthält das Besucher-Formular. Live-Probe: `POST /api/suggestions` per curl 202
+(die Bot-Challenge blockt Programme hier nicht), `list-suggestions` zeigt ihn, `reject-suggestion` → `rejected`.
+Die sechs eigenen Projekte (umkreis, KMU, Kinpal, Secretariat, TesterPayKit, Kajuto) sind neu eingelesen bzw. von
+Hand auf Englisch und Land DE/leer korrigiert. Nicht gepusht.
+
 2026-12-21, nachmittags: **Vorschläge ohne Konto, mit Prüfung** (Branch `claude/anonymous-suggestions`, nur lokal,
 nicht gemergt, nicht live; Schema 11). Uli hat Variante A gewählt. `POST /api/suggestions` speichert nur URL, Domain,
 Zeit und HMAC-Netzschlüssel (3 je Netz und Tag, höchstens 200 offen, Duplikate 409); nichts wird abgerufen oder von der
