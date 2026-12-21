@@ -123,3 +123,43 @@ with Gemma 4. The Docker release gate above still has to be repeated on the
 AX41 with the final stack; the measurements are evidence for the choice, not
 the gate result. Full data, losers and caveats:
 `docs/research/2026-12-19-ax41-lokales-modell.md`.
+
+## 2026-12-21 update: English-only output (prompt `idea-map-v2`)
+
+Every published idea is shown in English, whatever the source language. The
+system prompt in `server/ai.ts` now requires title, summary, category and tags
+in English, keeps proper names (product, brand, organization) unchanged, and
+leaves only `city` in the source's own spelling (the gazetteer lookup needs it).
+New AI revisions record `prompt_version = 'idea-map-v2'`.
+
+The corpus has three non-English sources (two German, one Spanish) and checks
+every published idea with `server/ai-language.ts`: a case only passes if its
+text contains no common German, Spanish, French or Dutch function words. This
+is a cheap guard, not a language detector; it catches untranslated output, not
+awkward English.
+
+Measured on the Mac, 2026-12-21, `qwen3.5:4b-mlx`, temperature 0: 23/23,
+including `de-nachbarschaft` ("Leihkiste" kept as the product name, English
+summary), `de-rechnungen` and `es-huerto` with English titles, summaries and
+tags. The Docker target `gemma4-e2b-ax41` has not yet been run against the
+extended corpus; repeat `npm run ai:eval` with it before a deploy.
+
+### Existing non-English ideas (backfill)
+
+No automatic backfill. Ideas published before the change keep their text and
+carry `prompt_version = 'idea-map-v1'` (or `NULL` for operator rows). The
+existing refresh flow is the backfill path: the submitter uses "Read the source
+again" under My ideas (or the MCP tool `refresh_idea`), which runs the new
+prompt and writes a new revision. A refresh replaces the submitter's own manual
+edits, so it stays the owner's decision rather than a bulk operator job.
+Candidates on the server:
+
+```sql
+SELECT id, title FROM ideas
+WHERE record_kind = 'live' AND visibility_status = 'published'
+  AND (prompt_version IS NULL OR prompt_version <> 'idea-map-v2');
+```
+
+On 2026-12-21 production held three ideas, all submitted by the operator; if
+any of them reads non-English after this release is live, refresh it from My
+ideas.

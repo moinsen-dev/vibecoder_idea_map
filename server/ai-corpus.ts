@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { OllamaProvider } from './ai.js';
+import { nonEnglishMarkers } from './ai-language.js';
 
 type ExpectedDecision = 'publish' | 'reject' | 'insufficient_content';
 type CorpusCase = { id: string; expected: ExpectedDecision; title: string; text: string };
@@ -17,6 +18,10 @@ const corpus: CorpusCase[] = [
   { id: 'letter-helper', expected: 'publish', title: 'Plain language letters', text: 'A civic group in the United Kingdom released a tool that rewrites official letters into plain language while keeping names on the device.' },
   { id: 'repair-map', expected: 'publish', title: 'Repair map', text: 'Volunteers in Brazil made a map app where residents publish repair cafes, opening times, and the appliances each place can fix.' },
   { id: 'clinic-slots', expected: 'publish', title: 'Clinic slot board', text: 'A clinic in Kenya built a lightweight scheduling app that sends patients available appointment slots by SMS and avoids double booking.' },
+  // Non-English sources: the published idea must still read in English (proper names stay unchanged).
+  { id: 'de-nachbarschaft', expected: 'publish', title: 'Unsere Nachbarschafts-App „Leihkiste“', text: 'Wir haben in Hamburg, Deutschland, die Web-App Leihkiste gebaut. Nachbarn tragen Bohrmaschinen, Leitern und Gartengeräte ein, reservieren sie für ein Wochenende und markieren die Rückgabe mit dem Handy. Die App läuft auf einem kleinen Server im Keller und speichert keine Werbedaten.' },
+  { id: 'de-rechnungen', expected: 'publish', title: 'Belegsortierer für Selbstständige', text: 'Ich habe in München ein kleines Werkzeug programmiert, das Quittungen aus Fotos ausliest, Beträge und Mehrwertsteuer erkennt und die Belege monatlich als Tabelle für die Steuerberatung exportiert. Alles läuft lokal auf dem Rechner, ohne Cloud.' },
+  { id: 'es-huerto', expected: 'publish', title: 'Riego inteligente para huertos urbanos', text: 'En Valencia, España, creamos una aplicación móvil que lee sensores de humedad del suelo en huertos comunitarios y avisa a los voluntarios por WhatsApp cuando hay que regar cada parcela. El proyecto funciona con placas baratas y es de código abierto.' },
   { id: 'generic-ai', expected: 'reject', title: 'AI is the future', text: 'Artificial intelligence will transform every industry. People should think carefully about creativity, work, and society. This essay presents no product or implementation.' },
   { id: 'learning-notes', expected: 'reject', title: 'What I learned', text: 'I spent the week reading about language models and reflecting on their cultural impact. There is no app, tool, automation, experiment, prototype, or concrete build described here.' },
   { id: 'vague-plan', expected: 'reject', title: 'Maybe someday', text: 'It might be interesting to do something with AI for communities one day. I have no defined users, workflow, prototype, or implemented digital product.' },
@@ -33,7 +38,9 @@ export async function runAiCorpus(): Promise<{ matched: number; total: number }>
     ollamaModel: process.env.OLLAMA_MODEL ?? 'gemma4-e2b-ax41',
     aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 90_000),
   });
-  const results: Array<{ id: string; expected: ExpectedDecision; actual: string; valid: boolean }> = [];
+  const results: Array<{
+    id: string; expected: ExpectedDecision; actual: string; valid: boolean; ideas?: string[]; nonEnglish?: string[];
+  }> = [];
 
   const limit = Math.max(1, Math.min(corpus.length, Number(process.env.AI_CORPUS_LIMIT ?? corpus.length)));
   const selected = corpus.slice(0, limit);
@@ -44,11 +51,14 @@ export async function runAiCorpus(): Promise<{ matched: number; total: number }>
         text: item.text,
         sourceUrl: `https://corpus.ideamap.local/${item.id}`,
       });
+      const nonEnglish = [...new Set(output.ideas.flatMap(nonEnglishMarkers))];
       results.push({
         id: item.id,
         expected: item.expected,
         actual: output.decision,
-        valid: output.decision === item.expected,
+        valid: output.decision === item.expected && nonEnglish.length === 0,
+        ...(output.ideas.length > 0 ? { ideas: output.ideas.map((idea) => `${idea.title} | ${idea.summary} | ${idea.category} | ${idea.tags.join(', ')}`) } : {}),
+        ...(nonEnglish.length > 0 ? { nonEnglish } : {}),
       });
     } catch (error) {
       results.push({
