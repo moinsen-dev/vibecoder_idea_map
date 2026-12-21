@@ -11,7 +11,9 @@ abgelehnt. Skill `skills/submit-to-ideamap/SKILL.md` (Link finden, bestätigen l
 einreichen; ohne Konto Vorschlag per curl); `npx skills add <repo> --list` findet ihn. Der Server liefert ihn unter
 `/skill.md` aus, `llms.txt` verweist darauf. **Live** seit 21.12. (Image `idea-map-app:develop-54d2da9`, keine Migration):
 `/skill.md` und `/skills/submit-to-ideamap/SKILL.md` 200 `text/markdown`. **Offen:** `npm publish` in `mcp/` braucht
-Ulis 2FA (kein Token in Secretariat).
+Ulis 2FA (kein Token in Secretariat); das npm-Konto ist laut Uli seit 21.12. für 72 Stunden gesperrt, frühestens
+am 24.12. nachholen (`cd mcp && npm publish --access public`), danach `npx -y ideamap-mcp` prüfen und den eigenen
+MCP-Eintrag von `node …/mcp/dist/index.js` auf `npx -y ideamap-mcp` umstellen.
 
 2026-12-21, 15:15: **Vorschläge ohne Konto prüft jetzt die lokale KI statt des Betreibers** (`83c6b55`, Image
 `idea-map-app:develop-83c6b55`, keine Migration). Ein Vorschlag wird beim Eingang freigegeben und läuft durch dieselbe
