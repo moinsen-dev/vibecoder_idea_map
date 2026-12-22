@@ -158,7 +158,7 @@ describe('OllamaRelationJudge', () => {
   });
 
   it('only calls a project the same after a second look at it alone', async () => {
-    const both = { results: [{ number: 1, what_it_does: 'a', relation: 'same' }, { number: 2, what_it_does: 'b', relation: 'same' }] };
+    const both = { results: [{ number: 1, what_it_does: 'a', relation: 'related' }, { number: 2, what_it_does: 'b', relation: 'same' }] };
     answers(both, confirmed('no'), confirmed('partly'));
     expect(await judge.judge('text', candidates)).toEqual(['different', 'related']);
   });

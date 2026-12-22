@@ -24,6 +24,21 @@ const SETS: Record<string, Array<[string, string | null]>> = {
     ['Organise a book club', null],
     ['Find people to play board games with', null],
   ],
+  // Written before the "close by" matches got their second look, and only used after it.
+  fresh: [
+    ['Check whether an email is a phishing attempt', 'MailAccess'],
+    ['Plan the parts for a custom PC', '3D PC Builder'],
+    ['Digitise and sort my old VHS tapes', 'Tapesplit'],
+    ['Draw floor plans from code', 'ArchLang'],
+    ['Notice when I blink too little at the screen', 'EyesRhythm'],
+    ['Compare bonuses for opening a bank account', 'US Bank Bonus'],
+    ['Find a dentist who is open on Sunday', null],
+    ['Rent out my garage', null],
+    ['Train my puppy', null],
+    ['Share a car ride to work', null],
+    ["Track my baby's sleep", null],
+    ['Get help with my tax return', null],
+  ],
   holdout: [
     ['Edit and sign PDF files offline', 'PDF Bop'],
     ['Use my iPad as a second screen', 'MeowDisplay'],
@@ -48,6 +63,7 @@ const finder = new IdeaFinder(database, new OllamaEmbeddingProvider(config), new
 const cases = SETS[process.argv[2] ?? 'tuning']!;
 let right = 0;
 let unanswered = 0;
+let closeOnGaps = 0;
 for (const [question, expected] of cases) {
   const started = Date.now();
   let near: Awaited<ReturnType<typeof finder.nearest>>;
@@ -64,8 +80,10 @@ for (const [question, expected] of cases) {
   const same = judgements.filter((entry) => entry.relation === 'same').map((entry) => near.find((idea) => idea.id === entry.id)?.title ?? '?');
   const ok = expected ? same.some((title) => title.startsWith(expected)) : same.length === 0;
   if (ok) right += 1;
+  const close = expected ? [] : judgements.filter((entry) => entry.relation === 'related').map((entry) => near.find((idea) => idea.id === entry.id)?.title ?? '?');
+  closeOnGaps += close.length;
   const seen = near.findIndex((idea) => expected && idea.title.startsWith(expected)) + 1;
-  console.log(`${ok ? 'ok   ' : 'WRONG'} ${((Date.now() - started) / 1000).toFixed(1)}s ${question} -> ${verdictFor(judgements)}${expected ? ` (rank ${seen || '-'})` : ''} ${same.map((title) => title.slice(0, 30)).join(' + ')}`);
+  console.log(`${ok ? 'ok   ' : 'WRONG'} ${((Date.now() - started) / 1000).toFixed(1)}s ${question} -> ${verdictFor(judgements)}${expected ? ` (rank ${seen || '-'})` : ''} ${same.map((title) => title.slice(0, 30)).join(' + ')}${close.length ? ` ~ ${close.map((title) => title.slice(0, 34)).join(' ~ ')}` : ''}`);
 }
-console.log(`${right}/${cases.length - unanswered} right, ${unanswered} unanswered`);
+console.log(`${right}/${cases.length - unanswered} right, ${unanswered} unanswered, ${closeOnGaps} "close by" on gaps`);
 database.close();

@@ -74,11 +74,17 @@ Keine Namen, keine Kontaktdaten. Nur `P1` bis `P5`.
   Projekt gibt, und getrennt zählen.
 - **Schieflage:** Fast alles stammt von „Show HN“, also viel für Entwickler, wenig für den Alltag. Ergebnisse der Personen, die
   nicht programmieren, deshalb getrennt lesen.
-- **Tempo:** Die Prüfung läuft auf dem Mac. Der AX41 ist nicht gemessen.
+- **Tempo:** Die Prüfung läuft auf Nobara mit Grafikkarte. Der AX41 ist nicht gemessen.
 - **Reichweite:** Ob Menschen von selbst herkommen, bleibt offen.
 - KI-Tester ersetzen diese Runde nicht.
 
 ## Vorbereitung
 
-Ollama starten, Vorschau `idea-map-prototype` starten, `http://localhost:5180` öffnen, eine Beispielfrage stellen (lädt das Modell).
-Andere schwere Programme schließen, sonst dauert ein Urteil deutlich länger als 10 Sekunden.
+Die KI läuft auf dem Nobara-Rechner (`~/opt/idea-map-ollama`, kein Autostart, nur lokal gebunden).
+
+1. Nach einem Neustart von Nobara dort Ollama starten:
+   `systemd-run --user --unit=idea-map-ollama --setenv=OLLAMA_HOST=127.0.0.1:11434 --setenv=OLLAMA_MODELS=$HOME/opt/idea-map-ollama/models --setenv=OLLAMA_KEEP_ALIVE=30m $HOME/opt/idea-map-ollama/bin/ollama serve`
+2. Auf dem Mac den Tunnel öffnen: `ssh -N -L 127.0.0.1:11435:127.0.0.1:11434 nobara-user@nobara`
+3. Vorschau `idea-map-prototype` starten, `http://localhost:5180` öffnen, eine Beispielfrage stellen (lädt das Modell).
+
+Aufräumen: `systemctl --user stop idea-map-ollama`, dann den Ordner löschen.

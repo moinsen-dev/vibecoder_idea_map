@@ -49,7 +49,7 @@ const confirmationSchema = z.object({
 });
 
 /**
- * Asked once per project the first pass called "same". Reading six projects at once, the small model likes to crown
+ * Asked once per project the first pass did not call different. Reading six projects at once, the small model likes to crown
  * the nearest one; a wrong "yes, it exists" is the one mistake this page must not make.
  */
 const CONFIRM_INSTRUCTION = [
@@ -91,7 +91,7 @@ export class OllamaRelationJudge implements RelationJudge {
     return await Promise.all(candidates.map(async (idea, index): Promise<Relation> => {
       // A project the model skipped counts as different: it must never be presented as a match.
       const relation = byNumber.get(index + 1)?.relation ?? 'different';
-      return relation === 'same' ? await this.confirm(description, idea) : relation;
+      return relation === 'different' ? relation : await this.confirm(description, idea);
     }));
   }
 

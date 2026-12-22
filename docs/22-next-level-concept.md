@@ -86,11 +86,21 @@ Globus-Seite bei stark ausgelastetem Mac (Last über 130). „Suggest a link“ 
 Läufen; „pointer flick“ auf
 beiden Ständen in 2 von 2. „shooting star“ war einzeln wiederholt grün. Alle drei auf ruhigem Mac noch einmal laufen lassen. Die neuen Tests der Finden-Seite sind grün.
 
-**Große Karte (22.12., vormittags):** 746 Projekte, davon 600 neu aus 26 Wochen „Show HN“. 139 Seiten fehlen, weil die KI auf
-dem überlasteten Mac nicht antwortete. Wiederholung der Fragen: 11 von 12 richtig, derselbe Fehler (Cenavo), das passende
-Projekt auf Platz 1 oder 2, je 12 bis 18 Sekunden unter Last. 16 der 28 Fragen sind auf der großen Karte **nicht gemessen**
-(Ollama wurde beendet), darunter die ganze zurückgehaltene Hälfte. Die Sammlung ist stark auf Entwicklerwerkzeuge
-ausgerichtet; Menschen, die nicht programmieren, werden öfter Lücken sehen.
+**Große Karte (22.12.):** 746 Projekte, davon 600 neu aus 26 Wochen „Show HN“. 139 Seiten fehlen, weil die KI auf dem
+überlasteten Mac nicht antwortete. Gemessen auf dem Nobara-Rechner mit `qwen3.5:4b`, 40 Fragen:
+
+| Fragen | richtig | unpassendes „kommt nahe“ bei Lücken |
+|---|---|---|
+| 14 zum Abstimmen | 13 | 1 (Cenavo bei Essensplanung) |
+| 14 früher zurückgehalten | 11 | 0 |
+| 12 neue, erst nach der letzten Änderung benutzt | 11 | 0 |
+
+Vorher sagte die Seite bei den meisten Lücken „kommt nahe“ und zeigte Unsinn (billiges Essen bei „Parkplatz finden“). Seitdem
+prüft die KI auch diese Treffer einzeln. Falsch: Mitspieler für Brettspiele (falsches Ja), RCHIVE (übersehen), MailAccess
+(nur „kommt nahe“). Vertretbar, aber als falsch gezählt, weil die Erwartung von der kleinen Karte stammt: Erinnerungs-App bei
+Medikamenten, RainbowSay bei Spanisch. Ein Urteil dauert dort 3 bis 10 Sekunden. Nach jedem Start und jeder Änderung der
+Karte berechnet der Server die Themenkarte neu und antwortet so lange nicht (rund 10 Sekunden); vor dem Live-Gang auslagern.
+Die Sammlung ist stark auf Entwicklerwerkzeuge ausgerichtet; wer nicht programmiert, sieht öfter Lücken.
 
 Vorbereitung des Tests mit fünf Fremden: `docs/23`. Einträge, die das Skript gefunden hat, tragen „found publicly, not added by its
 maker“ (Tabelle `prototype_found`, nur im Prototyp; live braucht es eine Migration).
