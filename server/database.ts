@@ -53,7 +53,7 @@ export type PublicIdea = {
   sourceDomain: string;
   publishedAt: string;
   trust: {
-    submission: 'legacy_unverified_submitter' | 'verified_member_submitter' | 'reviewed_anonymous_suggestion';
+    submission: 'legacy_unverified_submitter' | 'verified_member_submitter' | 'reviewed_anonymous_suggestion' | 'found_publicly';
     interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
@@ -497,6 +497,7 @@ function toOrganizationVerification(row: {
 export class IdeaDatabase {
   readonly raw: Database.Database;
   private readonly includeDemoData: boolean;
+  private hasFoundTable: boolean | undefined;
 
   constructor(path: string, seedData = false) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -1230,6 +1231,15 @@ export class IdeaDatabase {
       .map((row) => this.publicIdea(row));
   }
 
+  /**
+   * PROTOTYPE (docs/22): only the prototype seed creates this table, so no other database ever reports the state.
+   * Going live needs a proper migration instead.
+   */
+  private foundPublicly(submissionId: string): boolean {
+    this.hasFoundTable ??= Boolean(this.raw.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'prototype_found'").get());
+    return this.hasFoundTable && Boolean(this.raw.prepare('SELECT 1 FROM prototype_found WHERE submission_id = ?').get(submissionId));
+  }
+
   private publicTrust(row: Pick<IdeaRow, 'id' | 'submission_id' | 'interpretation'>): PublicIdea['trust'] {
     const ideaId = row.id;
     const submissionId = row.submission_id;
@@ -1265,7 +1275,9 @@ export class IdeaDatabase {
       SELECT 1 FROM anonymous_suggestions WHERE submission_id = ? AND status = 'approved' LIMIT 1
     `).get(submissionId));
     return {
-      submission: verifiedMemberGate
+      submission: this.foundPublicly(submissionId)
+        ? 'found_publicly'
+        : verifiedMemberGate
         ? 'verified_member_submitter'
         : reviewedSuggestion ? 'reviewed_anonymous_suggestion' : 'legacy_unverified_submitter',
       interpretation: row.interpretation ?? 'ai_generated',

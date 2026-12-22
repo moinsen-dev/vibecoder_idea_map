@@ -1,6 +1,6 @@
 import { ArrowRight, ArrowUpRight, LoaderCircle, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { extractIdeas, messageFrom, normalizeIdea, readJson } from '../api';
+import { messageFrom, normalizeIdea, readJson } from '../api';
 import { colorForType } from '../data';
 import type { FindVerdict, LandscapeData, Neighbour, Relation } from '../types';
 import { Landscape } from './Landscape';
@@ -50,21 +50,10 @@ function neighboursFrom(value: unknown): Neighbour[] {
   }) : [];
 }
 
-const address = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/#.*$/, '').replace(/\/(?=\?|$)/, '');
-
-/** The same page, or the only project of a site when its home page was pasted. Never a neighbour on a shared host. */
-export function knownProject<T extends { sourceUrl: string }>(link: URL, ideas: T[]): T | undefined {
-  const wanted = address(link.toString());
-  const exact = ideas.find((idea) => address(idea.sourceUrl) === wanted);
-  if (exact || /[/?]/.test(wanted)) return exact;
-  const sameSite = ideas.filter((idea) => address(idea.sourceUrl).split('/')[0] === wanted);
-  return sameSite.length === 1 ? sameSite[0] : undefined;
-}
-
 /** Turns a pasted project link into a project on the map: the known one, or a new one read by the local AI. */
 async function projectFor(link: URL, signal: AbortSignal, progress: (message: string) => void): Promise<{ id: string; title: string }> {
-  const known = knownProject(link, extractIdeas(await fetch('/api/ideas?limit=200', { signal }).then(readJson)));
-  if (known) return known;
+  const { project } = await post('/api/find/project', { url: link.toString() }, signal) as { project: { id: string; title: string } | null };
+  if (project) return project;
   progress('The local AI is reading your page. This takes about half a minute…');
   const { suggestion } = await post('/api/suggestions', { url: link.toString() }, signal) as { suggestion: { id: string } };
   for (let attempt = 0; attempt < 90; attempt += 1) {
@@ -164,7 +153,7 @@ export function FindView({ onOpen, onExplore }: FindViewProps) {
           {idea.relation === 'same' ? <b className="same">Same job</b> : idea.relation === 'related' ? <b>Close by</b> : null}
         </span>
         <span className="find-row-note">{idea.summary}</span>
-        <span className="find-row-source">{idea.sourceDomain}</span>
+        <span className="find-row-source">{idea.sourceDomain}{idea.trust.submission === 'found_publicly' ? ' · found publicly, not added by its maker' : ''}</span>
       </button>
     </li>
   );

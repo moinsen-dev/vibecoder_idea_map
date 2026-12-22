@@ -156,6 +156,17 @@ export function verdictFor(judgements: Array<Pick<Judgement, 'relation'>>): Verd
   return judgements.some((entry) => entry.relation === 'related') ? 'related' : 'open';
 }
 
+const address = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/#.*$/, '').replace(/\/(?=\?|$)/, '');
+
+/** The same page, or the only project of a site when its home page was pasted. Never a neighbour on a shared host. */
+export function projectAt<T extends { sourceUrl: string }>(link: URL, ideas: T[]): T | undefined {
+  const wanted = address(link.toString());
+  const exact = ideas.find((idea) => address(idea.sourceUrl) === wanted);
+  if (exact || /[/?]/.test(wanted)) return exact;
+  const sameSite = ideas.filter((idea) => address(idea.sourceUrl).split('/')[0] === wanted);
+  return sameSite.length === 1 ? sameSite[0] : undefined;
+}
+
 export type LandscapePoint = { id: string; title: string; type: PublicIdea['type']; x: number; y: number };
 export type LandscapeRegion = { label: string; x: number; y: number; count: number };
 export type Landscape = { points: LandscapePoint[]; regions: LandscapeRegion[] };

@@ -5,8 +5,9 @@ import { z } from 'zod';
 import type { AppConfig } from './config.js';
 import { NEED_KINDS, SUGGESTIONS_PER_NETWORK_PER_DAY, type IdeaDatabase, type IdeaQuery, type PublicIdea } from './database.js';
 import { AppError } from './errors.js';
-import type { IdeaFinder } from './finder.js';
+import { projectAt, type IdeaFinder } from './finder.js';
 import { deriveClientKey } from './ip.js';
+import { normalizePublicUrl } from './url-policy.js';
 
 /**
  * Everything a person or an agent needs to read Idea Map without JavaScript, a browser or an account:
@@ -31,6 +32,8 @@ const findBodySchema = z.union([
   z.object({ text: z.string().trim().min(8).max(400) }).strict(),
   z.object({ ideaId: z.string().min(1).max(64) }).strict(),
 ]);
+
+const findProjectSchema = z.object({ url: z.string().min(1).max(2048) }).strict();
 
 export function parseIdeaQuery(query: Request['query']): IdeaQuery {
   const parsed = ideaQuerySchema.safeParse(query);
@@ -65,6 +68,7 @@ function placeLabel(idea: PublicIdea): string {
 const trustText: Record<string, string> = {
   verified_member_submitter: 'Submitted by a verified member',
   legacy_unverified_submitter: 'Submitted before account verification',
+  found_publicly: 'Found on the public web, not added by its maker',
   reviewed_anonymous_suggestion: 'Suggested without an account, checked by the local AI',
   ai_generated: 'Text written by the local AI from the source',
   submitter_edited: 'Text edited by the person who submitted it',
@@ -160,6 +164,17 @@ export function publicReadRouter(
       const { description, exceptId } = ask(request, findLimiter);
       response.setHeader('Cache-Control', 'no-store');
       response.json({ neighbours: await finder.nearest(description, exceptId) });
+    });
+    // A pasted project link: is this project on the map already?
+    router.post('/api/find/project', (request, response) => {
+      const body = findProjectSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
+      if (!findLimiter.take(deriveClientKey(clientAddress(request), config.secret))) {
+        throw new AppError('RATE_LIMITED', 'That was a lot of questions. Try again in a minute.', 429, 60);
+      }
+      const project = projectAt(normalizePublicUrl(body.data.url), database.allPublicIdeas());
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ project: project ? { id: project.id, title: project.title } : null });
     });
     // Second step of the same question: slower, because the local AI reads every neighbour.
     router.post('/api/find/check', async (request, response) => {

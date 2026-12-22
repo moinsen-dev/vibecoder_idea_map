@@ -20,7 +20,7 @@ export interface Idea {
   longitude?: number | null;
   publishedAt: string;
   trust: {
-    submission: 'legacy_unverified_submitter' | 'verified_member_submitter' | 'reviewed_anonymous_suggestion';
+    submission: 'legacy_unverified_submitter' | 'verified_member_submitter' | 'reviewed_anonymous_suggestion' | 'found_publicly';
     interpretation: 'ai_generated' | 'submitter_edited';
     claim: 'unclaimed' | 'pending' | 'verified_creator' | 'verified_organization' | 'revoked';
   };
@@ -189,6 +189,7 @@ export interface MemberSubmission {
 /** Public wording for how an idea reached the map; never names the person. */
 export function submissionTrustLabel(value: Idea['trust']['submission'], form: 'short' | 'long' = 'short'): string {
   if (value === 'verified_member_submitter') return form === 'long' ? 'Verified member submission' : 'Verified member';
+  if (value === 'found_publicly') return form === 'long' ? 'Found on the public web, not added by its maker' : 'Found publicly';
   if (value === 'reviewed_anonymous_suggestion') return form === 'long' ? 'Suggested without account, checked by local AI' : 'AI-checked suggestion';
   return 'Legacy submission';
 }

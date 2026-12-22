@@ -22,6 +22,7 @@ if (config.nodeEnv === 'production' || !/prototype/.test(config.dbPath)) {
   throw new Error('The prototype seed only writes to a database whose path contains "prototype", never in production.');
 }
 const target = Number(process.argv[2] ?? 150);
+const weeks = Number(process.argv[3] ?? 8);
 const database = new IdeaDatabase(config.dbPath, false);
 const fetcher = new BoundedPublicFetcher({ ...config, userAgent: USER_AGENT });
 const ai = new OllamaProvider(config);
@@ -38,8 +39,25 @@ async function json<T>(url: string, attempts = 3): Promise<T> {
   }
 }
 
+const liveSources = new Set<string>();
+
+/** Everything that is neither on the live map nor pasted in by someone here was found by this script. */
+function markFound(): number {
+  database.raw.exec('CREATE TABLE IF NOT EXISTS prototype_found (submission_id TEXT PRIMARY KEY)');
+  const rows = database.raw.prepare(`
+    SELECT s.id, s.canonical_url AS url FROM submissions s
+    WHERE s.status = 'published' AND s.client_key != '__seed__'
+      AND NOT EXISTS (SELECT 1 FROM anonymous_suggestions a WHERE a.submission_id = s.id)
+  `).all() as Array<{ id: string; url: string }>;
+  const insert = database.raw.prepare('INSERT OR IGNORE INTO prototype_found VALUES (?)');
+  const found = rows.filter((row) => !liveSources.has(row.url));
+  for (const row of found) insert.run(row.id);
+  return found.length;
+}
+
 async function copyLiveMap(): Promise<void> {
   const { ideas } = await json<{ ideas: PublicIdea[] }>('https://ideamap.moinsen.dev/api/ideas?limit=200');
+  for (const idea of ideas) liveSources.add(idea.sourceUrl);
   const bySource = new Map<string, PublicIdea[]>();
   for (const idea of ideas) bySource.set(idea.sourceUrl, [...(bySource.get(idea.sourceUrl) ?? []), idea]);
   for (const [source, group] of bySource) {
@@ -72,7 +90,7 @@ type Hit = { url?: string; points?: number; created_at_i: number };
 async function recentLaunches(): Promise<Array<{ url: string; at: number }>> {
   const now = Math.floor(Date.now() / 1000);
   const hits: Hit[] = [];
-  for (let week = 0; week < 8; week += 1) {
+  for (let week = 0; week < weeks; week += 1) {
     hits.push(...(await json<{ hits: Hit[] }>(
       `https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=300&numericFilters=points>4,created_at_i>${now - (week + 1) * WEEK},created_at_i<=${now - week * WEEK}`,
     )).hits);
@@ -89,7 +107,7 @@ await copyLiveMap();
 let published = 0;
 const outcome = new Map<string, number>();
 const count = (name: string) => outcome.set(name, (outcome.get(name) ?? 0) + 1);
-for (const launch of await recentLaunches()) {
+for (const launch of target > 0 ? await recentLaunches() : []) {
   if (published >= target) break;
   let label = 'failed';
   try {
@@ -121,5 +139,6 @@ for (const launch of await recentLaunches()) {
   count(label);
   process.stdout.write(`${new Date().toISOString().slice(11, 19)} ${published}/${target} ${label} ${launch.url.slice(0, 80)}\n`);
 }
+process.stdout.write(`${markFound()} marked as found publicly\n`);
 process.stdout.write(`${JSON.stringify(Object.fromEntries(outcome))}\n`);
 database.close();

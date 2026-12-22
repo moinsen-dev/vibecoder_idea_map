@@ -4,7 +4,7 @@ import { createIdeaMap } from './app.js';
 import { loadConfig } from './config.js';
 import { IdeaDatabase } from './database.js';
 import { FixtureEmbeddingProvider } from './embeddings.js';
-import { FixtureRelationJudge, IdeaFinder, NEIGHBOUR_COUNT, OllamaRelationJudge, verdictFor, type RelationJudge } from './finder.js';
+import { FixtureRelationJudge, IdeaFinder, NEIGHBOUR_COUNT, OllamaRelationJudge, projectAt, verdictFor, type RelationJudge } from './finder.js';
 
 const runtimes: Array<ReturnType<typeof createIdeaMap>> = [];
 afterEach(async () => {
@@ -75,6 +75,44 @@ describe('Does it already exist?', () => {
     expect(found.body.neighbours.map((idea: { id: string }) => idea.id)).not.toContain(hidden.id);
     const landscape = await request(app).get('/api/landscape').expect(200);
     expect(landscape.body.points.map((point: { id: string }) => point.id)).not.toContain(hidden.id);
+  });
+
+  it('never takes another project on a shared host for the pasted one', () => {
+    const ideas = [{ sourceUrl: 'https://github.com/a/one' }, { sourceUrl: 'https://www.bonblick.app/de/' }];
+    const find = (url: string) => projectAt(new URL(url), ideas)?.sourceUrl;
+    expect(find('http://www.github.com/a/one/#readme')).toBe('https://github.com/a/one');
+    expect(find('https://github.com/b/two')).toBeUndefined();
+    expect(find('https://github.com/a/one?item=2')).toBeUndefined();
+    expect(find('https://bonblick.app')).toBe('https://www.bonblick.app/de/');
+  });
+
+  it('answers whether a pasted link is on the map, also beyond the first pages', async () => {
+    const { app } = await runtime(undefined, 70);
+    const known = await request(app).post('/api/find/project').send({ url: 'https://example.org/0-1' }).expect(200);
+    expect(known.body.project).toMatchObject({ title: 'Garden watering diary' });
+    const unknown = await request(app).post('/api/find/project').send({ url: 'https://example.org/none' }).expect(200);
+    expect(unknown.body.project).toBeNull();
+    await request(app).post('/api/find/project').send({ url: 'ftp://example.org/x' }).expect(400);
+  });
+
+  it('marks projects their makers never added', () => {
+    const database = new IdeaDatabase(':memory:', false);
+    database.raw.exec('CREATE TABLE prototype_found (submission_id TEXT PRIMARY KEY)');
+    const publish = (path: string) => {
+      const submission = database.createSubmission(`https://example.org/${path}`, 'example.org', 'test');
+      const [title, summary, tags] = TOPICS[0];
+      database.publish(submission.id, {
+        decision: 'publish', reason_code: 'concrete_idea', is_spam: false,
+        ideas: [{ title, summary, category: 'Tools', type: 'app', tags: [...tags], country: null, location_confidence: 0, confidence: 0.9 }],
+      });
+      return submission.id;
+    };
+    database.raw.prepare('INSERT INTO prototype_found VALUES (?)').run(publish('found'));
+    publish('added');
+    const origin = new Map(database.allPublicIdeas().map((idea) => [idea.sourceUrl, idea.trust.submission]));
+    expect(origin.get('https://example.org/found')).toBe('found_publicly');
+    expect(origin.get('https://example.org/added')).toBe('legacy_unverified_submitter');
+    database.close();
   });
 
   it('refuses unusable questions and limits how often one network may ask', async () => {

@@ -86,6 +86,9 @@ Globus-Seite bei stark ausgelastetem Mac (Last über 130). „Suggest a link“ 
 Läufen; „pointer flick“ auf
 beiden Ständen in 2 von 2. „shooting star“ war einzeln wiederholt grün. Alle drei auf ruhigem Mac noch einmal laufen lassen. Die neuen Tests der Finden-Seite sind grün.
 
+Vorbereitung des Tests mit fünf Fremden: `docs/23`. Einträge, die das Skript gefunden hat, tragen „found publicly, not added by its
+maker“ (Tabelle `prototype_found`, nur im Prototyp; live braucht es eine Migration).
+
 Starten: `npx tsx server/prototype-seed.ts 130` (braucht `DATABASE_PATH` mit „prototype“ im Namen), dann die
 Vorschau `idea-map-prototype`.
 
