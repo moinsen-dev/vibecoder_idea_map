@@ -1,4 +1,4 @@
-import { BarChart3, CircleUserRound, Compass, FolderSearch, Lightbulb, Radio, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { BarChart3, CircleUserRound, Compass, FolderSearch, Globe2, Lightbulb, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Brand } from './Brand';
 import type { AccountState, AppView } from '../types';
 
@@ -9,8 +9,9 @@ interface HeaderProps {
   onAccount: () => void;
 }
 
-const navItems: Array<{ id: AppView; label: string; Icon: typeof Radio }> = [
-  { id: 'live', label: 'Live', Icon: Radio },
+const navItems: Array<{ id: AppView; label: string; Icon: typeof Search }> = [
+  { id: 'find', label: 'Find', Icon: Search },
+  { id: 'live', label: 'Globe', Icon: Globe2 },
   { id: 'explore', label: 'Explore', Icon: Compass },
   { id: 'stats', label: 'Stats', Icon: BarChart3 },
   { id: 'mine', label: 'My ideas', Icon: Lightbulb },
@@ -28,7 +29,7 @@ export function Header({ active, onNavigate, account, onAccount }: HeaderProps) 
   return (
     <>
       <header className="site-header">
-        <Brand onHome={() => onNavigate('live')} />
+        <Brand onHome={() => onNavigate('find')} />
         <nav className="desktop-nav" aria-label="Primary navigation">
           {navItems.map(({ id, label }) => (
             <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)}>{label}</button>

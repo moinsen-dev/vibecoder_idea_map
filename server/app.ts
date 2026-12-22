@@ -30,6 +30,7 @@ import { OrganizationProofService } from './organization-proof.js';
 import { MemberService } from './member-service.js';
 import { publicReadRouter } from './public-read.js';
 import { NEED_KINDS, SUGGESTIONS_PER_NETWORK_PER_DAY } from './database.js';
+import { FixtureRelationJudge, IdeaFinder, OllamaRelationJudge, type RelationJudge } from './finder.js';
 import { EmbeddingIndexer, FixtureEmbeddingProvider, OllamaEmbeddingProvider, type EmbeddingProvider } from './embeddings.js';
 import { CONNECTION_INTENTS, ConnectionService } from './connections.js';
 import { AgentAccess } from './agent-access.js';
@@ -43,6 +44,7 @@ export type AppDependencies = {
   claimProofAcquirer?: ClaimProofAcquirer;
   claimProofResponseToken?: () => string | null;
   embeddings?: EmbeddingProvider;
+  relationJudge?: RelationJudge;
   startProcessor?: boolean;
 };
 
@@ -164,6 +166,11 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const embeddingProvider = dependencies.embeddings
     ?? (config.fixtureMode ? new FixtureEmbeddingProvider() : new OllamaEmbeddingProvider(config));
   const indexer = new EmbeddingIndexer(database, embeddingProvider, config.fixtureMode ? 2000 : 30_000);
+  const finder = new IdeaFinder(
+    database,
+    embeddingProvider,
+    dependencies.relationJudge ?? (config.fixtureMode ? new FixtureRelationJudge() : new OllamaRelationJudge(config)),
+  );
   const connections = new ConnectionService(database);
   const agentAccess = new AgentAccess(database, config.secret);
   const app = express();
@@ -220,6 +227,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     config,
     (request) => clientAddress(request, config.trustProxy),
     (ideaId) => connections.contactBlocker(ideaId, null) === null,
+    finder,
   ));
 
   app.post('/api/submissions', async (request, response, next) => {

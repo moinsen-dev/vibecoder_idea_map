@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { BoundedPublicFetcher, createPinnedLookup, FixtureAwareAcquirer, type RequestFactory } from './fetcher.js';
 
 const policy = {
-  fetchTimeoutMs: 100,
+  // Generous: only the timeout test below is about time, and it sets its own limit.
+  fetchTimeoutMs: 2_000,
   fetchConnectTimeoutMs: 50,
   fetchMaxRawBytes: 1000,
   fetchMaxDecodedBytes: 2000,

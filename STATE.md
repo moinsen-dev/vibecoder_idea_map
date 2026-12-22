@@ -1,8 +1,14 @@
 # Idea Map Project State
 
-Last updated: 2026-12-20, Europe/Berlin.
+Last updated: 2026-12-22, Europe/Berlin.
 
 ## Übergabe
+
+2026-12-22: **Prototyp „Gibt es das schon?“** (Branch `prototype/does-it-exist`, Worktree `.worktrees/does-it-exist`; nur
+lokal, nicht gemergt, nicht gepusht, nicht live, keine Migration). Neue Startseite `/` mit Suchfeld, KI-Urteil und
+Themenkarte, Globus unter `/live`; `POST /api/find`, `POST /api/find/check`, `GET /api/landscape`. Lokale Datenbank
+`data/prototype.sqlite` mit 146 echten Projekten. Ergebnis, Grenzen und offene Entscheidungen: `docs/22`. Fremde Projekte
+dürfen erst nach Ulis Entscheidung, Rechtsprüfung und `docs/09` live gehen.
 
 2026-12-21, abends: **„Submit to ideamap“ als Skill, MCP als npm-Paket vorbereitet** (lokal, nicht auf npm, nicht
 deployt). `mcp/` heißt jetzt `ideamap-mcp` (frei auf npm, kein `@moinsen`-Scope vorhanden), startet mit

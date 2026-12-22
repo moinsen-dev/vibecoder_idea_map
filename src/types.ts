@@ -1,7 +1,7 @@
 import type { NeedKind } from './needs';
 
 export type IdeaType = 'app' | 'tool' | 'automation' | 'experiment' | 'other';
-export type AppView = 'live' | 'explore' | 'stats' | 'mine' | 'connect' | 'portfolio' | 'trust';
+export type AppView = 'find' | 'live' | 'explore' | 'stats' | 'mine' | 'connect' | 'portfolio' | 'trust';
 
 export interface Idea {
   id: string;
@@ -26,6 +26,15 @@ export interface Idea {
   };
   /** What the maker declared they look for or offer. */
   needs: NeedKind[];
+}
+
+export type Relation = 'same' | 'related' | 'different';
+export type FindVerdict = 'exists' | 'crowded' | 'related' | 'open';
+/** A project next to a visitor's question; the relation arrives once the local AI has compared it. */
+export type Neighbour = Idea & { closeness: number; relation?: Relation };
+export interface LandscapeData {
+  points: Array<{ id: string; title: string; type: IdeaType; x: number; y: number }>;
+  regions: Array<{ label: string; x: number; y: number; count: number }>;
 }
 
 export interface AccountSession {
