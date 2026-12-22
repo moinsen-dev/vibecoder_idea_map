@@ -4,11 +4,11 @@ Last updated: 2026-12-22, Europe/Berlin.
 
 ## Übergabe
 
-2026-12-22, abends: **Browsertests zuverlässig** (nur Tests, Produkt unverändert). Desktop-Tests zeichnen auf dem Mac mit der
+2026-12-22, abends: **Browsertests zuverlässig** (`4259928`, nur Tests). Desktop-Tests zeichnen auf dem Mac mit der
 Grafikkarte, der Suchtest verbraucht kein Tageslimit mehr, „Idee ohne Ort“ wartet auf die vollständige Liste, „Konto löschen“
-auf die Anmeldung. Die beim Live-Gang offenen fünf Tests sind damit grün. **Offener kleiner Produktfehler:** Klickt man im
-Profil auf „Delete account data“, während die Anmeldung gerade erst eintrifft, geht der Klick verloren (gelöscht wird nichts);
-nachgestellt 3 von 3, behoben mit `useLayoutEffect` statt `useEffect` beim Zurücksetzen in `AccountPanel.tsx`, nicht übernommen.
+auf die Anmeldung. Die beim Live-Gang offenen fünf Tests sind damit grün. **Behoben, nicht live:** Ein Klick
+auf „Delete account data“ genau beim Eintreffen der Anmeldung ging verloren (gelöscht wurde nie etwas); `AccountPanel.tsx`
+setzt jetzt per `useLayoutEffect` zurück, eigener Browsertest vorher rot, nachher grün.
 
 2026-12-22, mittags: **„Gibt es das schon?“ ist live** (`23d6bab`, Image `idea-map-app:develop-23d6bab`, keine Migration), auf
 Ulis Ja vor dem Test mit fünf Fremden. `/` ist die Suche, der Globus liegt unter `/live`. Nur die 16 vorhandenen Projekte;
