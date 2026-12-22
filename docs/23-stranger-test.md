@@ -72,11 +72,13 @@ Keine Namen, keine Kontaktdaten. Nur `P1` bis `P5`.
 
 - **Kartengröße:** Eine Lücke heißt „nicht auf dieser Karte“. Bei falschen Lücken kurz im Netz nachsehen, ob es das
   Projekt gibt, und getrennt zählen.
+- **Schieflage:** Fast alles stammt von „Show HN“, also viel für Entwickler, wenig für den Alltag. Ergebnisse der Personen, die
+  nicht programmieren, deshalb getrennt lesen.
 - **Tempo:** Die Prüfung läuft auf dem Mac. Der AX41 ist nicht gemessen.
 - **Reichweite:** Ob Menschen von selbst herkommen, bleibt offen.
 - KI-Tester ersetzen diese Runde nicht.
 
 ## Vorbereitung
 
-Vorschau `idea-map-prototype` starten, `http://localhost:5180` öffnen, eine Beispielfrage stellen (lädt das Modell).
+Ollama starten, Vorschau `idea-map-prototype` starten, `http://localhost:5180` öffnen, eine Beispielfrage stellen (lädt das Modell).
 Andere schwere Programme schließen, sonst dauert ein Urteil deutlich länger als 10 Sekunden.

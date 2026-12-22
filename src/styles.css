@@ -1252,7 +1252,7 @@ main { min-height: calc(100vh - 74px); }
 .has-answer .find-body { max-width: 1500px; display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; align-items: start; gap: 44px; margin-top: 26px; }
 .landscape { margin: 0; }
 .landscape svg { display: block; width: 100%; height: auto; }
-.landscape-region { fill: #a7b0bd; font: 500 17px 'Space Grotesk', sans-serif; paint-order: stroke; stroke: #01040a; stroke-width: 5px; pointer-events: none; }
+.landscape-region { fill: #e3e8ee; font: 500 17px 'Space Grotesk', sans-serif; paint-order: stroke; stroke: #01040a; stroke-width: 5px; pointer-events: none; }
 .landscape-point { cursor: pointer; opacity: .85; transition: opacity .3s, r .3s; }
 .landscape-point:hover { opacity: 1; stroke: var(--ink); stroke-width: 2; }
 .landscape-point.faded { opacity: .28; }

@@ -7,7 +7,8 @@ Last updated: 2026-12-22, Europe/Berlin.
 2026-12-22: **Prototyp „Gibt es das schon?“** (Branch `prototype/does-it-exist`, Worktree `.worktrees/does-it-exist`; nur
 lokal, nicht gemergt, nicht gepusht, nicht live, keine Migration). Neue Startseite `/` mit Suchfeld, KI-Urteil und
 Themenkarte, Globus unter `/live`; `POST /api/find`, `POST /api/find/check`, `GET /api/landscape`. Lokale Datenbank
-`data/prototype.sqlite` mit 146 echten Projekten. Ergebnis, Grenzen und offene Entscheidungen: `docs/22`. Fremde Projekte
+`data/prototype.sqlite` mit 746 echten Projekten; Testleitfaden für fünf Fremde in `docs/23`.
+Offen: Fragen auf der großen Karte zu Ende messen (`npx tsx server/finder-eval.ts tuning|holdout`, braucht Ollama). Ergebnis, Grenzen und offene Entscheidungen: `docs/22`. Fremde Projekte
 dürfen erst nach Ulis Entscheidung, Rechtsprüfung und `docs/09` live gehen.
 
 2026-12-21, abends: **„Submit to ideamap“ als Skill, MCP als npm-Paket vorbereitet** (lokal, nicht auf npm, nicht

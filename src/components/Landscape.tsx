@@ -42,15 +42,13 @@ export function Landscape({ data, near, open, ownId, onOpen }: LandscapeProps) {
     };
   }, [byId, near, ownId]);
 
+  const dot = points.length > 300 ? 3.6 : 5;
   const nearIds = new Set(matches.map((idea) => idea.id));
   const label = hovered ? byId.get(hovered) : undefined;
 
   return (
     <figure className="landscape">
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Topic map with ${points.length} projects. Projects close to each other solve similar problems.`}>
-        {data?.regions.map((region) => (
-          <text key={region.label} className="landscape-region" x={toX(region.x)} y={toY(region.y)} textAnchor="middle">{region.label}</text>
-        ))}
         {spot ? matches.map((idea) => {
           const point = byId.get(idea.id)!;
           return <line key={idea.id} className="landscape-link" x1={spot.x} y1={spot.y} x2={toX(point.x)} y2={toY(point.y)} />;
@@ -59,12 +57,15 @@ export function Landscape({ data, near, open, ownId, onOpen }: LandscapeProps) {
           <circle
             key={point.id}
             className={`landscape-point${nearIds.has(point.id) ? ' near' : near.length ? ' faded' : ''}`}
-            cx={toX(point.x)} cy={toY(point.y)} r={nearIds.has(point.id) ? 8 : 5}
+            cx={toX(point.x)} cy={toY(point.y)} r={nearIds.has(point.id) ? 8 : dot}
             fill={colorForType(point.type)}
             onClick={() => onOpen(point.id)}
             onMouseEnter={() => setHovered(point.id)}
             onMouseLeave={() => setHovered(null)}
           />
+        ))}
+        {data?.regions.map((region) => (
+          <text key={region.label} className="landscape-region" x={toX(region.x)} y={toY(region.y)} textAnchor="middle">{region.label}</text>
         ))}
         {spot ? (
           <g className={`landscape-spot${open ? ' open' : ''}`} transform={`translate(${spot.x} ${spot.y})`}>

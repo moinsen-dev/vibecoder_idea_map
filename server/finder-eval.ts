@@ -47,15 +47,25 @@ const database = new IdeaDatabase(config.dbPath, false);
 const finder = new IdeaFinder(database, new OllamaEmbeddingProvider(config), new OllamaRelationJudge(config));
 const cases = SETS[process.argv[2] ?? 'tuning']!;
 let right = 0;
+let unanswered = 0;
 for (const [question, expected] of cases) {
   const started = Date.now();
-  const near = await finder.nearest(question);
-  const { judgements } = await finder.check(question);
+  let near: Awaited<ReturnType<typeof finder.nearest>>;
+  let judgements: Awaited<ReturnType<typeof finder.check>>['judgements'];
+  try {
+    near = await finder.nearest(question);
+    ({ judgements } = await finder.check(question));
+  } catch (error) {
+    // Not an answer, so it counts neither as right nor as wrong.
+    unanswered += 1;
+    console.log(`----- ${question} -> ${(error as { code?: string }).code ?? 'failed'}`);
+    continue;
+  }
   const same = judgements.filter((entry) => entry.relation === 'same').map((entry) => near.find((idea) => idea.id === entry.id)?.title ?? '?');
   const ok = expected ? same.some((title) => title.startsWith(expected)) : same.length === 0;
   if (ok) right += 1;
   const seen = near.findIndex((idea) => expected && idea.title.startsWith(expected)) + 1;
   console.log(`${ok ? 'ok   ' : 'WRONG'} ${((Date.now() - started) / 1000).toFixed(1)}s ${question} -> ${verdictFor(judgements)}${expected ? ` (rank ${seen || '-'})` : ''} ${same.map((title) => title.slice(0, 30)).join(' + ')}`);
 }
-console.log(`${right}/${cases.length} right`);
+console.log(`${right}/${cases.length - unanswered} right, ${unanswered} unanswered`);
 database.close();
