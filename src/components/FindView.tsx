@@ -176,6 +176,7 @@ export function FindView({ onOpen, onExplore }: FindViewProps) {
             {state.kind === 'working' ? null : <ArrowRight aria-hidden="true" />}
           </button>
         </form>
+        {linkFrom(input) ? <p className="find-publish-note">A link that is not on the map yet is read by our local AI and published here, without your name.</p> : null}
         {result ? null : (
           <div className="find-examples" aria-label="Examples">
             {EXAMPLES.map((example) => (
@@ -196,6 +197,7 @@ export function FindView({ onOpen, onExplore }: FindViewProps) {
             </h2>
             {result.question && 'title' in result.question ? <p className="find-own">Your project: {result.question.title}</p> : null}
             {result.note ? <p className="find-own">{result.note}</p> : null}
+            {result.verdict || result.note ? null : <p className="find-own">Our own AI compares them one by one. This takes about half a minute.</p>}
             {result.verdict || result.note ? <ul>{(result.verdict ? shown : result.near).map(row)}</ul> : (
               // Not matches yet, only what is being read: titles, so nothing here looks like an answer.
               <ol className="find-reading">{result.near.map((idea) => <li key={idea.id}>{idea.title}</li>)}</ol>

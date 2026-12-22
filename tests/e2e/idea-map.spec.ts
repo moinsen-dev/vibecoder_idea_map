@@ -1096,7 +1096,9 @@ test('a project link the map does not know yet is read first and then gets its n
   test.skip(testInfo.project.name !== 'desktop');
   await gotoApp(page, '/');
   const field = page.getByLabel('Your idea or a project link');
+  await expect(page.getByText('published here, without your name')).toHaveCount(0);
   await field.fill('https://fixture.ideamap.local/does-not-exist');
+  await expect(page.getByText('published here, without your name')).toBeVisible();
   await field.press('Enter');
   await expect(page.getByText('This page could not be read.')).toBeVisible({ timeout: 25_000 });
   await field.fill('https://fixture.ideamap.local/no-location?find=new');

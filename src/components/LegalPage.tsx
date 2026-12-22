@@ -50,7 +50,7 @@ function Privacy() {
   return (
     <>
       <h1>Datenschutzerklärung</h1>
-      <p className="legal-lead">Stand: 20. Dezember 2026</p>
+      <p className="legal-lead">Stand: 22. Dezember 2026</p>
       <p className="legal-note" lang="en">This text is published in German, the language of the operator's jurisdiction, and is legally binding in that form. Questions in English: <a href={`mailto:${email}`}>{email}</a>.</p>
 
       <section>
@@ -78,6 +78,12 @@ function Privacy() {
         <p>Ohne Konto können Sie einen Link vorschlagen. Gespeichert werden nur die normalisierte URL, die Quelldomain, Zeitpunkte, der Prüfstatus und der pseudonymisierte Client-Schlüssel; Name oder E-Mail-Adresse werden nicht erhoben. Der Vorschlag wird sofort wie eine gewöhnliche Einreichung verarbeitet: Die Seite wird begrenzt abgerufen und von der lokalen KI auf demselben Server geprüft, die nur konkrete Ideen veröffentlicht und Werbung, Spam und unbelegte Behauptungen ablehnt. Eine veröffentlichte Idee trägt den Hinweis „ohne Konto vorgeschlagen, von der lokalen KI geprüft“. Der Betreiber kann Vorschläge jederzeit einsehen, ablehnen oder veröffentlichte Ideen zurückziehen. Pro Netzwerk sind drei Vorschläge am Tag möglich. Ungeprüfte und abgelehnte Vorschläge werden nach 32 Tagen gelöscht; bei freigegebenen wird der Client-Schlüssel nach 32 Tagen entfernt und nur die Verbindung zur Einreichung bleibt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Betrieb eines offenen Ideenverzeichnisses und Missbrauchsschutz).</p>
         <p>Der abrufbare Text der Quelle wird begrenzt und nur zur Prüfung verarbeitet. Er wird nicht als Rohtext gespeichert. Die Analyse läuft mit Ollama auf demselben privaten Server; Quelltexte werden nicht an einen externen KI-Anbieter übermittelt.</p>
         <p>Rechtsgrundlage für die vom Einreichenden gewünschte Prüfung ist Art. 6 Abs. 1 lit. b DSGVO. Für Missbrauchsschutz und Veröffentlichung geeigneter öffentlicher Ideen stützen wir uns auf Art. 6 Abs. 1 lit. f DSGVO.</p>
+      </section>
+
+      <section>
+        <h2>4a. Suche „Gibt es das schon?“</h2>
+        <p>Wenn Sie auf der Startseite eine Idee beschreiben, wird Ihr Text an unseren Server übertragen und dort von lokal laufenden Sprachmodellen (über Ollama) mit den veröffentlichten Projekten verglichen. Der Text wird nur für diese Antwort im Arbeitsspeicher verarbeitet: Wir speichern ihn nicht, werten ihn nicht aus und geben ihn an keinen externen KI-Anbieter weiter. Er wird nicht in die Internetadresse geschrieben. Bitte geben Sie trotzdem keine Namen oder vertraulichen Angaben ein. Zur Begrenzung der Anfragen dient der pseudonymisierte Client-Schlüssel, hier nur im Arbeitsspeicher und nicht in der Datenbank. Das Ergebnis ist eine maschinelle Einschätzung und kann falsch sein.</p>
+        <p>Fügen Sie stattdessen einen Link ein, der noch nicht auf der Karte steht, gilt das als Vorschlag ohne Konto nach Abschnitt 4: Die Seite wird gelesen und bei Eignung veröffentlicht. Darauf weist die Startseite hin. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser Interesse ist, die gewünschte Auskunft zu geben und Missbrauch zu begrenzen.</p>
       </section>
 
       <section>

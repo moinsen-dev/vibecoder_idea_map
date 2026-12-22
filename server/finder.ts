@@ -269,8 +269,9 @@ export class IdeaFinder {
   }
 
   async check(description: string, exceptId?: string): Promise<{ verdict: Verdict; judgements: Judgement[] }> {
-    // The model answers one question at a time; a short line is fine, a long one would only time out.
-    if (this.judging >= 4) throw new AppError('QUEUE_FULL', 'Many people are asking right now. Try again in a moment.', 503, 20);
+    // One answer takes about half a minute on the live server, which also reads submissions with the same model.
+    // Two at once stay within the proxy's time limit; a longer line would only time out.
+    if (this.judging >= 2) throw new AppError('QUEUE_FULL', 'Many people are asking right now. Try again in a moment.', 503, 20);
     this.judging += 1;
     try {
       const neighbours = await this.nearest(description, exceptId);

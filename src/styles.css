@@ -1248,6 +1248,7 @@ main { min-height: calc(100vh - 74px); }
 .find-examples button:hover { border-color: var(--lime); color: var(--ink); }
 .find-status { min-height: 22px; margin: 12px 0 0; color: var(--muted); font-size: 15px; }
 .find-status.error { color: var(--coral); }
+.find-publish-note { margin: 12px 0 0; color: var(--ink); font-size: 15px; }
 .find-body { margin: 14px auto 0; max-width: 1240px; }
 .has-answer .find-body { max-width: 1500px; display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; align-items: start; gap: 44px; margin-top: 26px; }
 .landscape { margin: 0; }
