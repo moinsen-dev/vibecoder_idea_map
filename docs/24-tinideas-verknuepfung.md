@@ -72,7 +72,7 @@ Zwischen den Produkten geht nur ein öffentlicher Link über, und nur, wenn der 
 
 ## Pakete
 
-**Stand 2026-12-22:** Paket A ist lokal gebaut (Branch `claude/contact-repair`, Schema 12), nicht live. B und C sind nicht
+**Stand 2026-12-22:** Paket A ist live (Schema 12, `aed5a6e`). B und C sind nicht
 begonnen.
 
 | Paket | Inhalt | Zeit | Hängt an |

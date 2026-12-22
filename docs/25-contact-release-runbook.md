@@ -1,7 +1,6 @@
 # Runbook: contact release (schema 11 → 12)
 
-Stand: 2026-12-22. Status: **rehearsed, not executed.** Every step under "Go live" changes the public site and needs
-Uli's explicit yes. Concept: `docs/24`.
+Stand: 2026-12-22. Status: **executed 2026-12-22, 20:10** on Uli's yes, as image `develop-aed5a6e`; step 8 is open. Concept: `docs/24`.
 
 ## Rehearsal (2026-12-22, branch `claude/contact-repair` with `develop` 4259928 merged in)
 
@@ -16,7 +15,7 @@ Uli's explicit yes. Concept: `docs/24`.
 | Mail notice | sent by the container through Resend and delivered to the operator's own mailbox |
 | Sender domain `moinsen.dev` | verified at Resend, open and click tracking off |
 
-Not rehearsed: the amd64 image on the server, and going back (below) on the real data.
+The amd64 image was tried on the server with a backup copy before the switch. Not rehearsed: going back (below).
 
 ## Go live
 
@@ -39,6 +38,6 @@ Not rehearsed: the amd64 image on the server, and going back (below) on the real
 ## Going back
 
 The previous image refuses a schema-12 database. Going back therefore means: stop `app`, restore the backup from step
-4, put `.env.production.pre-contact` back, start `develop-23d6bab`. Everything written after that backup is lost, and
+4 (`idea-map-20261222T185744Z`), put `.env.production.pre-contact` back, start `develop-23d6bab`. Everything written after that backup is lost, and
 newer rights requests must be replayed (`deploy/README.md`). A pure mail problem needs no way back: empty both mail
 values and restart; requests keep working without the notice.

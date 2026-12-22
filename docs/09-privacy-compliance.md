@@ -26,12 +26,12 @@ browser, and retains proposals only in page memory. The profile dialog and
 project-claim controls are separate surfaces. The Portfolio workspace sends no
 folder name, path, README text, or approval to the server. A user may download
 a local review manifest; this is not publication and is not stored by Idea
-Map. Since schema 12 (2026-12-22, local, not deployed) the runtime can send one
+Map. Since schema 12 (live 2026-12-22) the runtime can send one
 kind of transactional mail over the Resend HTTPS API: the notice that a contact
 request waits. It stays off unless both `RESEND_API_KEY` and `CONTACT_MAIL_FROM`
 are set. There is no Resend SDK, no webhook, and no other mail purpose. The
-public text names the processor; before activation the operator must record the
-Resend agreement and verify the sender domain.
+public text names the processor; the agreement was recorded and the
+sender domain checked before activation on 2026-12-22.
 
 ## Controller and legal pages
 
@@ -68,8 +68,8 @@ published person data, or retention requires a same-release text review.
 | Needs and offers (local, not deployed) | Bounded need/offer kinds per idea, private actor link, timestamps | Requested matching feature Art. 6(1)(b) | Public sees only the kinds on the idea; setter stays private | 90 days visible, deleted 30 days after expiry; actor link detaches on account deletion |
 | Similarity vectors (local, not deployed) | Normalized vector computed from public idea fields only (title, summary, category, type, tags), model name, input hash | Explained "similar ideas" suggestions Art. 6(1)(f); member matching Art. 6(1)(b) | Local Ollama (`embeddinggemma:300m`) only; never public, never exported | while the idea exists; recomputed on text change; no person profile, no behavior signal |
 | Matching preferences (local, not deployed) | Per-member and per-idea matching on/off flag | Objection and control Art. 21/6(1)(b) | Private host only | until changed or account deletion |
-| Own project or found (schema 12, local, not deployed) | The submitter's own statement per submission: `own`, `found`, or not yet said | Contact requests must reach the maker and not whoever submitted the link; Art. 6(1)(b)/(f) | Private host only; the public sees only whether contact is available | with the submission; the actor link detaches on account deletion, which closes contact |
-| Mail notice about a contact request (schema 12, local, not deployed) | Recipient's verified email, title of their own idea, expiry date, link to My ideas; never the requester or their note; delivery state and attempts on the request; per-member opt-out | Requested introduction must not expire unseen; Art. 6(1)(b) | Resend (Plus Five Five, Inc., USA); plain text, no tracking, at most three per person and day | delivery state deleted with the request; at Resend per its DPA; opt-out until changed or account deletion |
+| Own project or found (schema 12, live) | The submitter's own statement per submission: `own`, `found`, or not yet said | Contact requests must reach the maker and not whoever submitted the link; Art. 6(1)(b)/(f) | Private host only; the public sees only whether contact is available | with the submission; the actor link detaches on account deletion, which closes contact |
+| Mail notice about a contact request (schema 12, live) | Recipient's verified email, title of their own idea, expiry date, link to My ideas; never the requester or their note; delivery state and attempts on the request; per-member opt-out | Requested introduction must not expire unseen; Art. 6(1)(b) | Resend (Plus Five Five, Inc., USA); plain text, no tracking, at most three per person and day | delivery state deleted with the request; at Resend per its DPA; opt-out until changed or account deletion |
 | Contact requests (local, not deployed) | Requester and recipient actor, both ideas, bounded intent, note ≤ 500 chars, status, reported flag, timestamps; blocks between actors | Requested double-opt-in introduction Art. 6(1)(b); abuse prevention and moderation Art. 6(1)(f) | The other party sees intent, idea and note; each sees the other's verified email only after acceptance; operator sees reported requests | pending expires after 30 days; declined/expired/withdrawn deleted 30 days later, revoked after 90, blocked after 180; reported until reviewed; account deletion removes all |
 | Program access via device login (local, not deployed) | Client label, private actor/identity link, HMAC of one-time device code and access token, user code, timestamps | Requested delegated management of one's own ideas Art. 6(1)(b); security Art. 6(1)(f) | Private host only; the program receives the token once | codes valid 10 minutes, deleted after one day; tokens valid 90 days, deleted 30 days after expiry or revocation; account deletion removes all |
 | Reports and rights requests | Idea, reason, optional details/email, HMAC client key; for unlawful-content notices also good-faith declaration and generally name/email, subject to the narrow child-sexual-abuse/exploitation exception | Review, legal compliance and defense; Art. 6(1)(c)/(f) | Hetzner | pending until handled; then 90 days |
@@ -94,9 +94,10 @@ published person data, or retention requires a same-release text review.
 - Resend (Plus Five Five, Inc., San Francisco) processes the recipient address
   and text of contact-request notices. Its DPA (https://resend.com/legal/dpa,
   read 2026-12-22) bases transfers on the EU standard contractual clauses and
-  states a Data Privacy Framework certification. Before activation: retain the
-  DPA and subprocessor list, and confirm that click/open tracking is off for the
-  sender domain.
+  states a Data Privacy Framework certification. On 2026-12-22 the DPA
+  and subprocessor list were stored with the operator's off-host records, and
+  click/open tracking was confirmed off for the sender domain. The server holds a
+  send-only key limited to that domain.
 - The checked-in local targets are native Ollama with `qwen3.5:4b-mlx` on the
   development Mac and Ollama with `gemma4-e2b-ax41` (Gemma 4 E2B, Apache 2.0) inside the private
   production Compose network. The last verified live production model is still

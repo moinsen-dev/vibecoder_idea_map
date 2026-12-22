@@ -4,15 +4,19 @@ Last updated: 2026-12-22, Europe/Berlin.
 
 ## Übergabe
 
-2026-12-22, abends: **Livegang der Kontakt-Reparatur geprobt** (Branch `claude/contact-repair`, `develop` f8e90f7 mit der
-Live-Suche hineingeholt; nicht nach `develop` gemergt, nicht gepusht, nicht live). Ablauf, Belege und Rückweg:
-`docs/25-contact-release-runbook.md`. 192 Unit-Tests, Build, E2E 63 grün / 3 übersprungen (mit Grafik-Argumenten);
-Migration 12 an einer Kopie der Live-Daten verlustfrei; Container lokal gestartet; Testmail über Resend zugestellt;
-`moinsen.dev` dort verifiziert, Tracking aus. **Offen, nur mit Ulis Ja:** Merge, eigener Resend-Schlüssel nur zum
-Senden, Livegang. Die alte Version startet nicht mit Schema 12: zurück nur mit Sicherung.
+2026-12-22, 20:10: **Kontakt-Reparatur ist live** (`aed5a6e`, Image `idea-map-app:develop-aed5a6e`, Schema 12) auf Ulis Ja.
+Darin auch der Fix für den verlorenen Klick auf „Delete account data“. Sicherung vorher `idea-map-20261222T185744Z` (Schema 11,
+SHA-256 `ef09dceb…`, auf dem Mac nachgerechnet, Integrität ok, 18 Ideen). `.env.production`:
+`V2_PRIVACY_VERSION=privacy-2026-12-22-contact`, `V2_TERMS_VERSION=terms-2026-12-22-contact`, `CONTACT_MAIL_FROM` und ein
+Resend-Schlüssel nur zum Senden (Secretariat `moinsen/resend/idea-map`); Kopie vorher `.env.production.pre-contact`. Danach:
+Container gesund, `user_version=12`, Integrität ok, 12 Einreichungen / 18 Ideen / 32 Revisionen wie vorher; 14 öffentliche
+Adressen 200, Konto und Programme ohne Anmeldung 302/401; Suche antwortet mit KI-Urteil; „Who made this?“ im Browser geprüft.
+Mailversand live nicht ausgelöst: Schlüssel vom Server aus geprüft, echte Testmail kam aus der Probe. Tests auf `aed5a6e`:
+E2E 65 grün / 3 übersprungen; 192 Unit-Tests auf dem Stand davor. **Offen:** Uli bestätigt AGB und Datenschutz und markiert seine
+Projekte unter „My ideas“ (bis dahin alle 16 Ideen für Kontakt zu); Push. Die alte Version startet nicht mit Schema 12: zurück nur
+mit Sicherung. Ablauf und Rückweg: `docs/25-contact-release-runbook.md`.
 
-2026-12-22: **Kontakt führt zum Menschen hinter der Idee** (Branch `claude/contact-repair`, Schema 12, nur lokal: nicht
-gemergt, nicht gepusht, nicht live). Kontakt öffnet nur noch bei verifiziertem persönlichem Claim oder wenn die
+2026-12-22: **Kontakt führt zum Menschen hinter der Idee** (Schema 12, live seit 22.12. abends). Kontakt öffnet nur noch bei verifiziertem persönlichem Claim oder wenn die
 einreichende Person „My own project“ angibt (Pflichtfrage beim Einreichen, änderbar unter „My ideas“, per MCP
 `set_relation`). Fundstücke zeigen „Who made this?“ mit Link zur Quelle und „I made this“. Neue Anfragen: Zähler an
 „My ideas“, Hinweiszeile und Mail über Resend (ohne Absender und Notiz, abschaltbar, höchstens 3 je Tag; aus, solange
@@ -21,16 +25,11 @@ angepasst. Belege: `npm run check` grün (176 Unit-Tests, Build), E2E 58 grün /
 Bilder `output/contact-*`, `compose.production.yaml` syntaktisch geprüft. Der E2E-Lauf brauchte eine Hilfskonfiguration
 mit Chromium-Argumenten `--use-angle=metal --enable-gpu --ignore-gpu-blocklist`: bei Last um 900 blieb die Karte im
 normalen Software-Rendering stehen, auch im unveränderten Karten-Test; `npm run test:e2e` ohne diese Argumente ist
-deshalb nicht grün belegt. Livegang-Probe: siehe oben.
-**Vor dem Livegang (nur mit Ulis Ja):** Sicherung, Migration 12, neue `V2_PRIVACY_VERSION` und `V2_TERMS_VERSION`,
-Resend-Vertrag ablegen, Absender-Domain verifizieren und Klick-/Öffnungs-Tracking dort aus, Schlüssel aus Secretariat.
-Danach sind alle bisherigen Einreichungen ohne Angabe und damit für Kontakt zu; Uli bestätigt seine eigenen unter
-„My ideas“. `docs/22-tinideas-verknuepfung.md` liegt im Haupt-Checkout noch unversioniert (jetzt `docs/24`): beim Merge
-dort entfernen.
+deshalb nicht grün belegt. Livegang: siehe oben.
 
 2026-12-22, abends: **Browsertests zuverlässig** (`4259928`, nur Tests). Desktop-Tests zeichnen auf dem Mac mit der
 Grafikkarte, der Suchtest verbraucht kein Tageslimit mehr, „Idee ohne Ort“ wartet auf die vollständige Liste, „Konto löschen“
-auf die Anmeldung. Die beim Live-Gang offenen fünf Tests sind damit grün. **Behoben, nicht live:** Ein Klick
+auf die Anmeldung. Die beim Live-Gang offenen fünf Tests sind damit grün. **Behoben, live seit 20:10:** Ein Klick
 auf „Delete account data“ genau beim Eintreffen der Anmeldung ging verloren (gelöscht wurde nie etwas); `AccountPanel.tsx`
 setzt jetzt per `useLayoutEffect` zurück, eigener Browsertest vorher rot, nachher grün.
 
