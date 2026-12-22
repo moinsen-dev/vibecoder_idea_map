@@ -11,6 +11,7 @@ const NEEDS = [
   'offering_testing', 'offering_feedback', 'offering_distribution',
   'offering_technical_help', 'offering_integration',
 ] as const;
+const RELATIONS = ['own', 'found'] as const;
 const TYPES = ['app', 'tool', 'automation', 'experiment', 'other'] as const;
 
 const baseUrl = (process.env.IDEA_MAP_URL ?? 'https://ideamap.moinsen.dev').replace(/\/+$/, '');
@@ -42,7 +43,7 @@ async function run(action: () => Promise<unknown>): Promise<Content> {
 }
 
 type Idea = { id: string; title: string; summary: string; tags: string[]; country: string | null; city: string | null; url?: string };
-type Submission = { id: string; url: string; status: string; reason: string | null; ideas: Array<Idea & { visibility: string; canManage: boolean; needs: string[] }> };
+type Submission = { id: string; url: string; status: string; reason: string | null; relation: 'own' | 'found' | null; ideas: Array<Idea & { visibility: string; canManage: boolean; isMaker: boolean; needs: string[] }> };
 
 const ideaLink = (id: string) => `${baseUrl}/i/${encodeURIComponent(id)}`;
 
@@ -134,17 +135,18 @@ async function waitForSubmission(id: string, seconds: number) {
 
 server.registerTool('submit_links', {
   title: 'Put links on the map',
-  description: 'Submits one or more public links (for example the user\'s own live apps or projects). The server reads each page with its local AI and publishes the concrete ideas it finds. Members may submit 3 links per hour and 10 per day (accounts on the operator domain have no limit); the tool stops at a limit and says when to continue.',
+  description: 'Submits one or more public links (for example the user\'s own live apps or projects). The server reads each page with its local AI and publishes the concrete ideas it finds. Members may submit 3 links per hour and 10 per day (accounts on the operator domain have no limit); the tool stops at a limit and says when to continue. Set relation only from what the user said: it decides whether other people may ask them for contact.',
   inputSchema: {
     urls: z.array(z.string().url()).min(1).max(10),
+    relation: z.enum(RELATIONS).optional().describe('"own" if the user said these are their own projects, "found" if they only came across them. Ask when unclear; never guess. Submit own and found links in separate calls.'),
     wait_seconds: z.number().int().min(0).max(180).optional().describe('How long to wait for each reading (default 90)'),
   },
   annotations: { openWorldHint: true },
-}, ({ urls, wait_seconds }) => run(async () => {
+}, ({ urls, relation, wait_seconds }) => run(async () => {
   const results: unknown[] = [];
   for (const url of urls) {
     try {
-      const created = await client.member<{ submission: { id: string } }>('/api/agent/submissions', { method: 'POST', body: { url } });
+      const created = await client.member<{ submission: { id: string } }>('/api/agent/submissions', { method: 'POST', body: { url, ...(relation ? { relation } : {}) } });
       results.push({ url, ...(await waitForSubmission(created.submission.id, wait_seconds ?? 90)) });
     } catch (error) {
       if (error instanceof IdeaMapError && error.status === 429) {
@@ -157,6 +159,13 @@ server.registerTool('submit_links', {
   }
   return results;
 }));
+
+server.registerTool('set_relation', {
+  title: 'Own project or something found',
+  description: 'Stores the user\'s own statement about one submission: "own" opens contact requests for its ideas, "found" closes them and removes declared needs and open requests. Use it only after the user said which one it is; never infer it.',
+  inputSchema: { submission_id: z.string().min(1).max(80).describe('Submission id from my_ideas'), relation: z.enum(RELATIONS) },
+  annotations: { idempotentHint: true, destructiveHint: true, openWorldHint: true },
+}, ({ submission_id, relation }) => run(() => client.member(`/api/agent/submissions/${encodeURIComponent(submission_id)}/relation`, { method: 'PUT', body: { relation } })));
 
 server.registerTool('suggest_link', {
   title: 'Suggest a link without an account',
@@ -226,7 +235,7 @@ for (const [name, path, title, description] of [
 
 server.registerTool('set_needs', {
   title: 'Say what an idea looks for and offers',
-  description: 'Replaces the declared needs and offers of one of the user\'s ideas. They are public, expire after 90 days, and drive suggestions. Pass an empty list to clear them.',
+  description: 'Replaces the declared needs and offers of one of the user\'s ideas. They are public, expire after 90 days, and drive suggestions. Only for the user\'s own projects (isMaker in my_ideas). Pass an empty list to clear them.',
   inputSchema: { id: z.string().min(1).max(80), needs: z.array(z.enum(NEEDS)).max(NEEDS.length) },
   annotations: { idempotentHint: true, openWorldHint: true },
 }, ({ id, needs }) => run(() => client.member(`/api/agent/ideas/${encodeURIComponent(id)}/needs`, { method: 'PUT', body: { needs } })));

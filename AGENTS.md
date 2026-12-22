@@ -24,7 +24,8 @@ experiments extracted from public links. The implemented runtime remains the
 V1/schema-3 core; the local database target additionally contains the non-live
 V2.1 trust foundation in schema versions 4–7, plus the city-level display
 location of schema 8, the submitter-managed ideas of schema 9, and the matching,
-contact-request and agent-access tables of schema 10 (the model names a city, coordinates come only from the offline
+contact-request and agent-access tables of schema 10, the account-free suggestions of schema 11, and the
+own/found declaration and contact-notice state of schema 12 (the model names a city, coordinates come only from the offline
 GeoNames gazetteer in `server/data/` or from the operator):
 
 - public URL submission;
@@ -104,13 +105,17 @@ explicit product and privacy decision.
   user's explicit yes. V2 publication
   authentication must be designed and verified at the origin without making
   browsing or public rights/illegal-content reporting account-dependent.
+- Contact goes only to the maker: a verified personal claim, or a submission its submitter declared `own`.
+  Undeclared and `found` links stay closed. Programs may pass on the declaration but must never infer it. The
+  mail notice (Resend, off without `RESEND_API_KEY` and `CONTACT_MAIL_FROM`) never names the requester or
+  their note.
 - Maintain keyboard access, reduced-motion behavior, mobile layout, and the
   accepted map-first visual hierarchy.
 
 ## Data and privacy invariants
 
-- Current local schema target is version 10; the last verified live database is
-  version 10 (2026-12-20). See `STATE.md` before making any runtime or migration claim.
+- Current local schema target is version 12; the last verified live database is
+  version 11 (2026-12-21). See `STATE.md` before making any runtime or migration claim.
 - Published idea and revision history must survive retention. Retention may
   remove failed submissions, expired events/counters, resolved reports, and
   obsolete pseudonymous client keys according to the documented policy.

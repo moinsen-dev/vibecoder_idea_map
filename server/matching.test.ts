@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createIdeaMap } from './app.js';
 import { loadConfig } from './config.js';
+import { ContactNotifier, FixtureMailSender, ResendMailSender, type ContactMail, type MailOutcome } from './contact-mail.js';
 
 type Runtime = ReturnType<typeof createIdeaMap>;
 type Session = { actor: { id: string }; policyVersions: { terms: string; privacy: string; adult: string }; csrfToken: string };
@@ -10,13 +11,13 @@ type Idea = { id: string; title: string; needs: string[] };
 const ORIGIN = 'http://127.0.0.1:45173';
 const runtimes: Runtime[] = [];
 
-function runtime() {
+function runtime(mail: FixtureMailSender | null = new FixtureMailSender()) {
   const config = loadConfig({
     NODE_ENV: 'test', IDEA_MAP_FIXTURES: '1', IDEA_MAP_SEED: '0', AUTH_MODE: 'fixture',
     PUBLIC_ORIGIN: ORIGIN, CLIENT_HASH_SECRET: 'test-client-hash-secret-at-least-32',
     DATABASE_PATH: ':memory:', HOURLY_LIMIT: '50', DAILY_LIMIT: '100',
   });
-  const created = createIdeaMap({ config });
+  const created = createIdeaMap({ config, mail });
   runtimes.push(created);
   return created;
 }
@@ -35,10 +36,10 @@ async function activate(app: Runtime['app'], actor: string): Promise<Session> {
   }).expect(200)).body.session as Session;
 }
 
-async function publish(target: Runtime, actor: string, path: string) {
+async function publish(target: Runtime, actor: string, path: string, relation: 'own' | 'found' | null = 'own') {
   const session = await activate(target.app, actor);
   await request(target.app).post('/api/account/submissions').set(headers(session, actor))
-    .send({ url: `https://fixture.ideamap.local/${path}` }).expect(202);
+    .send({ url: `https://fixture.ideamap.local/${path}`, ...(relation ? { relation } : {}) }).expect(202);
   await target.processor.idle();
   return session;
 }
@@ -220,5 +221,141 @@ describe('device login and personal access tokens for agents', () => {
     await request(target.app).post(`/api/account/device/${started.userCode}/deny`).set(headers(alice, 'alice')).send({}).expect(200);
     await request(target.app).post(`/api/account/device/${started.userCode}/approve`).set(headers(alice, 'alice')).send({}).expect(409);
     expect((await request(target.app).post('/api/device/token').send({ deviceCode: started.deviceCode }).expect(200)).body).toEqual({ status: 'denied' });
+  });
+});
+
+describe('own projects, found links and the mail notice', () => {
+  const ask = async (target: Runtime, session: Session, actor: string, ideaId: string, own: string | null = null) =>
+    request(target.app).post('/api/account/connections').set(headers(session, actor)).send({
+      recipientIdeaId: ideaId, requesterIdeaId: own, intent: 'general', message: 'A private note',
+    });
+  const submissionOf = async (target: Runtime, session: Session, actor: string) =>
+    (await request(target.app).get('/api/account/submissions').set(headers(session, actor)).expect(200)).body.submissions[0];
+
+  it.each([null, 'found'] as const)('keeps contact closed for a link submitted as %s', async (relation) => {
+    const target = runtime();
+    const bob = await publish(target, 'bob', 'no-location', relation);
+    const carol = await publish(target, 'carol', 'family-recipes');
+    const timer = await ideaByTitle(target, 'Device-only focus timer');
+
+    expect((await request(target.app).get(`/api/ideas/${timer.id}`).expect(200)).body.contact).toEqual({ available: false });
+    expect((await request(target.app).get(`/api/account/ideas/${timer.id}/contact`).set(headers(carol, 'carol')).expect(200)).body)
+      .toMatchObject({ available: false, reason: 'no_known_maker' });
+    await ask(target, carol, 'carol', timer.id).then((response) => expect(response.status).toBe(409));
+    await request(target.app).put(`/api/account/ideas/${timer.id}/needs`).set(headers(bob, 'bob'))
+      .send({ needs: ['looking_for_testers'] }).expect(409);
+    const pantry = await ideaByTitle(target, 'Family Pantry List');
+    await ask(target, bob, 'bob', pantry.id, timer.id).then((response) => expect(response.status).toBe(400));
+    expect(await submissionOf(target, bob, 'bob')).toMatchObject({ relation, ideas: [{ canManage: true, isMaker: false }] });
+  });
+
+  it('opens contact once the submitter says the project is theirs, and closes it again', async () => {
+    const target = runtime();
+    const bob = await publish(target, 'bob', 'no-location', null);
+    const carol = await publish(target, 'carol', 'family-recipes');
+    const timer = await ideaByTitle(target, 'Device-only focus timer');
+    const submission = await submissionOf(target, bob, 'bob');
+    const declare = (session: Session, actor: string, relation: string) =>
+      request(target.app).put(`/api/account/submissions/${submission.id}/relation`).set(headers(session, actor)).send({ relation });
+
+    await declare(carol, 'carol', 'own').expect(404);
+    await declare(bob, 'bob', 'mine').expect(400);
+    await declare(bob, 'bob', 'own').expect(200, { relation: 'own' });
+    await request(target.app).put(`/api/account/ideas/${timer.id}/needs`).set(headers(bob, 'bob'))
+      .send({ needs: ['looking_for_testers'] }).expect(200);
+    expect((await request(target.app).get(`/api/account/ideas/${timer.id}/contact`).set(headers(carol, 'carol')).expect(200)).body)
+      .toMatchObject({ available: true, makerVerified: false });
+    await ask(target, carol, 'carol', timer.id).then((response) => expect(response.status).toBe(201));
+    const waiting = async () => (await request(target.app).get('/api/account/session')
+      .set('X-Idea-Map-Fixture-Actor', 'bob').expect(200)).body.session.openContactRequests;
+    expect(await waiting()).toBe(1);
+
+    await declare(bob, 'bob', 'found').expect(200);
+    expect(await waiting()).toBe(0);
+    expect((await ideaByTitle(target, 'Device-only focus timer')).needs).toEqual([]);
+    expect((await request(target.app).get('/api/account/connections').set(headers(carol, 'carol')).expect(200)).body.connections[0])
+      .toMatchObject({ status: 'expired', contact: null });
+  });
+
+  it('mails only the fact of a request, never the sender or the note', async () => {
+    const mail = new FixtureMailSender();
+    const target = runtime(mail);
+    await publish(target, 'bob', 'no-location');
+    const carol = await publish(target, 'carol', 'family-recipes');
+    const timer = await ideaByTitle(target, 'Device-only focus timer');
+    await ask(target, carol, 'carol', timer.id).then((response) => expect(response.status).toBe(201));
+    await target.notifier.idle();
+
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]).toMatchObject({ to: 'bob@example.test', subject: 'Someone wants to connect about “Device-only focus timer”' });
+    expect(mail.sent[0].text).toContain(`${ORIGIN}/mine`);
+    expect(JSON.stringify(mail.sent)).not.toMatch(/carol|private note|Family Pantry/i);
+    await target.notifier.flush();
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it('sends no mail after the opt-out, but still shows the request', async () => {
+    const mail = new FixtureMailSender();
+    const target = runtime(mail);
+    const bob = await publish(target, 'bob', 'no-location');
+    const carol = await publish(target, 'carol', 'family-recipes');
+    const timer = await ideaByTitle(target, 'Device-only focus timer');
+    await request(target.app).put('/api/account/contact-email').set(headers(bob, 'bob')).send({ enabled: false })
+      .expect(200, { contactEmail: { available: true, enabled: false } });
+    expect((await request(target.app).get('/api/account/matching').set(headers(bob, 'bob')).expect(200)).body.enabled).toBe(true);
+    await ask(target, carol, 'carol', timer.id).then((response) => expect(response.status).toBe(201));
+    await target.notifier.idle();
+    expect(mail.sent).toHaveLength(0);
+    expect((await request(target.app).get('/api/account/connections').set(headers(bob, 'bob')).expect(200)).body.connections).toHaveLength(1);
+  });
+
+  it('keeps the request when mail fails, waits between attempts and gives up after five', async () => {
+    const target = runtime(null);
+    await publish(target, 'bob', 'no-location');
+    const carol = await publish(target, 'carol', 'family-recipes');
+    const timer = await ideaByTitle(target, 'Device-only focus timer');
+    await ask(target, carol, 'carol', timer.id).then((response) => expect(response.status).toBe(201));
+    const state = () => target.database.raw.prepare('SELECT status, notice_state, notice_attempts FROM connection_requests').get();
+    expect(state()).toEqual({ status: 'pending', notice_state: 'none', notice_attempts: 0 });
+
+    target.database.raw.prepare("UPDATE connection_requests SET notice_state = 'pending'").run();
+    const tried: ContactMail[] = [];
+    const broken = { send: async (entry: ContactMail): Promise<MailOutcome> => { tried.push(entry); return 'retry'; } };
+    const notifier = new ContactNotifier(target.connections, broken, ORIGIN);
+    let now = Date.now() + 1000;
+    await notifier.flush(now);
+    await notifier.flush(now + 60_000);
+    expect(tried).toHaveLength(1);
+    for (let hour = 1; hour <= 8; hour += 1) await notifier.flush(now += 13 * 60 * 60 * 1000);
+    expect(tried).toHaveLength(5);
+    expect(new Set(tried.map((entry) => entry.text)).size).toBe(1);
+    expect(state()).toEqual({ status: 'pending', notice_state: 'failed', notice_attempts: 5 });
+  });
+
+  it('sends at most three mails per person and day', async () => {
+    const mail = new FixtureMailSender();
+    const target = runtime(mail);
+    await publish(target, 'bob', 'no-location');
+    const timer = await ideaByTitle(target, 'Device-only focus timer');
+    for (const actor of ['carol', 'dave', 'erin', 'frank']) {
+      const session = await activate(target.app, actor);
+      await ask(target, session, actor, timer.id).then((response) => expect(response.status).toBe(201));
+    }
+    await target.notifier.idle();
+    expect(mail.sent).toHaveLength(3);
+  });
+
+  it('talks to Resend with an idempotency key and sorts its answers', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const answering = (status: number) => new ResendMailSender({ apiKey: 'test-key', from: 'Idea Map <a@example.org>' },
+      (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response('{}', { status }); }) as unknown as typeof fetch);
+    const entry = { id: 'request-1', to: 'bob@example.test', subject: 'S', text: 'T' };
+    expect(await answering(200).send(entry)).toBe('sent');
+    expect(await answering(422).send(entry)).toBe('failed');
+    expect(await answering(429).send(entry)).toBe('retry');
+    expect(await answering(503).send(entry)).toBe('retry');
+    expect(calls[0].url).toBe('https://api.resend.com/emails');
+    expect(calls[0].init.headers).toMatchObject({ Authorization: 'Bearer test-key', 'Idempotency-Key': 'contact-request/request-1' });
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ from: 'Idea Map <a@example.org>', to: ['bob@example.test'], subject: 'S', text: 'T' });
   });
 });

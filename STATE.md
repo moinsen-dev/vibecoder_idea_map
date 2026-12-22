@@ -1,8 +1,25 @@
 # Idea Map Project State
 
-Last updated: 2026-12-20, Europe/Berlin.
+Last updated: 2026-12-22, Europe/Berlin.
 
 ## Übergabe
+
+2026-12-22: **Kontakt führt zum Menschen hinter der Idee** (Branch `claude/contact-repair`, Schema 12, nur lokal: nicht
+gemergt, nicht gepusht, nicht live). Kontakt öffnet nur noch bei verifiziertem persönlichem Claim oder wenn die
+einreichende Person „My own project“ angibt (Pflichtfrage beim Einreichen, änderbar unter „My ideas“, per MCP
+`set_relation`). Fundstücke zeigen „Who made this?“ mit Link zur Quelle und „I made this“. Neue Anfragen: Zähler an
+„My ideas“, Hinweiszeile und Mail über Resend (ohne Absender und Notiz, abschaltbar, höchstens 3 je Tag; aus, solange
+`RESEND_API_KEY` und `CONTACT_MAIL_FROM` leer sind). Datenschutztext, AGB, `docs/09`, `docs/10`, `docs/22`, `AGENTS.md`
+angepasst. Belege: `npm run check` grün (176 Unit-Tests, Build), E2E 58 grün / 2 übersprungen (Desktop und Handy),
+Bilder `output/contact-*`, `compose.production.yaml` syntaktisch geprüft. Der E2E-Lauf brauchte eine Hilfskonfiguration
+mit Chromium-Argumenten `--use-angle=metal --enable-gpu --ignore-gpu-blocklist`: bei Last um 900 blieb die Karte im
+normalen Software-Rendering stehen, auch im unveränderten Karten-Test; `npm run test:e2e` ohne diese Argumente ist
+deshalb nicht grün belegt. **Nicht geprüft:** echter Mail-Versand (kein Schlüssel benutzt), Migration 12 auf einer
+Kopie der Live-Daten, Container.
+**Vor dem Livegang (nur mit Ulis Ja):** Sicherung, Migration 12, neue `V2_PRIVACY_VERSION` und `V2_TERMS_VERSION`,
+Resend-Vertrag ablegen, Absender-Domain verifizieren und Klick-/Öffnungs-Tracking dort aus, Schlüssel aus Secretariat.
+Danach sind alle bisherigen Einreichungen ohne Angabe und damit für Kontakt zu; Uli bestätigt seine eigenen unter
+„My ideas“. `docs/22` liegt im Haupt-Checkout zusätzlich unversioniert: vor dem Merge dort entfernen.
 
 2026-12-21, abends: **„Submit to ideamap“ als Skill, MCP als npm-Paket vorbereitet** (lokal, nicht auf npm, nicht
 deployt). `mcp/` heißt jetzt `ideamap-mcp` (frei auf npm, kein `@moinsen`-Scope vorhanden), startet mit

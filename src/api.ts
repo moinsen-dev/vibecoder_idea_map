@@ -93,6 +93,7 @@ export function extractAccountSession(value: unknown): AccountSession | null {
     },
     canPublish: session.canPublish,
     csrfToken: text(session.csrfToken),
+    openContactRequests: number(session.openContactRequests) ?? 0,
   };
 }
 

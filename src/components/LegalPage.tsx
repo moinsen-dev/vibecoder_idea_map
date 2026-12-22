@@ -50,7 +50,7 @@ function Privacy() {
   return (
     <>
       <h1>Datenschutzerklärung</h1>
-      <p className="legal-lead">Stand: 20. Dezember 2026</p>
+      <p className="legal-lead">Stand: 22. Dezember 2026</p>
       <p className="legal-note" lang="en">This text is published in German, the language of the operator's jurisdiction, and is legally binding in that form. Questions in English: <a href={`mailto:${email}`}>{email}</a>.</p>
 
       <section>
@@ -83,7 +83,7 @@ function Privacy() {
       <section>
         <h2>5. Veröffentlichte Ideen und öffentliche Quellen</h2>
         <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung (sofern die Quelle den Ort der Urheberin oder des Urhebers nennt, die Stadt mit ungefährer Position auf Stadtebene; Ortsdaten aus GeoNames, CC BY 4.0, lokal gespeichert, ohne Abruf bei Dritten), Qualitätswerte, Veröffentlichungszeit und die Original-URL. Zusätzlich erscheinen nur begrenzte Vertrauenshinweise: ob die Einreichung über ein verifiziertes Mitgliedskonto erfolgte, dass die Interpretation KI-erzeugt ist und ob ein Creator- oder Organisations-Claim unbestätigt, ausstehend, verifiziert oder widerrufen ist. Die öffentliche Datenschnittstelle kennzeichnet die Interpretation maschinenlesbar als <code>ai_generated</code>; der Dialog trägt zusätzlich <code>data-ai-generated="true"</code>.</p>
-        <p>E-Mail-Adresse, Konto-ID, Beweisdaten, private Entscheidungsgründe und die Identität eines ausstehenden Claimants werden nicht veröffentlicht. Die Einreichung eines Links behauptet keine Urheberschaft. Ein verifizierter Claim belegt nur die geprüfte Kontrolle über die angegebene Quelle beziehungsweise Organisationsdomain und ist keine Empfehlung oder Qualitätsgarantie.</p>
+        <p>E-Mail-Adresse, Konto-ID, Beweisdaten, private Entscheidungsgründe und die Identität eines ausstehenden Claimants werden nicht veröffentlicht. Die Einreichung eines Links behauptet keine Urheberschaft; ob es sich um ein eigenes Projekt handelt, geben Sie gesondert an (Abschnitt 10). Ein verifizierter Claim belegt nur die geprüfte Kontrolle über die angegebene Quelle beziehungsweise Organisationsdomain und ist keine Empfehlung oder Qualitätsgarantie.</p>
         <p>Wenn eine öffentliche Quelle personenbezogene Angaben enthält, können diese bei der Analyse vorübergehend verarbeitet oder über die Quell-URL mittelbar erkennbar sein. Die Daten stammen in diesem Fall aus der jeweils verlinkten öffentlichen Quelle. Soweit Art. 14 DSGVO anwendbar ist, erfolgt wegen unverhältnismäßigen Aufwands keine Einzelbenachrichtigung (Art. 14 Abs. 5 lit. b DSGVO); stattdessen stellen wir die Informationen öffentlich mit dieser Erklärung bereit, verlinken die Quelle und entfernen eine Karte auf Zuruf. Betroffene können der Verarbeitung widersprechen sowie Berichtigung oder Entfernung verlangen.</p>
       </section>
 
@@ -119,14 +119,16 @@ function Privacy() {
 
       <section>
         <h2>10. Suchen und Bieten, Vorschläge und Kontaktanfragen</h2>
-        <p>Wer eine Idee verwaltet, kann angeben, was sie sucht und anbietet (zum Beispiel Tester, Mitstreiter, Integration, Feedback). Diese Angaben sind öffentlich, gehören zur Idee und laufen nach 90 Tagen ab. Wer sie gesetzt hat, bleibt privat.</p>
+        <p>Beim Einreichen geben Mitglieder an, ob es sich um ein eigenes Projekt oder ein Fundstück handelt; die Angabe lässt sich unter „My ideas“ ändern. Wir speichern sie zur Einreichung und veröffentlichen sie nicht. Öffentlich erkennbar ist nur, ob eine Kontaktanfrage möglich ist. Das ist ausschließlich bei eigenen Projekten und bei verifizierten persönlichen Claims der Fall; für Fundstücke suchen wir keine Kontaktdaten und schreiben niemanden an.</p>
+        <p>Wer eine eigene Idee verwaltet, kann angeben, was sie sucht und anbietet (zum Beispiel Tester, Mitstreiter, Integration, Feedback). Diese Angaben sind öffentlich, gehören zur Idee und laufen nach 90 Tagen ab. Wer sie gesetzt hat, bleibt privat.</p>
         <p>Für Vorschläge ähnlicher Ideen berechnet ein lokal auf unserem Server laufendes Sprachmodell (EmbeddingGemma über Ollama) aus den öffentlichen Feldern einer Idee (Titel, Zusammenfassung, Kategorie, Typ, Tags) einen Zahlenvektor. Dabei werden weder Quelltexte, Konten, E-Mail-Adressen noch Nutzungsverhalten verwendet; es findet keine Profilbildung über Personen statt. Vorschläge nennen stets ihren Grund (zum Beispiel „ähnlich beschrieben“, gemeinsame Tags oder ein passendes Angebot). Sie können Vorschläge für einzelne Ideen oder für Ihr ganzes Konto abschalten; dann erscheinen diese Ideen auch bei anderen nicht als Vorschlag und nehmen keine Kontaktanfragen an.</p>
-        <p>Mitglieder können den Verantwortlichen einer Idee über eine strukturierte Anfrage kontaktieren: Anliegen, optional die eigene Idee und eine Notiz von höchstens 500 Zeichen. Die angefragte Person sieht weder Ihre E-Mail-Adresse noch erfahren Sie deren Adresse, solange sie nicht annimmt. Erst mit der Annahme sehen beide die verifizierte E-Mail-Adresse der jeweils anderen Person; die Verbindung kann jederzeit beendet werden. Anfragen können abgelehnt, blockiert oder gemeldet werden; gemeldete Anfragen prüfen wir. Es gibt keine offenen Nachrichten und keine Massenansprache: Anfragen sind auf fünf pro Tag und zwanzig offene begrenzt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für die angeforderte Vermittlung sowie Art. 6 Abs. 1 lit. f DSGVO für Missbrauchsschutz.</p>
+        <p>Mitglieder können die Person hinter einer Idee über eine strukturierte Anfrage kontaktieren: Anliegen, optional die eigene Idee und eine Notiz von höchstens 500 Zeichen. Die angefragte Person sieht weder Ihre E-Mail-Adresse noch erfahren Sie deren Adresse, solange sie nicht annimmt. Erst mit der Annahme sehen beide die verifizierte E-Mail-Adresse der jeweils anderen Person; die Verbindung kann jederzeit beendet werden. Anfragen können abgelehnt, blockiert oder gemeldet werden; gemeldete Anfragen prüfen wir. Es gibt keine offenen Nachrichten und keine Massenansprache: Anfragen sind auf fünf pro Tag und zwanzig offene begrenzt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO für die angeforderte Vermittlung sowie Art. 6 Abs. 1 lit. f DSGVO für Missbrauchsschutz.</p>
+        <p>Damit eine Anfrage nicht unbemerkt verfällt, erhält die angefragte Person eine kurze E-Mail an ihre Kontoadresse. Sie nennt nur den Titel der eigenen Idee, das Ablaufdatum und den Link zu „My ideas“, nicht aber die anfragende Person oder ihre Notiz. Es sind höchstens drei solcher E-Mails pro Tag; sie enthalten keine Zählpixel und lassen sich unter „My ideas“ abschalten. Den Versand übernimmt der in Abschnitt 13 genannte Dienst Resend. Gespeichert werden der Versandstatus und die Zahl der Versuche zusammen mit der Anfrage. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
       </section>
 
       <section>
         <h2>11. Programme und KI-Agenten mit Ihrer Erlaubnis</h2>
-        <p>Sie können einem Programm, etwa einem KI-Assistenten mit dem Idea-Map-MCP-Server, erlauben, Ihre Ideen zu verwalten. Das Programm zeigt dazu einen Code; Sie bestätigen ihn angemeldet unter <code>/connect</code>. Wir speichern den Namen, den das Programm angibt, Zeitpunkte, die Zuordnung zu Ihrem Konto und ausschließlich verschlüsselte Prüfwerte (HMAC) von Code und Zugangsschlüssel, nie den Schlüssel selbst. Das Programm kann Ihre Einreichungen lesen, Links einreichen, Ideen korrigieren, erneut lesen lassen, zurückziehen und Suchen und Bieten setzen; es kann keine anderen Personen kontaktieren. Zugänge gelten 90 Tage und lassen sich unter „My ideas“ jederzeit trennen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
+        <p>Sie können einem Programm, etwa einem KI-Assistenten mit dem Idea-Map-MCP-Server, erlauben, Ihre Ideen zu verwalten. Das Programm zeigt dazu einen Code; Sie bestätigen ihn angemeldet unter <code>/connect</code>. Wir speichern den Namen, den das Programm angibt, Zeitpunkte, die Zuordnung zu Ihrem Konto und ausschließlich verschlüsselte Prüfwerte (HMAC) von Code und Zugangsschlüssel, nie den Schlüssel selbst. Das Programm kann Ihre Einreichungen lesen, Links einreichen, Ideen korrigieren, erneut lesen lassen, zurückziehen, Ihre Angabe „eigenes Projekt oder Fundstück“ übermitteln und Suchen und Bieten setzen; es kann keine anderen Personen kontaktieren. Zugänge gelten 90 Tage und lassen sich unter „My ideas“ jederzeit trennen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
       </section>
 
       <section>
@@ -136,8 +138,8 @@ function Privacy() {
 
       <section>
         <h2>13. Empfänger und Drittlandverarbeitung</h2>
-        <p>Auftragsverarbeiter sind Hetzner Online GmbH für den Serverbetrieb und Cloudflare, Inc. für Netzwerk-, Sicherheits- und Access-Dienste. Cloudflare und Unterauftragsverarbeiter können Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Absicherung erfolgt nach dem Cloudflare Data Processing Addendum insbesondere über Angemessenheitsbeschlüsse oder EU-Standardvertragsklauseln.</p>
-        <p><External href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare Data Processing Addendum</External> · <External href="https://www.cloudflare.com/gdpr/subprocessors/">Cloudflare-Unterauftragsverarbeiter</External></p>
+        <p>Auftragsverarbeiter sind Hetzner Online GmbH für den Serverbetrieb, Cloudflare, Inc. für Netzwerk-, Sicherheits- und Access-Dienste sowie Plus Five Five, Inc. (Resend), San Francisco, USA, für den Versand der E-Mails aus Abschnitt 10. Resend erhält dafür die E-Mail-Adresse der angefragten Person und den Text der Nachricht. Cloudflare und Unterauftragsverarbeiter können Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Absicherung erfolgt nach dem Cloudflare Data Processing Addendum insbesondere über Angemessenheitsbeschlüsse oder EU-Standardvertragsklauseln. Für Resend gelten nach dessen Data Processing Addendum die EU-Standardvertragsklauseln.</p>
+        <p><External href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare Data Processing Addendum</External> · <External href="https://www.cloudflare.com/gdpr/subprocessors/">Cloudflare-Unterauftragsverarbeiter</External> · <External href="https://resend.com/legal/dpa">Resend Data Processing Addendum</External> · <External href="https://resend.com/legal/subprocessors">Resend-Unterauftragsverarbeiter</External></p>
       </section>
 
       <section>
@@ -152,7 +154,7 @@ function Privacy() {
           <li>Abgelehnte, widerrufene oder zurückgezogene Claims: höchstens 90 Tage, sofern kein offener Claim-Appeal oder eng begrenzter Claim-Hold entgegensteht.</li>
           <li>Abgeschlossene Transfers, widerrufene Organisationsmitgliedschaften und beendete Organisationsverifikationen: höchstens 90 Tage.</li>
           <li>Erledigte Appeals und begrenzte Konto-/Moderationsereignisse: höchstens 180 Tage.</li>
-          <li>Offene Kontaktanfragen: verfallen nach 30 Tagen; abgelehnte, verfallene und zurückgezogene Anfragen werden 30 Tage danach gelöscht, beendete Verbindungen nach 90 Tagen, blockierte Anfragen nach 180 Tagen; gemeldete Anfragen bis zur Prüfung.</li>
+          <li>Offene Kontaktanfragen: verfallen nach 30 Tagen; abgelehnte, verfallene und zurückgezogene Anfragen werden 30 Tage danach gelöscht, beendete Verbindungen nach 90 Tagen, blockierte Anfragen nach 180 Tagen; gemeldete Anfragen bis zur Prüfung. Der Versandstatus der Hinweis-E-Mail wird mit der Anfrage gelöscht.</li>
           <li>Suchen und Bieten: läuft nach 90 Tagen ab und wird 30 Tage danach gelöscht. Ähnlichkeitsvektoren: solange die Idee besteht; sie werden bei jeder Textänderung neu berechnet.</li>
           <li>Anmeldecodes für Programme: 10 Minuten gültig, nach einem Tag gelöscht; Zugangsschlüssel: 90 Tage gültig, 30 Tage nach Ablauf oder Trennung gelöscht.</li>
           <li>Produktionsbackups: rollierend höchstens 35 Tage.</li>
@@ -181,7 +183,7 @@ function Terms() {
   return (
     <>
       <h1>Nutzungsbedingungen</h1>
-      <p className="legal-lead">Stand: 20. Dezember 2026</p>
+      <p className="legal-lead">Stand: 22. Dezember 2026</p>
       <p className="legal-note" lang="en">This text is published in German, the language of the operator's jurisdiction, and is legally binding in that form. Questions in English: <a href={`mailto:${email}`}>{email}</a>.</p>
       <section>
         <h2>1. Angebot</h2>
@@ -190,7 +192,7 @@ function Terms() {
       <section>
         <h2>2. Einreichungen</h2>
         <p>Direkte Einreichungen erfordern ein aktiviertes, per E-Mail verifiziertes Konto und sind Mitgliedern ab 18 Jahren vorbehalten. Ohne Konto kann ein Link vorgeschlagen werden; ein Vorschlag wird von der lokalen KI geprüft und nur veröffentlicht, wenn sie eine konkrete Idee findet; ein Anspruch auf Veröffentlichung besteht nicht. Es dürfen nur öffentlich erreichbare HTTP- oder HTTPS-Links eingereicht werden. Nicht erlaubt sind rechtswidrige Inhalte, Zugangsdaten, vertrauliche Informationen, besondere Kategorien personenbezogener Daten oder Links, deren automatisierter Abruf Schutzmaßnahmen umgehen würde.</p>
-        <p>Die Einreichung eines Links behauptet weder Urheberschaft noch Projektkontrolle. Mitglieder müssen zur Weitergabe eigener ergänzender Angaben berechtigt sein. Rechte an der Originalquelle verbleiben bei den jeweiligen Rechteinhabern.</p>
+        <p>Die Einreichung eines Links behauptet weder Urheberschaft noch Projektkontrolle. Mitglieder geben beim Einreichen wahrheitsgemäß an, ob es ihr eigenes Projekt oder ein Fundstück ist; nur für eigene Projekte können andere eine Kontaktanfrage stellen. Ein fremdes Projekt als eigenes auszugeben, ist untersagt. Mitglieder müssen zur Weitergabe eigener ergänzender Angaben berechtigt sein. Rechte an der Originalquelle verbleiben bei den jeweiligen Rechteinhabern.</p>
         <p>Eine lokal erzeugte Folder-Review ist nur ein bearbeitbarer Vorschlag. Weder der Ordnername noch die Auswahl oder der Export einer Review-Datei bewirken eine Einreichung oder Veröffentlichung.</p>
       </section>
       <section>

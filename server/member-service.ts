@@ -1,6 +1,6 @@
 import type { AccessIdentity } from './auth.js';
 import type { AppConfig } from './config.js';
-import type { PublicActor, SubmissionRow } from './database.js';
+import type { PublicActor, SourceRelation, SubmissionRow } from './database.js';
 import { IdeaDatabase } from './database.js';
 import type { AbuseGuard } from './abuse.js';
 import { isDisposableEmail } from 'disposable-email-domains-js';
@@ -159,6 +159,7 @@ export class MemberService {
     canonicalUrl: string;
     sourceDomain: string;
     clientKey: string;
+    relation?: SourceRelation | null;
     now?: number;
   }): SubmissionRow {
     const now = input.now ?? Date.now();
@@ -181,7 +182,7 @@ export class MemberService {
         this.consumeMemberLimit(session.account, now);
       }
       if (existing) {
-        return this.database.requeueFailedSubmissionForActor(existing.id, input.clientKey, input.actor.id, now);
+        return this.database.requeueFailedSubmissionForActor(existing.id, input.clientKey, input.actor.id, now, input.relation ?? null);
       }
       return this.database.createSubmissionForActor(
         input.canonicalUrl,
@@ -189,6 +190,7 @@ export class MemberService {
         input.clientKey,
         input.actor.id,
         now,
+        input.relation ?? null,
       );
     })();
   }

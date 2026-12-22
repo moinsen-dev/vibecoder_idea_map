@@ -115,6 +115,8 @@ export type MemberIdea = PublicIdea & {
   archivedBy: 'operator' | 'submitter' | null;
   revision: number;
   canManage: boolean;
+  /** Speaks for the project: declared it their own, or holds a verified claim. Only then is contact open. */
+  isMaker: boolean;
 };
 
 export type MemberSubmission = {
@@ -123,6 +125,7 @@ export type MemberSubmission = {
   sourceDomain: string;
   status: SubmissionStatus;
   reason: string | null;
+  relation: SourceRelation | null;
   createdAt: string;
   updatedAt: string;
   ideas: MemberIdea[];
@@ -173,9 +176,13 @@ export type SubmissionRow = {
   decision: AiOutput['decision'] | null;
   reason_code: string | null;
   error_code: string | null;
+  /** The submitter's own statement about the linked project; null when they have not said. */
+  source_relation: SourceRelation | null;
   created_at: number;
   updated_at: number;
 };
+
+export type SourceRelation = 'own' | 'found';
 
 export type ClientLimitRow = {
   client_key: string;
@@ -691,6 +698,7 @@ export class IdeaDatabase {
     clientKey: string,
     actorId: string,
     now = Date.now(),
+    relation: SourceRelation | null = null,
   ): SubmissionRow {
     return this.raw.transaction(() => {
       const member = this.raw.prepare(`
@@ -706,6 +714,7 @@ export class IdeaDatabase {
         INSERT INTO submission_accountability (submission_id, trust_gate, recorded_at)
         VALUES (?, 'verified_member', ?)
       `).run(submission.id, now);
+      if (relation) this.setSourceRelation(submission.id, actorId, relation);
       return submission;
     })();
   }
@@ -720,6 +729,7 @@ export class IdeaDatabase {
     clientKey: string,
     actorId: string,
     now = Date.now(),
+    relation: SourceRelation | null = null,
   ): SubmissionRow {
     return this.raw.transaction(() => {
       const member = this.raw.prepare('SELECT status FROM member_accounts WHERE actor_id = ?')
@@ -727,9 +737,9 @@ export class IdeaDatabase {
       if (member?.status !== 'active') throw new Error('Active member account required');
       const changed = this.raw.prepare(`
         UPDATE submissions SET status = 'queued', client_key = ?, decision = NULL, reason_code = NULL,
-          error_code = NULL, created_at = ?, updated_at = ?
+          error_code = NULL, source_relation = ?, created_at = ?, updated_at = ?
         WHERE id = ? AND status IN ('ai_unavailable', 'failed')
-      `).run(clientKey, now, now, id).changes;
+      `).run(clientKey, relation, now, now, id).changes;
       if (changed !== 1) throw new Error('Submission is not retryable');
       this.raw.prepare(`
         INSERT INTO submission_actors (submission_id, actor_id, relationship, created_at)
@@ -745,10 +755,28 @@ export class IdeaDatabase {
     })();
   }
 
+  /** Stores the submitter's own statement about the linked project; false when it is not their submission. */
+  setSourceRelation(submissionId: string, actorId: string, relation: SourceRelation): boolean {
+    return this.raw.prepare(`
+      UPDATE submissions SET source_relation = ?
+      WHERE id = (SELECT submission_id FROM submission_actors WHERE submission_id = ? AND actor_id = ?)
+    `).run(relation, submissionId, actorId).changes === 1;
+  }
+
+  /** Whether this member speaks for the project: a verified claim they control, or their own declared submission. */
+  answersForIdea(ideaId: string, actorId: string): boolean {
+    if (!this.canManageIdea(ideaId, actorId)) return false;
+    return Boolean(this.raw.prepare(`
+      SELECT 1 FROM ideas i LEFT JOIN submissions s ON s.id = i.submission_id
+      WHERE i.id = ? AND (s.source_relation = 'own'
+        OR EXISTS (SELECT 1 FROM project_claims_v2 c WHERE c.idea_id = i.id AND c.status = 'verified'))
+    `).get(ideaId));
+  }
+
   getSubmissionForActor(id: string, actorId: string): SubmissionRow | undefined {
     return this.raw.prepare(`
       SELECT s.id, s.canonical_url, s.source_domain, s.client_key, s.status,
-             s.decision, s.reason_code, s.error_code, s.created_at, s.updated_at
+             s.decision, s.reason_code, s.error_code, s.source_relation, s.created_at, s.updated_at
       FROM submissions s
       JOIN submission_actors sa ON sa.submission_id = s.id
       WHERE s.id = ? AND sa.actor_id = ?
@@ -1023,6 +1051,7 @@ export class IdeaDatabase {
       archivedBy: row.archived_by,
       revision: row.current_revision,
       canManage: this.canManageIdea(row.id, actorId),
+      isMaker: this.answersForIdea(row.id, actorId),
     };
   }
 
@@ -1063,6 +1092,7 @@ export class IdeaDatabase {
       sourceDomain: row.source_domain,
       status: row.status,
       reason: row.reason_code ?? row.error_code ?? null,
+      relation: row.source_relation,
       createdAt: new Date(row.created_at).toISOString(),
       updatedAt: new Date(row.updated_at).toISOString(),
       ideas,

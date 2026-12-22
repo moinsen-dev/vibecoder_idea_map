@@ -1,8 +1,8 @@
-import { Archive, ArchiveRestore, ExternalLink, Eye, LoaderCircle, Pencil, RefreshCw, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ExternalLink, Eye, HandHeart, LoaderCircle, Pencil, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { messageFrom, normalizeIdea, readJson } from '../api';
 import { colorForType } from '../data';
-import type { AccountSession, Idea, MemberIdea, MemberSubmission } from '../types';
+import type { AccountSession, Idea, MemberIdea, MemberSubmission, SourceRelation } from '../types';
 import { ConnectionsPanel, NeedsEditor, readMatching, type MatchingState } from './Connections';
 
 interface MyIdeasProps {
@@ -10,6 +10,8 @@ interface MyIdeasProps {
   onOpenIdea: (idea: Idea) => void;
   onChanged: () => void;
   onSubmitNew: () => void;
+  openRequests: number;
+  onOpenRequests: (count: number) => void;
 }
 
 const statusText: Record<string, { label: string; tone: 'ok' | 'wait' | 'no' | 'retry' }> = {
@@ -55,6 +57,7 @@ function toMemberIdea(value: unknown): MemberIdea | null {
     archivedBy: raw.archivedBy === 'submitter' || raw.archivedBy === 'operator' ? raw.archivedBy : null,
     revision: typeof raw.revision === 'number' ? raw.revision : 1,
     canManage: raw.canManage === true,
+    isMaker: raw.isMaker === true,
   };
 }
 
@@ -70,6 +73,7 @@ function readSubmissions(value: unknown): { submissions: MemberSubmission[]; man
       sourceDomain: typeof raw.sourceDomain === 'string' ? raw.sourceDomain : '',
       status: typeof raw.status === 'string' ? raw.status : 'failed',
       reason: typeof raw.reason === 'string' ? raw.reason : null,
+      relation: raw.relation === 'own' || raw.relation === 'found' ? raw.relation : null,
       createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
       ideas: (Array.isArray(raw.ideas) ? raw.ideas : []).flatMap((idea) => toMemberIdea(idea) ?? []),
@@ -85,19 +89,20 @@ function dateLabel(value: string): string {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeasProps) {
+export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew, openRequests, onOpenRequests }: MyIdeasProps) {
   const [data, setData] = useState<{ submissions: MemberSubmission[]; managed: MemberIdea[] } | null>(null);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ id: string; message: string; kind: 'ok' | 'error' } | null>(null);
+  const [connectionsVersion, setConnectionsVersion] = useState(0);
   const [matching, setMatching] = useState<MatchingState | null>(null);
 
   const loadMatching = useCallback(async () => {
     try {
       setMatching(readMatching(await fetch('/api/account/matching', { credentials: 'same-origin' }).then(readJson)));
     } catch {
-      setMatching({ enabled: true, ideas: [], matches: [] });
+      setMatching({ enabled: true, ideas: [], matches: [], contactEmail: { available: false, enabled: true } });
     }
   }, []);
   useEffect(() => { void loadMatching(); }, [loadMatching]);
@@ -143,6 +148,27 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
     } catch (failure) {
       const details = failure as Error & { body?: unknown };
       setNotice({ id: idea.id, message: messageFrom(details.body, details.message || 'That did not work.'), kind: 'error' });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const declare = async (submission: MemberSubmission, relation: SourceRelation) => {
+    setBusy(submission.id);
+    setNotice(null);
+    try {
+      await fetch(`/api/account/submissions/${encodeURIComponent(submission.id)}/relation`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-idea-map-csrf': session.csrfToken },
+        body: JSON.stringify({ relation }),
+      }).then(readJson);
+      await Promise.all([load(), loadMatching()]);
+      setConnectionsVersion((current) => current + 1);
+      onChanged();
+    } catch (failure) {
+      const details = failure as Error & { body?: unknown };
+      setNotice({ id: submission.id, message: messageFrom(details.body, 'That could not be saved.'), kind: 'error' });
     } finally {
       setBusy(null);
     }
@@ -195,7 +221,7 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
             {!idea.canManage ? <em>A verified creator manages this idea now.</em> : null}
           </div>
         )}
-        {idea.canManage && !archived && editing !== idea.id ? (
+        {idea.isMaker && !archived && editing !== idea.id ? (
           <NeedsEditor session={session} ideaId={idea.id} needs={idea.needs}
             matching={matching?.ideas.find((entry) => entry.id === idea.id)?.matching ?? true}
             onSaved={() => { void load(); void loadMatching(); onChanged(); }} />
@@ -215,6 +241,16 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
         </div>
         <button type="button" className="my-ideas-new" onClick={onSubmitNew}>Submit a link</button>
       </header>
+      {openRequests ? (
+        <button type="button" className="open-requests" onClick={() => {
+          const heading = document.getElementById('connections-title');
+          heading?.scrollIntoView({ block: 'start' });
+          heading?.focus({ preventScroll: true });
+        }}>
+          <HandHeart aria-hidden="true" />
+          {openRequests === 1 ? 'One person wants to connect with you.' : `${openRequests} people want to connect with you.`} <b>Answer</b>
+        </button>
+      ) : null}
       {error ? <p className="my-ideas-error" role="alert">{error}</p> : null}
       {!data && !error ? <p className="my-ideas-empty"><LoaderCircle className="spinner" aria-hidden="true" />Loading…</p> : null}
       {data && !data.submissions.length && !data.managed.length ? (
@@ -241,6 +277,10 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
                 </header>
                 {submission.status !== 'published' && reason ? <p className="submission-reason">{reason}</p> : null}
                 {submission.refresh ? <p className={`refresh-state ${submission.refresh.status}`}>{refreshText[submission.refresh.status]}</p> : null}
+                {['queued', 'processing', 'published'].includes(submission.status) ? (
+                  <RelationQuestion submission={submission} busy={busy === submission.id} onDeclare={(relation) => void declare(submission, relation)} />
+                ) : null}
+                {notice?.id === submission.id ? <p className={`my-idea-notice ${notice.kind}`} role="status">{notice.message}</p> : null}
                 {submission.ideas.length ? <ul className="my-idea-list">{submission.ideas.map(renderIdea)}</ul> : null}
               </li>
             );
@@ -253,8 +293,38 @@ export function MyIdeas({ session, onOpenIdea, onChanged, onSubmitNew }: MyIdeas
           <ul className="my-idea-list">{data.managed.map(renderIdea)}</ul>
         </section>
       ) : null}
-      {data ? <ConnectionsPanel session={session} matching={matching} onOpenIdea={onOpenIdea} onChanged={() => void loadMatching()} /> : null}
+      {data ? <ConnectionsPanel key={connectionsVersion} session={session} matching={matching} onOpenRequests={onOpenRequests} onOpenIdea={onOpenIdea} onChanged={() => void loadMatching()} /> : null}
     </section>
+  );
+}
+
+/** Only the maker can be asked for contact, and submitting a link does not make someone its maker: so ask once. */
+function RelationQuestion({ submission, busy, onDeclare }: {
+  submission: MemberSubmission;
+  busy: boolean;
+  onDeclare: (relation: SourceRelation) => void;
+}) {
+  const { relation } = submission;
+  if (relation) {
+    const next = relation === 'own' ? 'found' : 'own';
+    return (
+      <p className="relation-state">
+        {relation === 'own' ? 'Your own project. People can ask to connect.' : 'Something you found. Nobody is asked to contact you about it.'}
+        <button type="button" className="inline-link" disabled={busy} onClick={() => {
+          if (next === 'found' && !window.confirm('Mark this as something you found? Declared needs and open contact requests for it are removed.')) return;
+          onDeclare(next);
+        }}>{next === 'own' ? 'It is my own project' : 'I only found it'}</button>
+      </p>
+    );
+  }
+  return (
+    <div className="relation-question" role="group" aria-label={`Is ${submission.sourceDomain} yours?`}>
+      <p><b>Is this yours?</b> People can ask to connect only when you say so.</p>
+      <div>
+        <button type="button" disabled={busy} onClick={() => onDeclare('own')}>My own project</button>
+        <button type="button" disabled={busy} onClick={() => onDeclare('found')}>Something I found</button>
+      </div>
+    </div>
   );
 }
 

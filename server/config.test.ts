@@ -62,4 +62,14 @@ describe('production configuration', () => {
       PUBLIC_ORIGIN: 'http://127.0.0.1:45173',
     }).authMode).toBe('fixture');
   });
+
+  it('sends contact mail only with a complete configuration', () => {
+    expect(loadConfig(production).contactMail).toBeNull();
+    // Compose passes unset variables as empty strings.
+    expect(loadConfig({ ...production, RESEND_API_KEY: '', CONTACT_MAIL_FROM: '' }).contactMail).toBeNull();
+    expect(() => loadConfig({ ...production, RESEND_API_KEY: 'test-key' })).toThrow(/CONTACT_MAIL_FROM/);
+    expect(() => loadConfig({ ...production, RESEND_API_KEY: 'test-key', CONTACT_MAIL_FROM: 'nobody' })).toThrow(/CONTACT_MAIL_FROM/);
+    expect(loadConfig({ ...production, RESEND_API_KEY: 'test-key', CONTACT_MAIL_FROM: 'Idea Map <ideamap@example.org>' }).contactMail)
+      .toEqual({ apiKey: 'test-key', from: 'Idea Map <ideamap@example.org>' });
+  });
 });

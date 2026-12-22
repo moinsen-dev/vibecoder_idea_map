@@ -30,7 +30,7 @@ function insertPublishedFixture(database: Database.Database, now: number) {
 describe('versioned database migrations', () => {
   it('records checksummed migrations, versions the schema, and separates demo data', () => {
     const database = new IdeaDatabase(':memory:', true);
-    expect(database.raw.pragma('user_version', { simple: true })).toBe(11);
+    expect(database.raw.pragma('user_version', { simple: true })).toBe(12);
     expect(database.raw.prepare('SELECT version, name FROM schema_migrations ORDER BY version').all())
       .toEqual([
         { version: 1, name: 'baseline' },
@@ -44,6 +44,7 @@ describe('versioned database migrations', () => {
         { version: 9, name: 'submitter-managed-ideas' },
         { version: 10, name: 'matching-connections-agent-access' },
         { version: 11, name: 'anonymous-suggestions' },
+        { version: 12, name: 'maker-declaration-and-contact-notices' },
       ]);
     expect(database.raw.prepare("SELECT COUNT(*) count FROM ideas WHERE record_kind = 'demo'").get())
       .toEqual({ count: 6 });
@@ -79,7 +80,7 @@ describe('versioned database migrations', () => {
 
     runMigrations(database, now + 1);
 
-    expect(database.pragma('user_version', { simple: true })).toBe(11);
+    expect(database.pragma('user_version', { simple: true })).toBe(12);
     expect(database.prepare('SELECT id, current_revision FROM ideas').get())
       .toEqual({ id: 'idea-1', current_revision: 1 });
     expect(database.prepare('SELECT idea_id, revision FROM idea_revisions').get())
@@ -122,6 +123,28 @@ describe('versioned database migrations', () => {
     database.close();
   });
 
+  it('leaves older submissions undeclared and older contact requests without a mail notice', () => {
+    const now = Date.UTC(2026, 11, 22);
+    const database = new Database(':memory:');
+    database.pragma('foreign_keys = ON');
+    runMigrations(database, now, 11);
+    insertPublishedFixture(database, now);
+    database.prepare(`
+      INSERT INTO connection_requests
+        (id, recipient_idea_id, intent, status, created_at, expires_at, updated_at)
+      VALUES ('request-1', 'idea-1', 'general', 'pending', ?, ?, ?)
+    `).run(now, now + 1000, now);
+
+    runMigrations(database, now + 1);
+
+    expect(database.prepare('SELECT source_relation FROM submissions').get()).toEqual({ source_relation: null });
+    expect(database.prepare('SELECT notice_state FROM connection_requests').get()).toEqual({ notice_state: 'none' });
+    expect(database.prepare('SELECT COUNT(*) AS count FROM idea_revisions').get()).toEqual({ count: 1 });
+    expect(() => database.prepare("UPDATE submissions SET source_relation = 'maybe'").run()).toThrow();
+    expect(database.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    database.close();
+  });
+
   it('backfills a non-identifying trust marker for attributed schema-6 submissions', () => {
     const now = Date.UTC(2026, 7, 8, 10);
     const database = new Database(':memory:');
@@ -139,7 +162,7 @@ describe('versioned database migrations', () => {
 
     runMigrations(database, now + 1);
 
-    expect(database.pragma('user_version', { simple: true })).toBe(11);
+    expect(database.pragma('user_version', { simple: true })).toBe(12);
     expect(database.prepare('SELECT submission_id, trust_gate FROM submission_accountability').get())
       .toEqual({ submission_id: 'submission-1', trust_gate: 'verified_member' });
     expect(database.pragma('integrity_check')).toEqual([{ integrity_check: 'ok' }]);

@@ -8,6 +8,8 @@ import { ContactForm } from './ContactForm';
 
 export type MatchingState = {
   enabled: boolean;
+  /** Mail notice about new requests: whether this server sends any, and whether this member wants them. */
+  contactEmail: { available: boolean; enabled: boolean };
   ideas: Array<{ id: string; matching: boolean; needs: NeedKind[] }>;
   matches: Array<{ forIdea: { id: string; title: string }; idea: Idea; reasons: string[]; suggestedIntent: ConnectionIntent }>;
 };
@@ -40,8 +42,10 @@ export function readMatching(value: unknown): MatchingState {
       suggestedIntent: (typeof raw.suggestedIntent === 'string' ? raw.suggestedIntent : 'general') as ConnectionIntent,
     }];
   });
+  const contactEmail = body.contactEmail as { available?: unknown; enabled?: unknown } | undefined;
   return {
     enabled: body.enabled !== false,
+    contactEmail: { available: contactEmail?.available === true, enabled: contactEmail?.enabled !== false },
     ideas: Array.isArray(body.ideas) ? body.ideas as MatchingState['ideas'] : [],
     matches,
   };
@@ -135,11 +139,12 @@ export function NeedsEditor({ session, ideaId, needs, matching, onSaved }: {
 }
 
 /** Suggestions with their reasons, the person-to-person requests, and the programs allowed to act for this member. */
-export function ConnectionsPanel({ session, matching, onOpenIdea, onChanged }: {
+export function ConnectionsPanel({ session, matching, onOpenIdea, onChanged, onOpenRequests }: {
   session: AccountSession;
   matching: MatchingState | null;
   onOpenIdea: (idea: Idea) => void;
   onChanged: () => void;
+  onOpenRequests: (count: number) => void;
 }) {
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [tokens, setTokens] = useState<Token[] | null>(null);
@@ -148,12 +153,14 @@ export function ConnectionsPanel({ session, matching, onOpenIdea, onChanged }: {
 
   const load = useCallback(async () => {
     const [connectionBody, tokenBody] = await Promise.all([
-      fetch('/api/account/connections', { credentials: 'same-origin' }).then(readJson).catch(() => ({ connections: [] })),
+      fetch('/api/account/connections', { credentials: 'same-origin' }).then(readJson).catch(() => null),
       fetch('/api/account/tokens', { credentials: 'same-origin' }).then(readJson).catch(() => ({ tokens: [] })),
     ]);
-    setConnections(((connectionBody as { connections?: Connection[] }).connections) ?? []);
+    const list = (connectionBody as { connections?: Connection[] } | null)?.connections;
+    setConnections(list ?? []);
+    if (list) onOpenRequests(list.filter((entry) => entry.direction === 'incoming' && entry.status === 'pending').length);
     setTokens(((tokenBody as { tokens?: Token[] }).tokens) ?? []);
-  }, []);
+  }, [onOpenRequests]);
   useEffect(() => { void load(); }, [load]);
 
   const act = async (url: string, method: string, body: unknown, success: string) => {
@@ -175,7 +182,7 @@ export function ConnectionsPanel({ session, matching, onOpenIdea, onChanged }: {
   const outgoing = connections?.filter((entry) => entry.direction === 'outgoing') ?? [];
   const statusLabel: Record<Connection['status'], string> = {
     pending: 'Waiting for an answer', accepted: 'Connected', declined: 'Declined', blocked: 'Not available',
-    expired: 'Expired after 30 days', withdrawn: 'Withdrawn', revoked: 'Ended',
+    expired: 'Expired', withdrawn: 'Withdrawn', revoked: 'Ended',
   };
 
   const renderConnection = (entry: Connection) => {
@@ -188,8 +195,9 @@ export function ConnectionsPanel({ session, matching, onOpenIdea, onChanged }: {
           <span className={`status-badge ${entry.status === 'accepted' ? 'ok' : entry.status === 'pending' ? 'wait' : 'no'}`}>{statusLabel[entry.status]}</span>
         </header>
         <p className="connection-ideas">
-          {entry.direction === 'incoming' ? 'From the maker of ' : 'To the maker of '}
-          <b>{theirIdea?.title ?? (entry.direction === 'incoming' ? 'no idea named' : 'a removed idea')}</b>
+          {entry.direction === 'incoming' && !theirIdea ? 'From a member who named no idea' : (
+            <>{entry.direction === 'incoming' ? 'From the maker of ' : 'To the maker of '}<b>{theirIdea?.title ?? 'a removed idea'}</b></>
+          )}
           {myIdea ? <> · about <b>{myIdea.title}</b></> : null}
         </p>
         {entry.message ? <blockquote>{entry.message}</blockquote> : null}
@@ -266,7 +274,14 @@ export function ConnectionsPanel({ session, matching, onOpenIdea, onChanged }: {
       </section>
 
       <section className="my-connections" aria-labelledby="connections-title">
-        <h2 id="connections-title"><HandHeart aria-hidden="true" />Contact requests</h2>
+        <h2 id="connections-title" tabIndex={-1}><HandHeart aria-hidden="true" />Contact requests</h2>
+        {matching?.contactEmail.available ? (
+          <label className="contact-email">
+            <input type="checkbox" checked={matching.contactEmail.enabled} onChange={(event) => void act('/api/account/contact-email', 'PUT',
+              { enabled: event.target.checked }, event.target.checked ? 'You get an email for new requests.' : 'No more emails about requests.')} />
+            Email me when someone asks to connect
+          </label>
+        ) : null}
         {notice ? <p className={`my-idea-notice ${notice.kind}`} role="status">{notice.message}</p> : null}
         {connections && !connections.length ? <p className="my-ideas-empty">No requests yet.</p> : null}
         {incoming.length ? (<><h3>To you</h3><ul className="connection-list">{incoming.map(renderConnection)}</ul></>) : null}

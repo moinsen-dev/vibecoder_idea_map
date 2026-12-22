@@ -31,7 +31,7 @@ npx skills add moinsen-dev/vibecoder_idea_map --skill submit-to-ideamap
 
 - Without signing in: `search_ideas`, `get_idea`, `map_stats`, and `suggest_link` (one public link,
   checked by the local AI, 3 per network and day).
-- After `sign_in`: `submit_links`, `submission_status`, `my_ideas`, `edit_idea`, `refresh_idea`,
+- After `sign_in`: `submit_links`, `set_relation`, `submission_status`, `my_ideas`, `edit_idea`, `refresh_idea`,
   `withdraw_idea`, `restore_idea`, `set_needs`, `set_matching`, `my_matches`, `my_contact_requests`, `sign_out`.
 
 `sign_in` returns a link and a short code. Open the link, sign in with your email code and click

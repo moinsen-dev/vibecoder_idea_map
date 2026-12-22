@@ -11,6 +11,15 @@ The dependency-ordered V2.1 trust-gate implementation and migration plan is
 mechanisms without changing this product contract and is not implementation or
 deployment evidence.
 
+## Amendment 2026-12-22: submitting is not making
+
+Submitting a link no longer makes a member the contact for the idea. Contact opens only when the submitter
+declares the project their own, or a personal claim is verified. The declaration is private, can be changed,
+and is not verification: the request form says so. For everything else the idea points to its source and to
+the existing claim flow; Idea Map never looks up or writes to people who did not agree. The maker gets one
+short mail per request (no sender, no note, opt-out) and a count on "My ideas". Submissions from before
+schema 12 are undeclared, so their contact is closed until the submitter answers.
+
 ## Amendment 2026-12-21: account-free suggestions with operator review
 
 The user decided on 2026-12-21 that visitors may suggest a public link without

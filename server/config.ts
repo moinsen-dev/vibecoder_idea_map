@@ -40,6 +40,8 @@ const envSchema = z.object({
   V2_TERMS_VERSION: z.string().trim().min(1).max(120).optional(),
   V2_PRIVACY_VERSION: z.string().trim().min(1).max(120).optional(),
   V2_ADULT_VERSION: z.string().trim().min(1).max(120).optional(),
+  RESEND_API_KEY: z.string().trim().optional(),
+  CONTACT_MAIL_FROM: z.string().trim().max(254).optional(),
   CSRF_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
 });
 
@@ -79,6 +81,8 @@ export type AppConfig = {
   publicOrigin: string;
   policyVersions: { terms: string; privacy: string; adult: string };
   csrfTtlSeconds: number;
+  /** Mail notice about new contact requests; null keeps the feature off. */
+  contactMail: { apiKey: string; from: string } | null;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -108,6 +112,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     && (!parsed.PUBLIC_ORIGIN || !parsed.V2_TERMS_VERSION
       || !parsed.V2_PRIVACY_VERSION || !parsed.V2_ADULT_VERSION)) {
     throw new Error('Production verified publishing requires PUBLIC_ORIGIN and all V2 policy versions');
+  }
+  // Compose passes unset variables as empty strings, so both empty means "off"; one alone is a mistake.
+  if (Boolean(parsed.RESEND_API_KEY) !== Boolean(parsed.CONTACT_MAIL_FROM)) {
+    throw new Error('Contact mail needs both RESEND_API_KEY and CONTACT_MAIL_FROM, or neither');
+  }
+  if (parsed.CONTACT_MAIL_FROM && !/^(?:[^<>\r\n]{1,80}<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(parsed.CONTACT_MAIL_FROM)) {
+    throw new Error('CONTACT_MAIL_FROM must be an address or "Name <address>"');
   }
   const ollama = new URL(parsed.OLLAMA_URL);
   const localAiHosts = new Set(['ollama', 'localhost', '127.0.0.1', '::1', 'host.docker.internal']);
@@ -168,5 +179,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       adult: parsed.V2_ADULT_VERSION ?? 'adult-v2.1-local',
     },
     csrfTtlSeconds: parsed.CSRF_TTL_SECONDS,
+    contactMail: parsed.RESEND_API_KEY && parsed.CONTACT_MAIL_FROM
+      ? { apiKey: parsed.RESEND_API_KEY, from: parsed.CONTACT_MAIL_FROM }
+      : null,
   };
 }

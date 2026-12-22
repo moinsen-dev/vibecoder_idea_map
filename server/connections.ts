@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from './errors.js';
-import { NEED_KINDS, type IdeaDatabase, type NeedKind, type PublicIdea, type SimilarIdea } from './database.js';
+import { NEED_KINDS, type IdeaDatabase, type NeedKind, type SourceRelation, type PublicIdea, type SimilarIdea } from './database.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const NEED_TTL_DAYS = 90;
 const REQUEST_TTL_DAYS = 30;
 const REQUESTS_PER_DAY = 5;
 const OPEN_REQUESTS = 20;
+const NOTICES_PER_RECIPIENT_AND_DAY = 3;
+/** Wait before each further attempt at a mail notice; after the last one it is given up. */
+const NOTICE_RETRY_MS = [0, 5, 30, 120, 720].map((minutes) => minutes * 60 * 1000);
 
 export const CONNECTION_INTENTS = [
   'general', 'testing', 'collaboration', 'design_partner', 'first_customer', 'integration',
@@ -63,13 +66,19 @@ type RequestRow = {
  * private until the recipient accepts; declined and blocked relationships are not suggested again.
  */
 export class ConnectionService {
-  constructor(private readonly database: IdeaDatabase) {}
+  constructor(
+    private readonly database: IdeaDatabase,
+    private readonly mailAvailable = false,
+  ) {}
 
   private get raw() {
     return this.database.raw;
   }
 
-  /** The person who answers for an idea: its verified personal claimant, otherwise the member who submitted it. */
+  /**
+   * The person who made an idea: its verified personal claimant, otherwise the submitter if they declared the
+   * project their own. Submitting a link alone never makes someone its maker.
+   */
   ideaOwner(ideaId: string): string | null {
     const claim = this.raw.prepare(`
       SELECT c.claimant_actor_id AS actor, a.actor_type FROM project_claims_v2 c
@@ -78,7 +87,9 @@ export class ConnectionService {
     `).get(ideaId) as { actor: string; actor_type: string } | undefined;
     if (claim) return claim.actor_type === 'person' ? claim.actor : null;
     const submitter = this.raw.prepare(`
-      SELECT sa.actor_id AS actor FROM ideas i JOIN submission_actors sa ON sa.submission_id = i.submission_id
+      SELECT sa.actor_id AS actor FROM ideas i
+      JOIN submissions s ON s.id = i.submission_id AND s.source_relation = 'own'
+      JOIN submission_actors sa ON sa.submission_id = i.submission_id
       WHERE i.id = ?
     `).get(ideaId) as { actor: string } | undefined;
     return submitter?.actor ?? null;
@@ -97,6 +108,53 @@ export class ConnectionService {
     `).run(actorId, enabled ? 1 : 0, now);
   }
 
+  contactEmailEnabled(actorId: string): boolean {
+    const row = this.raw.prepare('SELECT contact_email_enabled FROM matching_preferences WHERE actor_id = ?')
+      .get(actorId) as { contact_email_enabled: number } | undefined;
+    return row ? row.contact_email_enabled === 1 : true;
+  }
+
+  setContactEmail(actorId: string, enabled: boolean, now = Date.now()): void {
+    this.raw.prepare(`
+      INSERT INTO matching_preferences (actor_id, matching_enabled, contact_email_enabled, updated_at) VALUES (?, 1, ?, ?)
+      ON CONFLICT(actor_id) DO UPDATE SET contact_email_enabled = excluded.contact_email_enabled, updated_at = excluded.updated_at
+    `).run(actorId, enabled ? 1 : 0, now);
+  }
+
+  /** Whether mails exist at all on this server, and whether this member wants them. */
+  contactEmail(actorId: string): { available: boolean; enabled: boolean } {
+    return { available: this.mailAvailable, enabled: this.contactEmailEnabled(actorId) };
+  }
+
+  /**
+   * The submitter says whether the linked project is their own or something they found. Changing it to "found"
+   * takes back what only a maker may do: declared needs, open requests to them, and naming it as their own idea.
+   */
+  setSourceRelation(submissionId: string, actorId: string, relation: SourceRelation, now = Date.now()): SourceRelation {
+    return this.raw.transaction(() => {
+      if (!this.database.setSourceRelation(submissionId, actorId, relation)) {
+        throw new AppError('NOT_FOUND', 'Submission not found.', 404);
+      }
+      if (relation === 'found') {
+        const ideas = (this.raw.prepare('SELECT id FROM ideas WHERE submission_id = ?').all(submissionId) as Array<{ id: string }>)
+          .map((row) => row.id)
+          .filter((id) => this.ideaOwner(id) !== actorId);
+        for (const id of ideas) {
+          this.raw.prepare('DELETE FROM idea_needs WHERE idea_id = ? AND actor_id = ?').run(id, actorId);
+          this.raw.prepare(`
+            UPDATE connection_requests SET status = 'expired', updated_at = ?
+            WHERE recipient_idea_id = ? AND recipient_actor_id = ? AND status = 'pending'
+          `).run(now, id, actorId);
+          this.raw.prepare(`
+            UPDATE connection_requests SET requester_idea_id = NULL, updated_at = ?
+            WHERE requester_idea_id = ? AND requester_actor_id = ? AND status = 'pending'
+          `).run(now, id, actorId);
+        }
+      }
+      return relation;
+    })();
+  }
+
   private requireManager(ideaId: string, actorId: string): void {
     if (!this.database.canManageIdea(ideaId, actorId)) {
       throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'Only the person who submitted this idea, or its verified creator, can change it.', 403);
@@ -105,6 +163,9 @@ export class ConnectionService {
 
   setIdeaNeeds(ideaId: string, actorId: string, kinds: NeedKind[], now = Date.now()): NeedKind[] {
     this.requireManager(ideaId, actorId);
+    if (kinds.length && !this.database.answersForIdea(ideaId, actorId)) {
+      throw new AppError('IDEA_ACTION_NOT_ALLOWED', 'Only its maker can say what an idea looks for. Mark the link as your own project first.', 409);
+    }
     const unique = [...new Set(kinds)].filter((kind) => (NEED_KINDS as readonly string[]).includes(kind));
     this.raw.transaction(() => {
       this.raw.prepare('DELETE FROM idea_needs WHERE idea_id = ?').run(ideaId);
@@ -126,14 +187,15 @@ export class ConnectionService {
     return row?.matching_disabled === 0;
   }
 
-  /** Published ideas this member answers for: the ones they submitted and the ones they verifiably created. */
+  /** Published ideas this member made: declared as their own when submitted, or verifiably created. */
   ownIdeaIds(actorId: string): string[] {
     const rows = this.raw.prepare(`
       SELECT i.id FROM ideas i
+      LEFT JOIN submissions s ON s.id = i.submission_id
       LEFT JOIN submission_actors sa ON sa.submission_id = i.submission_id
       LEFT JOIN project_claims_v2 c ON c.idea_id = i.id AND c.status = 'verified'
       WHERE i.record_kind = 'live' AND i.visibility_status = 'published'
-        AND (sa.actor_id = ? OR c.claimant_actor_id = ?)
+        AND ((sa.actor_id = ? AND s.source_relation = 'own') OR c.claimant_actor_id = ?)
       ORDER BY i.published_at DESC
     `).all(actorId, actorId) as Array<{ id: string }>;
     return [...new Set(rows.map((row) => row.id))].filter((id) => this.database.canManageIdea(id, actorId));
@@ -151,6 +213,13 @@ export class ConnectionService {
       SELECT * FROM connection_requests WHERE requester_actor_id = ? AND recipient_idea_id = ?
       ORDER BY created_at DESC LIMIT 1
     `).get(requesterId, recipientIdeaId) as RequestRow | undefined;
+  }
+
+  /** Whether the idea's maker proved control of the source, or only says the project is theirs. */
+  makerVerified(ideaId: string): boolean {
+    return Boolean(this.raw.prepare(`
+      SELECT 1 FROM project_claims_v2 WHERE idea_id = ? AND status = 'verified'
+    `).get(ideaId));
   }
 
   /** Why this viewer cannot ask for an introduction to the idea's maker, or null when they can. */
@@ -174,7 +243,7 @@ export class ConnectionService {
     return null;
   }
 
-  /** Suggestions for every idea this member manages: alike ideas and complementary needs, each with its reasons. */
+  /** Suggestions for every idea this member made: alike ideas and complementary needs, each with its reasons. */
   matchesFor(actorId: string, limit = 12): MatchSuggestion[] {
     if (!this.actorMatchingEnabled(actorId)) return [];
     const own = this.ownIdeaIds(actorId).filter((id) => this.ideaMatchingEnabled(id));
@@ -248,10 +317,10 @@ export class ConnectionService {
     this.raw.prepare(`
       INSERT INTO connection_requests
         (id, requester_actor_id, requester_idea_id, recipient_actor_id, recipient_idea_id, intent, message,
-         status, created_at, expires_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+         status, created_at, expires_at, updated_at, notice_state, notice_updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
     `).run(id, input.requesterId, input.requesterIdeaId, this.ideaOwner(input.recipientIdeaId), input.recipientIdeaId,
-      input.intent, input.message, now, now + REQUEST_TTL_DAYS * DAY, now);
+      input.intent, input.message, now, now + REQUEST_TTL_DAYS * DAY, now, this.mailAvailable ? 'pending' : 'none', now);
     return this.view(this.row(id)!, input.requesterId);
   }
 
@@ -266,6 +335,66 @@ export class ConnectionService {
       ORDER BY last_seen_at DESC LIMIT 1
     `).get(actorId) as { verified_email: string } | undefined;
     return row?.verified_email ?? null;
+  }
+
+  /** Requests waiting for this member's answer. */
+  openRequests(actorId: string): number {
+    return (this.raw.prepare(`
+      SELECT COUNT(*) AS count FROM connection_requests WHERE recipient_actor_id = ? AND status = 'pending'
+    `).get(actorId) as { count: number }).count;
+  }
+
+  /**
+   * Mail notices to send now. Everything that no longer needs one is settled as skipped here: answered or expired
+   * requests, members who turned mails off or are not active, and more than three mails per person and day.
+   */
+  dueNotices(now = Date.now()): Array<{ id: string; to: string; ideaTitle: string; expiresAt: number }> {
+    const rows = this.raw.prepare(`
+      SELECT id, recipient_actor_id, recipient_idea_id, status, expires_at, notice_attempts, notice_updated_at
+      FROM connection_requests WHERE notice_state = 'pending' ORDER BY created_at LIMIT 100
+    `).all() as Array<{
+      id: string; recipient_actor_id: string | null; recipient_idea_id: string | null; status: ConnectionStatus;
+      expires_at: number; notice_attempts: number; notice_updated_at: number;
+    }>;
+    const planned = new Map<string, number>();
+    const due: Array<{ id: string; to: string; ideaTitle: string; expiresAt: number }> = [];
+    for (const row of rows) {
+      const actorId = row.recipient_actor_id;
+      const to = this.email(actorId);
+      const idea = this.ideaRef(row.recipient_idea_id);
+      const wanted = actorId && to && idea && row.status === 'pending' && row.expires_at > now
+        && this.contactEmailEnabled(actorId) && this.database.getMemberAccount(actorId)?.status === 'active';
+      if (!wanted) {
+        this.settleNotice(row.id, 'skipped', now);
+        continue;
+      }
+      if (row.notice_updated_at + (NOTICE_RETRY_MS[row.notice_attempts] ?? 0) > now) continue;
+      const sentToday = (this.raw.prepare(`
+        SELECT COUNT(*) AS count FROM connection_requests
+        WHERE recipient_actor_id = ? AND notice_state = 'sent' AND notice_updated_at > ?
+      `).get(actorId, now - DAY) as { count: number }).count + (planned.get(actorId) ?? 0);
+      if (sentToday >= NOTICES_PER_RECIPIENT_AND_DAY) {
+        this.settleNotice(row.id, 'skipped', now);
+        continue;
+      }
+      planned.set(actorId, (planned.get(actorId) ?? 0) + 1);
+      due.push({ id: row.id, to, ideaTitle: idea.title, expiresAt: row.expires_at });
+    }
+    return due;
+  }
+
+  settleNotice(id: string, outcome: 'sent' | 'retry' | 'failed' | 'skipped', now = Date.now()): void {
+    if (outcome === 'retry') {
+      this.raw.prepare(`
+        UPDATE connection_requests SET notice_attempts = notice_attempts + 1, notice_updated_at = ?,
+          notice_state = CASE WHEN notice_attempts + 1 >= ? THEN 'failed' ELSE 'pending' END
+        WHERE id = ? AND notice_state = 'pending'
+      `).run(now, NOTICE_RETRY_MS.length, id);
+      return;
+    }
+    this.raw.prepare(`
+      UPDATE connection_requests SET notice_state = ?, notice_updated_at = ? WHERE id = ? AND notice_state = 'pending'
+    `).run(outcome, now, id);
   }
 
   private ideaRef(id: string | null): { id: string; title: string } | null {

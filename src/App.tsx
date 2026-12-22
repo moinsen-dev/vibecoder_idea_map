@@ -18,7 +18,7 @@ import { LegalPage } from './components/LegalPage';
 import { SiteFooter, type LegalPageId } from './components/SiteFooter';
 import { accountPanelRequested, pathWithoutAccountRequest } from './account-navigation';
 import { extractAccountSession, extractIdeas, extractMetrics, extractStats, idFrom, messageFrom, normalizeIdea, readJson, statusFrom } from './api';
-import type { AccountSession, AccountState, AppView, ExploreFilter, Idea, IdeaType, Metrics as MetricsType, StatsDetail, SubmissionState } from './types';
+import type { AccountSession, AccountState, AppView, ExploreFilter, Idea, IdeaType, Metrics as MetricsType, SourceRelation, StatsDetail, SubmissionState } from './types';
 
 const finalStatuses = new Set(['published', 'publish', 'rejected', 'reject', 'unreadable', 'insufficient_content', 'failed', 'error']);
 
@@ -98,6 +98,8 @@ function App() {
   const [hiddenTypes, setHiddenTypes] = useState<Set<IdeaType>>(() => new Set());
   const [legalPage, setLegalPage] = useState<LegalPageId | null>(() => legalPageFromPath(window.location.pathname));
   const [url, setUrl] = useState('');
+  const [relation, setRelation] = useState<SourceRelation | null>(null);
+  const [openRequests, setOpenRequests] = useState(0);
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [metrics, setMetrics] = useState<MetricsType>({
     totalIdeas: 0,
@@ -183,6 +185,7 @@ function App() {
       }
       const payload = await readJson(response);
       const session = extractAccountSession(payload);
+      setOpenRequests(session?.openContactRequests ?? 0);
       setAccount(session
         ? { kind: 'member', session }
         : { kind: 'unavailable', message: 'Account access returned an invalid session.' });
@@ -424,6 +427,10 @@ function App() {
       return;
     }
     if (account.kind !== 'member') return;
+    if (!relation) {
+      setSubmission({ kind: 'error', message: 'Say whether this is your own project or something you found.' });
+      return;
+    }
     setSubmission({ kind: 'processing', message: 'Reading the source and looking for concrete ideas…' });
     try {
       const payload = await fetch('/api/account/submissions', {
@@ -433,8 +440,9 @@ function App() {
           'content-type': 'application/json',
           'x-idea-map-csrf': account.session.csrfToken,
         },
-        body: JSON.stringify({ url: parsed.toString() }),
+        body: JSON.stringify({ url: parsed.toString(), relation }),
       }).then(readJson);
+      setRelation(null);
       const incoming = applyPayload(payload);
       const state = stateForResponse(payload);
       setSubmission(state.kind === 'error' && idFrom(payload) ? { kind: 'processing', message: 'Reading the source and looking for concrete ideas…' } : state);
@@ -465,6 +473,7 @@ function App() {
 
   const accountDeleted = useCallback(() => {
     setAccount({ kind: 'signed-out' });
+    setOpenRequests(0);
     setAccountOpen(false);
     setActive('live');
     setSubmission({ kind: 'idle', message: 'Account data deleted. Browsing remains public.' });
@@ -500,7 +509,7 @@ function App() {
 
   return (
     <div className={`app-shell${legalPage ? ' legal-active' : ''}${!legalPage && (active === 'portfolio' || active === 'trust') ? ' workspace-active' : ''}`}>
-      <Header active={active} onNavigate={navigate} account={account} onAccount={openAccount} />
+      <Header active={active} onNavigate={navigate} account={account} onAccount={openAccount} openRequests={openRequests} />
       <main className={`app-view-${active}`}>
         {legalPage ? <LegalPage page={legalPage} onBack={() => navigate('live')} /> : null}
         {!legalPage && active === 'live' ? (
@@ -509,6 +518,8 @@ function App() {
               state={submission}
               url={url}
               onUrlChange={setUrl}
+              relation={relation}
+              onRelationChange={setRelation}
               onSubmit={submit}
               account={account}
               onAccount={openAccount}
@@ -551,6 +562,8 @@ function App() {
               void refreshMetrics().catch(() => undefined);
             }}
             onSubmitNew={() => navigate('live')}
+            openRequests={openRequests}
+            onOpenRequests={setOpenRequests}
           />
           : null}
         {!legalPage && active === 'connect'

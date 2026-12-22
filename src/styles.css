@@ -1230,3 +1230,30 @@ main { min-height: calc(100vh - 74px); }
   .needs-editor { margin-left: 0; }
   .maker-needs p b { min-width: 0; width: 100%; }
 }
+
+/* Own project or found, and contact requests waiting for an answer */
+.submission-relation { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-width: 0; margin: 10px 2px 0; padding: 0; border: 0; color: var(--ink); font: 13px/1.5 var(--mono); }
+.submission-relation legend { float: left; margin: 0; padding: 0; color: var(--muted); }
+.submission-relation label { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; cursor: pointer; }
+.submission-relation input, .contact-email input { width: 16px; height: 16px; margin: 0; accent-color: var(--lime); }
+.relation-question { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--lime); border-radius: 12px; }
+.relation-question p { margin: 0; color: var(--muted); font: 13px/1.5 var(--mono); }
+.relation-question b { color: var(--ink); font-weight: 500; }
+.relation-question div { display: flex; flex-wrap: wrap; gap: 8px; }
+.relation-question button { min-height: 40px; padding: 0 14px; border: 1px solid var(--lime); border-radius: 10px; background: rgba(206,255,40,.08); color: var(--ink); font: 13px var(--mono); cursor: pointer; }
+.relation-question button:hover { background: rgba(206,255,40,.16); }
+.relation-state { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 8px 0; color: var(--dim); font: 12px/1.5 var(--mono); }
+.relation-state .inline-link { min-height: 32px; }
+.open-requests { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 22px 0 0; padding: 10px 16px; border: 1px solid var(--lime); border-radius: 12px; background: rgba(206,255,40,.08); color: var(--ink); font: 14px/1.4 var(--mono); text-align: left; cursor: pointer; }
+.open-requests svg { flex: none; width: 18px; color: var(--lime); }
+.open-requests b { color: var(--lime); font-weight: 500; }
+.contact-email { display: flex; align-items: center; gap: 9px; min-height: 40px; color: var(--muted); font: 13px/1.4 var(--mono); cursor: pointer; }
+.nav-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--lime); color: #0b0e13; font: 600 11px/1 var(--mono); vertical-align: middle; }
+.maker-ways { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.contact-open.quiet { border-color: #303a47; }
+@media (max-width: 760px) {
+  .submission-relation legend { width: 100%; }
+  .mobile-nav button { position: relative; }
+  .mobile-nav .nav-count { position: absolute; top: 8px; left: calc(50% + 6px); margin: 0; }
+}
+a.contact-open { text-decoration: none; }

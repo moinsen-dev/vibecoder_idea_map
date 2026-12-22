@@ -7,6 +7,12 @@ interface HeaderProps {
   onNavigate: (target: AppView) => void;
   account: AccountState;
   onAccount: () => void;
+  openRequests: number;
+}
+
+/** Count of contact requests waiting for an answer, shown on “My ideas”; the button's label says it in words. */
+function OpenRequests({ count }: { count: number }) {
+  return count ? <span className="nav-count" aria-hidden="true">{count > 9 ? '9+' : count}</span> : null;
 }
 
 const navItems: Array<{ id: AppView; label: string; Icon: typeof Radio }> = [
@@ -22,8 +28,9 @@ function memberLabel(email: string): string {
   return localPart.replace(/(^|\s)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
 }
 
-export function Header({ active, onNavigate, account, onAccount }: HeaderProps) {
+export function Header({ active, onNavigate, account, onAccount, openRequests }: HeaderProps) {
   const member = account.kind === 'member' ? account.session : null;
+  const requestLabel = `My ideas, ${openRequests} open contact ${openRequests === 1 ? 'request' : 'requests'}`;
   const suspended = member?.account.status === 'suspended';
   return (
     <>
@@ -31,7 +38,7 @@ export function Header({ active, onNavigate, account, onAccount }: HeaderProps) 
         <Brand onHome={() => onNavigate('live')} />
         <nav className="desktop-nav" aria-label="Primary navigation">
           {navItems.map(({ id, label }) => (
-            <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)}>{label}</button>
+            <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)} aria-label={id === 'mine' && openRequests ? requestLabel : undefined}>{label}{id === 'mine' ? <OpenRequests count={openRequests} /> : null}</button>
           ))}
         </nav>
         <div className="header-actions">
@@ -47,9 +54,9 @@ export function Header({ active, onNavigate, account, onAccount }: HeaderProps) 
       </header>
       <nav className="mobile-nav" aria-label="Primary navigation">
         {navItems.map(({ id, label, Icon }) => (
-          <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)}>
+          <button aria-pressed={active === id} className={active === id ? 'active' : ''} key={id} onClick={() => onNavigate(id)} aria-label={id === 'mine' && openRequests ? requestLabel : undefined}>
             <Icon aria-hidden="true" />
-            <span>{label}</span>
+            <span>{label}{id === 'mine' ? <OpenRequests count={openRequests} /> : null}</span>
           </button>
         ))}
       </nav>

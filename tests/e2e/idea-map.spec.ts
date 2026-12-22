@@ -214,6 +214,7 @@ test('starts a private source-control claim without exposing claimant identity',
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?claim-flow=${testInfo.project.name}`,
   );
+  await page.getByRole('radio', { name: 'My own project' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
   await expect(page.getByText('Leftover Recipe Planner').first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'View AI interpretation for Leftover Recipe Planner' })
@@ -372,6 +373,7 @@ test('renders the living map and publishes fixture ideas', async ({ page }, test
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?run=${testInfo.project.name}`
   );
+  await page.getByRole('radio', { name: 'My own project' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
 
   await expect(page.getByText('Leftover Recipe Planner').first()).toBeVisible({
@@ -394,11 +396,14 @@ test('publishes an unlocated idea to the feed without creating a map point', asy
 
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
+  // The globe is ready before the first list has loaded; count only once the points are there.
+  await expect(globe).not.toHaveAttribute('data-point-count', '0');
   const pointCountBefore = await globe.getAttribute('data-point-count');
 
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/no-location?run=${testInfo.project.name}`
   );
+  await page.getByRole('radio', { name: 'My own project' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
 
   const row = page.getByRole('listitem').filter({ hasText: 'Device-only focus timer' });
@@ -421,6 +426,7 @@ test('shows a bounded rejection instead of publishing', async ({ page }, testInf
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/no-idea?run=${testInfo.project.name}`
   );
+  await page.getByRole('radio', { name: 'Something I found' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
 
   await expect(page.getByRole('status').filter({
@@ -551,6 +557,7 @@ test('filters the globe by idea type through the legend', async ({ page }, testI
   await expect(globe).toHaveAttribute('data-ready', 'true');
   const legend = page.getByRole('region', { name: 'Map legend' });
   if (testInfo.project.name === 'desktop') await expect(legend.getByText(/\d+ ideas · \d+ countr/)).toBeVisible();
+  await expect(globe).not.toHaveAttribute('data-point-count', '0');
   const before = Number(await globe.getAttribute('data-point-count'));
   const apps = legend.getByRole('button', { name: /^Apps \d+$/ });
   await expect(apps).toHaveAttribute('aria-pressed', 'true');
@@ -567,6 +574,7 @@ test('lets a member edit, re-read, withdraw and restore their own idea', async (
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?mine=${testInfo.project.name}`
   );
+  await page.getByRole('radio', { name: 'My own project' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
   await expect(page.getByText('Leftover Recipe Planner').first()).toBeVisible({ timeout: 20_000 });
 
@@ -619,6 +627,7 @@ test('matches complementary needs, connects by double opt-in and lets a program 
   const run = testInfo.project.name;
   await gotoApp(page);
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(`https://fixture.ideamap.local/no-location?connect=${run}`);
+  await page.getByRole('radio', { name: 'My own project' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
   await expect(page.getByText('Device-only focus timer').first()).toBeVisible({ timeout: 20_000 });
 
@@ -635,7 +644,7 @@ test('matches complementary needs, connects by double opt-in and lets a program 
 
   const other = await fixtureMember(page, `e2e-maker-${run}`);
   const submitted = await page.request.post('/api/account/submissions', {
-    headers: other.write, data: { url: `https://fixture.ideamap.local/family-recipes?connect=${run}` },
+    headers: other.write, data: { url: `https://fixture.ideamap.local/family-recipes?connect=${run}`, relation: 'own' },
   });
   expect(submitted.ok()).toBe(true);
   let pantryId = '';
@@ -682,6 +691,72 @@ test('matches complementary needs, connects by double opt-in and lets a program 
   });
   expect(me.ok()).toBe(true);
   await page.screenshot({ path: resolve('output', `connect-${run}.png`), fullPage: true });
+});
+
+test('asks whose project it is, points found links to their source and announces contact requests', async ({ page }, testInfo) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  const run = testInfo.project.name;
+  await gotoApp(page);
+  await page.getByRole('textbox', { name: 'Public idea URL' }).fill(`https://fixture.ideamap.local/no-location?found=${run}`);
+  await page.getByRole('button', { name: 'Discover' }).click();
+  // Without an answer the browser keeps the form, so nothing is submitted.
+  await expect(page.getByRole('button', { name: 'Discover' })).toBeEnabled();
+  expect(await page.getByRole('radio', { name: 'My own project' }).evaluate((element) => (element as HTMLInputElement).validity.valueMissing)).toBe(true);
+  await page.screenshot({ path: resolve('output', `contact-submit-${run}.png`) });
+  await page.getByRole('radio', { name: 'Something I found' }).check();
+  await page.getByRole('button', { name: 'Discover' }).click();
+  await expect(page.getByRole('radio', { name: 'Something I found' })).not.toBeChecked({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'My ideas', exact: true }).click();
+  const submission = page.locator('.my-submission').first();
+  await expect(submission.getByText('Published', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(submission.getByText(/Something you found/)).toBeVisible();
+  await expect(submission.getByRole('button', { name: 'Looking for / offering' })).toHaveCount(0);
+
+  await submission.getByRole('button', { name: 'View', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Device-only focus timer' });
+  await expect(dialog.getByRole('heading', { name: 'Who made this?' })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Go to fixture.ideamap.local' })).toHaveAttribute('href', /no-location\?found=/);
+  await expect(dialog.getByRole('button', { name: /Ask to connect/ })).toHaveCount(0);
+  await dialog.getByRole('heading', { name: 'Who made this?' }).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: resolve('output', `contact-found-${run}.png`) });
+  await dialog.getByRole('button', { name: 'I made this' }).click();
+  await expect(dialog.getByRole('button', { name: /Start a source-control claim for/ })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
+
+  await submission.getByRole('button', { name: 'It is my own project' }).click();
+  await expect(submission.getByText('Your own project. People can ask to connect.')).toBeVisible();
+  await expect(submission.getByRole('button', { name: 'Looking for / offering' })).toBeVisible();
+
+  const ideaId = await page.evaluate(async () => {
+    const body = await (await fetch('/api/account/submissions')).json() as { submissions: Array<{ ideas: Array<{ id: string }> }> };
+    return body.submissions[0].ideas[0].id;
+  });
+  const other = await fixtureMember(page, `e2e-asker-${run}`);
+  expect((await page.request.post('/api/account/connections', {
+    headers: other.write, data: { recipientIdeaId: ideaId, requesterIdeaId: null, intent: 'general', message: 'I would like to help.' },
+  })).status()).toBe(201);
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'My ideas, 1 open contact request' })).toBeVisible();
+  await page.screenshot({ path: resolve('output', `contact-mine-${run}.png`) });
+  const accessibility = await new AxeBuilder({ page }).include('.my-ideas').analyze();
+  expect(accessibility.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+  await page.getByRole('button', { name: /One person wants to connect with you/ }).click();
+  await expect(page.locator('#connections-title')).toBeFocused();
+  // The answer buttons must be on screen, even where the page is too short to put the heading on top.
+  await expect(page.getByRole('button', { name: 'Accept and share emails' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('From a member who named no idea')).toBeVisible();
+  const email = page.getByRole('checkbox', { name: 'Email me when someone asks to connect' });
+  await expect(email).toBeChecked();
+  await page.screenshot({ path: resolve('output', `contact-request-${run}.png`) });
+  await email.click();
+  await expect(page.getByText('No more emails about requests.')).toBeVisible();
+  await expect(email).not.toBeChecked();
+
+  await page.locator('.connection').filter({ hasText: 'I would like to help.' }).getByRole('button', { name: 'Decline' }).click();
+  await expect(page.getByRole('button', { name: 'My ideas', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /wants to connect with you/ })).toHaveCount(0);
 });
 
 test('serves public machine-readable views without a browser', async ({ request }) => {
@@ -949,6 +1024,7 @@ test('honors reduced motion for automatic globe movement', async ({ page }, test
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/family-recipes?run=reduced-${testInfo.project.name}`
   );
+  await page.getByRole('radio', { name: 'My own project' }).check();
   await page.getByRole('button', { name: 'Discover' }).click();
   const pulse = globe.locator('.globe-pulse');
   await expect(pulse).toBeVisible({ timeout: 20_000 });

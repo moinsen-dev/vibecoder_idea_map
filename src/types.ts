@@ -40,6 +40,8 @@ export interface AccountSession {
   policyVersions: { terms: string; privacy: string; adult: string };
   canPublish: boolean;
   csrfToken: string;
+  /** Contact requests waiting for this member's answer. */
+  openContactRequests: number;
 }
 
 export interface PrivateModerationAppeal {
@@ -163,7 +165,12 @@ export interface MemberIdea extends Idea {
   archivedBy: 'operator' | 'submitter' | null;
   revision: number;
   canManage: boolean;
+  /** Declared as their own project, or verified by a claim; only then can others ask for contact. */
+  isMaker: boolean;
 }
+
+/** The submitter's own statement about a linked project. */
+export type SourceRelation = 'own' | 'found';
 
 export interface MemberSubmission {
   id: string;
@@ -171,6 +178,7 @@ export interface MemberSubmission {
   sourceDomain: string;
   status: string;
   reason: string | null;
+  relation: SourceRelation | null;
   createdAt: string;
   updatedAt: string;
   ideas: MemberIdea[];

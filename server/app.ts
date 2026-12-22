@@ -33,6 +33,7 @@ import { NEED_KINDS, SUGGESTIONS_PER_NETWORK_PER_DAY } from './database.js';
 import { EmbeddingIndexer, FixtureEmbeddingProvider, OllamaEmbeddingProvider, type EmbeddingProvider } from './embeddings.js';
 import { CONNECTION_INTENTS, ConnectionService } from './connections.js';
 import { AgentAccess } from './agent-access.js';
+import { ContactNotifier, createMailSender, type MailSender } from './contact-mail.js';
 
 export type AppDependencies = {
   config?: AppConfig;
@@ -43,6 +44,7 @@ export type AppDependencies = {
   claimProofAcquirer?: ClaimProofAcquirer;
   claimProofResponseToken?: () => string | null;
   embeddings?: EmbeddingProvider;
+  mail?: MailSender | null;
   startProcessor?: boolean;
 };
 
@@ -50,6 +52,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const submissionBodySchema = z.object({
   url: z.string().trim().min(1).max(2048),
 }).strict();
+const sourceRelationSchema = z.enum(['own', 'found']);
+const memberSubmissionSchema = submissionBodySchema.extend({ relation: sourceRelationSchema.optional() });
+const relationBodySchema = z.object({ relation: sourceRelationSchema }).strict();
 const activationBodySchema = z.object({
   termsAccepted: z.literal(true),
   privacyAcknowledged: z.literal(true),
@@ -164,7 +169,9 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const embeddingProvider = dependencies.embeddings
     ?? (config.fixtureMode ? new FixtureEmbeddingProvider() : new OllamaEmbeddingProvider(config));
   const indexer = new EmbeddingIndexer(database, embeddingProvider, config.fixtureMode ? 2000 : 30_000);
-  const connections = new ConnectionService(database);
+  const mailSender = dependencies.mail !== undefined ? dependencies.mail : createMailSender(config);
+  const connections = new ConnectionService(database, mailSender !== null);
+  const notifier = new ContactNotifier(connections, mailSender, config.publicOrigin);
   const agentAccess = new AgentAccess(database, config.secret);
   const app = express();
 
@@ -342,6 +349,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     session: {
       ...members.session(actor, identity),
       csrfToken: csrf.issue(identity),
+      openContactRequests: connections.openRequests(actor.id),
     },
   });
 
@@ -723,8 +731,8 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
 
   app.post(['/api/account/submissions', '/api/agent/submissions'], async (request, response, next) => {
     try {
-      const body = submissionBodySchema.safeParse(request.body);
-      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
+      const body = memberSubmissionSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL, and optionally relation "own" or "found".', 400);
       const { identity, actor } = await memberContext(request, true);
       members.requirePublishable(actor, identity);
       const url = normalizePublicUrl(body.data.url);
@@ -736,9 +744,22 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
         canonicalUrl: url.toString(),
         sourceDomain: url.hostname,
         clientKey: key,
+        relation: body.data.relation ?? null,
       });
       processor.wake();
       response.status(202).json({ submission: { id: submission.id, status: submission.status } });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put(['/api/account/submissions/:id/relation', '/api/agent/submissions/:id/relation'], async (request, response, next) => {
+    try {
+      const body = relationBodySchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Send { "relation": "own" } or { "relation": "found" }.', 400);
+      const { identity, actor } = await memberContext(request, true);
+      members.requirePublishable(actor, identity);
+      response.json({ relation: connections.setSourceRelation(String(request.params.id), actor.id, body.data.relation) });
     } catch (error) {
       next(error);
     }
@@ -907,6 +928,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
         enabled: connections.actorMatchingEnabled(actor.id),
         ideas: own.map((id) => ({ id, matching: connections.ideaMatchingEnabled(id), needs: database.activeNeeds(id) })),
         matches: connections.matchesFor(actor.id),
+        contactEmail: connections.contactEmail(actor.id),
       });
     } catch (error) {
       next(error);
@@ -921,6 +943,19 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       members.requirePublishable(actor, identity);
       connections.setActorMatching(actor.id, body.data.enabled);
       response.json({ enabled: connections.actorMatchingEnabled(actor.id) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put('/api/account/contact-email', async (request, response, next) => {
+    try {
+      const body = matchingSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Send { "enabled": true|false }.', 400);
+      const { identity, actor } = await memberContext(request, true);
+      members.session(actor, identity);
+      connections.setContactEmail(actor.id, body.data.enabled);
+      response.json({ contactEmail: connections.contactEmail(actor.id) });
     } catch (error) {
       next(error);
     }
@@ -946,6 +981,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       response.json({
         available: reason === null,
         reason,
+        makerVerified: connections.makerVerified(String(request.params.id)),
         ownIdeas: connections.ownIdeaIds(actor.id).map((id) => ({ id, title: database.getPublicIdea(id)?.title ?? id })),
       });
     } catch (error) {
@@ -966,6 +1002,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
         intent: body.data.intent,
         message: body.data.message || null,
       });
+      notifier.wake();
       response.status(201).json({ connection });
     } catch (error) {
       next(error);
@@ -1153,11 +1190,15 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
   const retentionTimer = setInterval(runRetention, 6 * 60 * 60 * 1000);
   retentionTimer.unref();
   // Operator commands (approved suggestions, operator ingest) queue work from another process; pick it up.
-  const queueTimer = setInterval(() => processor.wake(), 60 * 1000);
+  const queueTimer = setInterval(() => {
+    processor.wake();
+    notifier.wake();
+  }, 60 * 1000);
   queueTimer.unref();
   if (dependencies.startProcessor !== false) {
     processor.start();
     indexer.start();
+    notifier.wake();
   }
 
   return {
@@ -1168,6 +1209,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
     events,
     indexer,
     connections,
+    notifier,
     agentAccess,
     members,
     async close() {
@@ -1177,6 +1219,7 @@ export function createIdeaMap(dependencies: AppDependencies = {}) {
       indexer.stop();
       await processor.idle();
       await indexer.idle();
+      await notifier.idle();
       events.close();
       database.close();
     },

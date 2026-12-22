@@ -26,6 +26,9 @@ anything that needs a login. Prefer the live product page over the repository.
 Show the user the link you would submit (one line each if several) and **wait for a yes**. Never
 submit a link the user has not confirmed.
 
+Ask in the same message whether it is **their own project** or something they found. Do not infer it from the
+repository: only the user can say it. "Own" lets other people ask them for contact (they decide each time).
+
 ## 2. Check it is not on the map yet
 
 Use the MCP tool `search_ideas` with the domain as `q`, or without MCP:
@@ -70,7 +73,9 @@ for the email code or a password yourself.
 
 ## 5. Submit
 
-Call `submit_links` with the confirmed link(s) (up to 10 at once). Members may submit 3 links per hour
+Call `submit_links` with the confirmed link(s) (up to 10 at once) and `relation` set to `own` or `found` as the
+user said; use separate calls when the links differ. If the tool has no `relation` field yet, tell the user to
+answer the question under "My ideas" in the browser. Members may submit 3 links per hour
 and 10 per day; the tool says when to continue. Report for each link: published (with the idea pages),
 rejected (with the reason) or still reading (check later with `submission_status`).
 

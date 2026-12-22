@@ -661,6 +661,22 @@ const migrations: Migration[] = [
       CREATE INDEX anonymous_suggestions_submission ON anonymous_suggestions(submission_id);
     `,
   },
+  {
+    version: 12,
+    name: 'maker-declaration-and-contact-notices',
+    sql: `
+      ALTER TABLE submissions ADD COLUMN source_relation TEXT
+        CHECK (source_relation IS NULL OR source_relation IN ('own', 'found'));
+      ALTER TABLE matching_preferences ADD COLUMN contact_email_enabled INTEGER NOT NULL DEFAULT 1
+        CHECK (contact_email_enabled IN (0, 1));
+      ALTER TABLE connection_requests ADD COLUMN notice_state TEXT NOT NULL DEFAULT 'none'
+        CHECK (notice_state IN ('none', 'pending', 'sent', 'failed', 'skipped'));
+      ALTER TABLE connection_requests ADD COLUMN notice_attempts INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE connection_requests ADD COLUMN notice_updated_at INTEGER;
+      CREATE INDEX connection_requests_notice_pending
+        ON connection_requests(notice_updated_at) WHERE notice_state = 'pending';
+    `,
+  },
 ];
 
 export const latestSchemaVersion = migrations.at(-1)?.version ?? 0;

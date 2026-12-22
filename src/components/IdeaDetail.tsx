@@ -28,6 +28,9 @@ function countryName(code: string | null): string {
 
 export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrustChanged, onSelect }: IdeaDetailProps) {
   const [similar, setSimilar] = useState<SimilarIdea[]>([]);
+  const [contactLoaded, setContactLoaded] = useState(false);
+  const claimSection = useRef<HTMLElement>(null);
+  const claimButton = useRef<HTMLButtonElement>(null);
   const [contactAvailable, setContactAvailable] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -96,6 +99,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
     setSimilar([]);
     setCopied(false);
     setContactAvailable(false);
+    setContactLoaded(false);
     setContactOpen(false);
     if (!idea) return;
     let cancelled = false;
@@ -104,6 +108,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
       const body = value && typeof value === 'object' ? value as Record<string, unknown> : {};
       const contact = body.contact && typeof body.contact === 'object' ? body.contact as { available?: unknown } : null;
       setContactAvailable(contact?.available === true);
+      setContactLoaded(true);
       const list = Array.isArray(body.similar) ? body.similar : [];
       setSimilar(list.flatMap((entry) => {
         const normalized = normalizeIdea(entry);
@@ -198,6 +203,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
 
   if (!idea) return null;
   const color = colorForType(idea.type);
+  const claimable = !['verified_creator', 'verified_organization'].includes(idea.trust.claim);
   const edited = idea.trust.interpretation === 'submitter_edited';
   const confidence = idea.confidence === null ? 'Not scored' : `${Math.round(idea.confidence * 100)}%`;
   const claimLabel = idea.trust.claim === 'verified_creator'
@@ -282,6 +288,21 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
               {!contactAvailable ? <p className="maker-closed">The maker does not take contact requests through Idea Map right now.</p> : null}
             </section>
           ) : null}
+          {contactLoaded && !idea.needs.length && !contactAvailable ? (
+            <section className="maker-needs" aria-labelledby="maker-heading">
+              <h3 id="maker-heading"><HandHeart aria-hidden="true" />Who made this?</h3>
+              <p className="maker-closed">Nobody can be asked through Idea Map right now. The original source is the way to reach the people behind it.</p>
+              <div className="maker-ways">
+                <a className="contact-open" href={idea.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Go to {idea.sourceDomain}</a>
+                {claimable ? (
+                  <button type="button" className="contact-open quiet" onClick={() => {
+                    claimSection.current?.scrollIntoView({ block: 'center' });
+                    claimButton.current?.focus({ preventScroll: true });
+                  }}>I made this</button>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
 
           {similar.length ? (
             <section className="similar-ideas" aria-labelledby="similar-heading">
@@ -362,7 +383,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
             </section>
           ) : null}
 
-          <section className="connection-preview" aria-labelledby="connection-heading">
+          <section ref={claimSection} className="connection-preview" aria-labelledby="connection-heading">
             <div className="connection-copy">
               <h3 id="connection-heading">Project control</h3>
               <p>Email verification does not prove ownership. A creator or organization badge requires control of the cited project source.</p>
@@ -370,7 +391,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
             <div className="connection-roles">
               <span><UserRound aria-hidden="true" /><b>Creator</b><em>{claimLabel}</em></span>
             </div>
-            {!['verified_creator', 'verified_organization'].includes(idea.trust.claim) ? (
+            {claimable ? (
               <div className="claim-entry">
                 {account.kind === 'member' && account.session.canPublish ? (
                   <label>
@@ -383,7 +404,7 @@ export function IdeaDetail({ idea, account, onClose, onAccount, onTrust, onTrust
                     </select>
                   </label>
                 ) : null}
-                <button type="button" disabled={claimState.kind === 'sending'} onClick={() => void startClaim()} aria-label={`Start a source-control claim for ${idea.title}`}>
+                <button ref={claimButton} type="button" disabled={claimState.kind === 'sending'} onClick={() => void startClaim()} aria-label={`Start a source-control claim for ${idea.title}`}>
                   {claimControllerId && claimControllerId !== (account.kind === 'member' ? account.session.actor.id : '')
                     ? <Building2 aria-hidden="true" />
                     : <UserRound aria-hidden="true" />}

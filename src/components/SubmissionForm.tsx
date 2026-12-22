@@ -1,18 +1,20 @@
 import { ArrowRight, Link2, LoaderCircle } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import type { AccountState, SubmissionState } from '../types';
+import type { AccountState, SourceRelation, SubmissionState } from '../types';
 
 interface SubmissionFormProps {
   state: SubmissionState;
   url: string;
   onUrlChange: (value: string) => void;
+  relation: SourceRelation | null;
+  onRelationChange: (value: SourceRelation) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   account: AccountState;
   onAccount: () => void;
   children?: ReactNode;
 }
 
-export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onAccount, children }: SubmissionFormProps) {
+export function SubmissionForm({ state, url, onUrlChange, relation, onRelationChange, onSubmit, account, onAccount, children }: SubmissionFormProps) {
   const busy = state.kind === 'processing';
   const canPublish = account.kind === 'member' && account.session.canPublish;
   const suspended = account.kind === 'member' && account.session.account.status === 'suspended';
@@ -30,7 +32,7 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
         : 'Suggest';
   return (
     <section className="submission-region" aria-label="Discover an idea">
-      <form className="submission-form" onSubmit={onSubmit}>
+      <form id="submission-form" className="submission-form" onSubmit={onSubmit}>
         <label className="url-field">
           <span className="sr-only">Public idea URL</span>
           <Link2 aria-hidden="true" />
@@ -52,9 +54,24 @@ export function SubmissionForm({ state, url, onUrlChange, onSubmit, account, onA
           {!busy ? <ArrowRight aria-hidden="true" /> : null}
         </button>
       </form>
+      {canPublish ? (
+        <fieldset className="submission-relation" disabled={busy}>
+          <legend>Is this yours?</legend>
+          <label>
+            <input form="submission-form" type="radio" name="relation" required
+              checked={relation === 'own'} onChange={() => onRelationChange('own')} />
+            My own project
+          </label>
+          <label>
+            <input form="submission-form" type="radio" name="relation" required
+              checked={relation === 'found'} onChange={() => onRelationChange('found')} />
+            Something I found
+          </label>
+        </fieldset>
+      ) : null}
       <p className="submission-trust">
         {canPublish
-          ? 'Verified member submission · AI interpretation'
+          ? 'Others can ask to connect only for your own projects'
           : suspended
             ? 'Account paused · Browsing and rights reports stay public'
             : canSuggest

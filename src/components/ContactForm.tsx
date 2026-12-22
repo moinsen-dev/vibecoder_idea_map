@@ -11,7 +11,7 @@ const blockerText: Record<string, string> = {
   asked_you: 'This maker already asked you. Answer their request under My ideas.',
   not_available: 'The maker cannot be contacted through Idea Map.',
   maker_not_open: 'The maker does not take contact requests right now.',
-  no_known_maker: 'Nobody manages this idea on Idea Map yet.',
+  no_known_maker: 'The person who made this is not known on Idea Map yet. Try the original source.',
 };
 
 interface ContactFormProps {
@@ -29,7 +29,7 @@ interface ContactFormProps {
  * addresses are exchanged only if they accept.
  */
 export function ContactForm({ session, ideaId, ideaTitle, intent: initialIntent, fromIdeaId, onClose, onSent }: ContactFormProps) {
-  const [state, setState] = useState<{ available: boolean; reason: string | null; ownIdeas: Array<{ id: string; title: string }> } | null>(null);
+  const [state, setState] = useState<{ available: boolean; reason: string | null; makerVerified: boolean; ownIdeas: Array<{ id: string; title: string }> } | null>(null);
   const [intent, setIntent] = useState<ConnectionIntent>(initialIntent);
   const [fromIdea, setFromIdea] = useState(fromIdeaId ?? '');
   const [message, setMessage] = useState('');
@@ -41,12 +41,12 @@ export function ContactForm({ session, ideaId, ideaTitle, intent: initialIntent,
       .then(readJson)
       .then((value) => {
         if (cancelled) return;
-        const body = value as { available?: boolean; reason?: string | null; ownIdeas?: Array<{ id: string; title: string }> };
-        setState({ available: body.available === true, reason: body.reason ?? null, ownIdeas: body.ownIdeas ?? [] });
+        const body = value as { available?: boolean; reason?: string | null; makerVerified?: boolean; ownIdeas?: Array<{ id: string; title: string }> };
+        setState({ available: body.available === true, reason: body.reason ?? null, makerVerified: body.makerVerified === true, ownIdeas: body.ownIdeas ?? [] });
         if (!fromIdeaId && body.ownIdeas?.length === 1) setFromIdea(body.ownIdeas[0].id);
       })
       .catch(() => {
-        if (!cancelled) setState({ available: false, reason: 'not_available', ownIdeas: [] });
+        if (!cancelled) setState({ available: false, reason: 'not_available', makerVerified: false, ownIdeas: [] });
       });
     return () => { cancelled = true; };
   }, [ideaId, fromIdeaId]);
@@ -103,6 +103,7 @@ export function ContactForm({ session, ideaId, ideaTitle, intent: initialIntent,
               placeholder="Who you are and what you would like to do together. No email address needed." />
           </label>
           <p className="contact-hint">The maker sees your note, the purpose and your idea, never your email. Only if they accept, you both see each other’s email.</p>
+          {!state.makerVerified ? <p className="contact-hint">This member says the project is their own. Idea Map has not verified that.</p> : null}
           {status.kind === 'error' ? <p className="contact-error" role="alert">{status.message}</p> : null}
           <button type="submit" disabled={status.kind === 'sending'}>
             {status.kind === 'sending' ? <LoaderCircle className="spinner" aria-hidden="true" /> : <Send aria-hidden="true" />}Send request
