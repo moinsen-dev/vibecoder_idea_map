@@ -7,6 +7,7 @@ import { IdeaGlobe, type IdeaArrival } from './components/IdeaGlobe';
 import { IdeaFeed } from './components/IdeaFeed';
 import { Metrics } from './components/Metrics';
 import { IdeaDetail } from './components/IdeaDetail';
+import { FindView } from './components/FindView';
 import { ExploreView, filterFromSearch, filterToSearch } from './components/ExploreView';
 import { GlobeLegend } from './components/GlobeLegend';
 import { MyIdeas } from './components/MyIdeas';
@@ -29,11 +30,12 @@ const ARRIVAL_CLOCK_GRACE_MS = 120_000;
 /** The product views own a path each, so every screen and every filtered list can be linked and shared. */
 function viewFromPath(pathname: string): AppView {
   const value = pathname.replace(/\/+$/, '') || '/';
+  if (value === '/live') return 'live';
   if (value === '/explore') return 'explore';
   if (value === '/stats') return 'stats';
   if (value === '/mine') return 'mine';
   if (value === '/connect') return 'connect';
-  return 'live';
+  return 'find';
 }
 
 function ideaIdFromPath(pathname: string): string | null {
@@ -46,6 +48,7 @@ function pathForView(view: AppView, filter: ExploreFilter): string {
     const search = filterToSearch(filter);
     return `/explore${search ? `?${search}` : ''}`;
   }
+  if (view === 'live') return '/live';
   if (view === 'stats') return '/stats';
   if (view === 'mine') return '/mine';
   if (view === 'connect') return `/connect${window.location.pathname === '/connect' ? window.location.search : ''}`;
@@ -301,7 +304,14 @@ function App() {
 
   const selectIdeaById = useCallback((id: string) => {
     const idea = ideas.find((candidate) => candidate.id === id);
-    if (idea) selectIdea(idea);
+    if (idea) {
+      selectIdea(idea);
+      return;
+    }
+    void fetch(`/api/ideas/${encodeURIComponent(id)}`).then(readJson).then((value) => {
+      const loaded = normalizeIdea((value as { idea?: unknown } | null)?.idea);
+      if (loaded) selectIdea(loaded);
+    }).catch(() => undefined);
   }, [ideas, selectIdea]);
 
   const showExplore = useCallback((filter: ExploreFilter) => {
@@ -475,6 +485,7 @@ function App() {
     setAccount({ kind: 'signed-out' });
     setOpenRequests(0);
     setAccountOpen(false);
+    window.history.replaceState({}, '', '/live');
     setActive('live');
     setSubmission({ kind: 'idle', message: 'Account data deleted. Browsing remains public.' });
   }, []);
@@ -511,7 +522,8 @@ function App() {
     <div className={`app-shell${legalPage ? ' legal-active' : ''}${!legalPage && (active === 'portfolio' || active === 'trust') ? ' workspace-active' : ''}`}>
       <Header active={active} onNavigate={navigate} account={account} onAccount={openAccount} openRequests={openRequests} />
       <main className={`app-view-${active}`}>
-        {legalPage ? <LegalPage page={legalPage} onBack={() => navigate('live')} /> : null}
+        {legalPage ? <LegalPage page={legalPage} onBack={() => navigate('find')} /> : null}
+        {!legalPage && active === 'find' ? <FindView onOpen={selectIdeaById} onExplore={() => navigate('explore')} /> : null}
         {!legalPage && active === 'live' ? (
           <>
             <SubmissionForm

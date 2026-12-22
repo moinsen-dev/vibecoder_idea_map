@@ -25,6 +25,7 @@ export function normalizeIdea(value: unknown): Idea | null {
   const submissionValue = text(trust?.submission);
   const submissionTrust: Idea['trust']['submission'] = submissionValue === 'verified_member_submitter'
     || submissionValue === 'reviewed_anonymous_suggestion'
+    || submissionValue === 'found_publicly'
     ? submissionValue
     : 'legacy_unverified_submitter';
   const claimValue = text(trust?.claim);

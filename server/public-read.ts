@@ -5,7 +5,9 @@ import { z } from 'zod';
 import type { AppConfig } from './config.js';
 import { NEED_KINDS, SUGGESTIONS_PER_NETWORK_PER_DAY, type IdeaDatabase, type IdeaQuery, type PublicIdea } from './database.js';
 import { AppError } from './errors.js';
+import { projectAt, type IdeaFinder } from './finder.js';
 import { deriveClientKey } from './ip.js';
+import { normalizePublicUrl } from './url-policy.js';
 
 /**
  * Everything a person or an agent needs to read Idea Map without JavaScript, a browser or an account:
@@ -25,6 +27,13 @@ const ideaQuerySchema = z.object({
   need: z.enum(NEED_KINDS).optional(),
   q: z.string().trim().min(1).max(100).optional(),
 });
+
+const findBodySchema = z.union([
+  z.object({ text: z.string().trim().min(8).max(400) }).strict(),
+  z.object({ ideaId: z.string().min(1).max(64) }).strict(),
+]);
+
+const findProjectSchema = z.object({ url: z.string().min(1).max(2048) }).strict();
 
 export function parseIdeaQuery(query: Request['query']): IdeaQuery {
   const parsed = ideaQuerySchema.safeParse(query);
@@ -59,6 +68,7 @@ function placeLabel(idea: PublicIdea): string {
 const trustText: Record<string, string> = {
   verified_member_submitter: 'Submitted by a verified member',
   legacy_unverified_submitter: 'Submitted before account verification',
+  found_publicly: 'Found on the public web, not added by its maker',
   reviewed_anonymous_suggestion: 'Suggested without an account, checked by the local AI',
   ai_generated: 'Text written by the local AI from the source',
   submitter_edited: 'Text edited by the person who submitted it',
@@ -92,6 +102,7 @@ export function publicReadRouter(
   config: Pick<AppConfig, 'publicOrigin' | 'secret' | 'trustProxy' | 'readLimitPerMinute'>,
   clientAddress: (request: Request) => string,
   contactAvailable: (ideaId: string) => boolean = () => false,
+  finder?: IdeaFinder,
 ) {
   const router = express.Router();
   const origin = config.publicOrigin.replace(/\/+$/, '');
@@ -101,7 +112,7 @@ export function publicReadRouter(
   const ideaUrl = (id: string) => `${origin}/i/${encodeURIComponent(id)}`;
 
   // Only the public read surface is limited and opened to other origins; account routes keep same-origin rules.
-  const publicPath = /^\/(api\/ideas(\/[^/]+)?|api\/stats|api\/metrics|robots\.txt|llms\.txt|sitemap\.xml|feed\.xml|openapi\.json|i\/[^/]+)\/?$/;
+  const publicPath = /^\/(api\/ideas(\/[^/]+)?|api\/stats|api\/metrics|api\/landscape|robots\.txt|llms\.txt|sitemap\.xml|feed\.xml|openapi\.json|i\/[^/]+)\/?$/;
   router.use((request, response, next) => {
     if ((request.method !== 'GET' && request.method !== 'HEAD') || !publicPath.test(request.path)) {
       next();
@@ -132,6 +143,50 @@ export function publicReadRouter(
       contact: { available: contactAvailable(idea.id) },
     });
   });
+
+  if (finder) {
+    // The description travels in the body, never in the address, so it stays out of access logs and history.
+    const perMinute = config.readLimitPerMinute > 1000 ? config.readLimitPerMinute : 12;
+    const findLimiter = new ReadLimiter(perMinute);
+    const checkLimiter = new ReadLimiter(perMinute);
+    const ask = (request: Request, limit: ReadLimiter) => {
+      const body = findBodySchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Describe the idea in 8 to 400 characters.', 400);
+      if (!limit.take(deriveClientKey(clientAddress(request), config.secret))) {
+        throw new AppError('RATE_LIMITED', 'That was a lot of questions. Try again in a minute.', 429, 60);
+      }
+      if ('text' in body.data) return { description: body.data.text, exceptId: undefined };
+      const description = finder.describe(body.data.ideaId);
+      if (!description) throw new AppError('NOT_FOUND', 'Idea not found.', 404);
+      return { description, exceptId: body.data.ideaId };
+    };
+    router.post('/api/find', async (request, response) => {
+      const { description, exceptId } = ask(request, findLimiter);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ neighbours: await finder.nearest(description, exceptId) });
+    });
+    // A pasted project link: is this project on the map already?
+    router.post('/api/find/project', (request, response) => {
+      const body = findProjectSchema.safeParse(request.body);
+      if (!body.success) throw new AppError('INVALID_INPUT', 'Provide exactly one URL.', 400);
+      if (!findLimiter.take(deriveClientKey(clientAddress(request), config.secret))) {
+        throw new AppError('RATE_LIMITED', 'That was a lot of questions. Try again in a minute.', 429, 60);
+      }
+      const project = projectAt(normalizePublicUrl(body.data.url), database.allPublicIdeas());
+      response.setHeader('Cache-Control', 'no-store');
+      response.json({ project: project ? { id: project.id, title: project.title } : null });
+    });
+    // Second step of the same question: slower, because the local AI reads every neighbour.
+    router.post('/api/find/check', async (request, response) => {
+      const { description, exceptId } = ask(request, checkLimiter);
+      response.setHeader('Cache-Control', 'no-store');
+      response.json(await finder.check(description, exceptId));
+    });
+    router.get('/api/landscape', (_request, response) => {
+      response.setHeader('Cache-Control', 'public, max-age=30');
+      response.json(finder.landscape());
+    });
+  }
 
   const statsHandler: express.RequestHandler = (_request, response) => {
     response.setHeader('Cache-Control', 'public, max-age=30');

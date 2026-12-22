@@ -81,6 +81,12 @@ function Privacy() {
       </section>
 
       <section>
+        <h2>4a. Suche „Gibt es das schon?“</h2>
+        <p>Wenn Sie auf der Startseite eine Idee beschreiben, wird Ihr Text an unseren Server übertragen und dort von lokal laufenden Sprachmodellen (über Ollama) mit den veröffentlichten Projekten verglichen. Der Text wird nur für diese Antwort im Arbeitsspeicher verarbeitet: Wir speichern ihn nicht, werten ihn nicht aus und geben ihn an keinen externen KI-Anbieter weiter. Er wird nicht in die Internetadresse geschrieben. Bitte geben Sie trotzdem keine Namen oder vertraulichen Angaben ein. Zur Begrenzung der Anfragen dient der pseudonymisierte Client-Schlüssel, hier nur im Arbeitsspeicher und nicht in der Datenbank. Das Ergebnis ist eine maschinelle Einschätzung und kann falsch sein.</p>
+        <p>Fügen Sie stattdessen einen Link ein, der noch nicht auf der Karte steht, gilt das als Vorschlag ohne Konto nach Abschnitt 4: Die Seite wird gelesen und bei Eignung veröffentlicht. Darauf weist die Startseite hin. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser Interesse ist, die gewünschte Auskunft zu geben und Missbrauch zu begrenzen.</p>
+      </section>
+
+      <section>
         <h2>5. Veröffentlichte Ideen und öffentliche Quellen</h2>
         <p>Veröffentlicht werden KI-generierter Titel und Kurztext, Kategorie, Typ, Schlagwörter, grobe Länderzuordnung (sofern die Quelle den Ort der Urheberin oder des Urhebers nennt, die Stadt mit ungefährer Position auf Stadtebene; Ortsdaten aus GeoNames, CC BY 4.0, lokal gespeichert, ohne Abruf bei Dritten), Qualitätswerte, Veröffentlichungszeit und die Original-URL. Zusätzlich erscheinen nur begrenzte Vertrauenshinweise: ob die Einreichung über ein verifiziertes Mitgliedskonto erfolgte, dass die Interpretation KI-erzeugt ist und ob ein Creator- oder Organisations-Claim unbestätigt, ausstehend, verifiziert oder widerrufen ist. Die öffentliche Datenschnittstelle kennzeichnet die Interpretation maschinenlesbar als <code>ai_generated</code>; der Dialog trägt zusätzlich <code>data-ai-generated="true"</code>.</p>
         <p>E-Mail-Adresse, Konto-ID, Beweisdaten, private Entscheidungsgründe und die Identität eines ausstehenden Claimants werden nicht veröffentlicht. Die Einreichung eines Links behauptet keine Urheberschaft; ob es sich um ein eigenes Projekt handelt, geben Sie gesondert an (Abschnitt 10). Ein verifizierter Claim belegt nur die geprüfte Kontrolle über die angegebene Quelle beziehungsweise Organisationsdomain und ist keine Empfehlung oder Qualitätsgarantie.</p>

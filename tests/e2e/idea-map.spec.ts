@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const ORIGIN = `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 45173}`;
 const API_ORIGIN = `http://127.0.0.1:${process.env.E2E_API_PORT ?? 43000}`;
 
-async function gotoApp(page: Page, path = '/') {
+async function gotoApp(page: Page, path = '/live') {
   await page.goto(path, { waitUntil: 'domcontentloaded' });
 }
 
@@ -509,7 +509,7 @@ test('provides real Explore and Stats views and opens interpretation before the 
   await expect(page).toHaveURL(/\/i\/[^/]+$/);
   const ideaUrl = page.url();
   await dialog.getByRole('button', { name: 'Close idea interpretation' }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/live$/);
 
   await gotoApp(page, new URL(ideaUrl).pathname);
   dialog = page.getByRole('dialog', { name: /.+/ });
@@ -801,7 +801,7 @@ test('provides directly addressable legal pages and persistent legal navigation'
   await expect(page.getByRole('heading', { name: 'Nutzungsbedingungen', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Idea Map' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('button', { name: 'Discover' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Look it up' })).toBeVisible();
 });
 
 test('locks the Project Signal Loop treatment for a privacy-minimal moderated session', async ({ page }, testInfo) => {
@@ -1128,4 +1128,58 @@ test('drops a newly published idea onto the globe as a shooting star', async ({ 
   expect(maxStars).toBeLessThanOrEqual(2);
   // The star never takes focus.
   expect(await page.evaluate(() => document.activeElement?.closest('.shooting-star-layer') ?? null)).toBeNull();
+});
+
+test('visitor asks whether an idea exists, sees the nearest project and the way to TinIdeas for a gap', async ({ page }, testInfo) => {
+  await gotoApp(page, '/');
+  await expect(page.getByRole('heading', { name: 'Does it already exist?' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Topic map with \d+ projects/ })).toBeVisible();
+  const field = page.getByLabel('Your idea or a project link');
+
+  await field.fill('short');
+  await field.press('Enter');
+  await expect(page.getByRole('status').first()).toContainText('Describe it in a few words');
+
+  const known = (await (await page.request.get('/api/ideas?limit=1')).json() as { ideas: Array<{ title: string; summary: string }> }).ideas[0];
+  await field.fill(known.summary.slice(0, 380));
+  await field.press('Enter');
+  await expect(page.getByRole('heading', { name: /^Yes\. / })).toBeFocused();
+  const answer = page.locator('.find-answer');
+  await expect(answer.getByRole('button', { name: new RegExp(known.title.slice(0, 20)) }).first()).toContainText('Same job');
+  const accessibility = await new AxeBuilder({ page }).include('.find-view').analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.screenshot({ path: resolve(`test-results/find-match-${testInfo.project.name}.png`), fullPage: true });
+
+  await field.fill('qqqq wwww zzzz');
+  await field.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Nothing like it on this map yet.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Start the idea on TinIdeas/ })).toHaveAttribute('href', 'https://tinideas.app/');
+  expect(page.url()).not.toContain('qqqq');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('a project link on the find page opens the neighbours of that project', async ({ page }) => {
+  await gotoApp(page, '/');
+  const known = (await (await page.request.get('/api/ideas?limit=1')).json() as { ideas: Array<{ title: string; sourceUrl: string }> }).ideas[0];
+  await page.getByLabel('Your idea or a project link').fill(known.sourceUrl);
+  await page.getByRole('button', { name: 'Look it up' }).click();
+  await expect(page.getByText(`Your project: ${known.title}`)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Find collaborators on TinIdeas/ })).toBeVisible();
+});
+
+test('a project link the map does not know yet is read first and then gets its neighbours', async ({ page }, testInfo) => {
+  // One network may suggest three links a day, so one screen size is enough here.
+  test.skip(testInfo.project.name !== 'desktop');
+  await gotoApp(page, '/');
+  const field = page.getByLabel('Your idea or a project link');
+  await expect(page.getByText('published here, without your name')).toHaveCount(0);
+  await field.fill('https://fixture.ideamap.local/does-not-exist');
+  await expect(page.getByText('published here, without your name')).toBeVisible();
+  await field.press('Enter');
+  await expect(page.getByText('This page could not be read.')).toBeVisible({ timeout: 25_000 });
+  await field.fill('https://fixture.ideamap.local/no-location?find=new');
+  await field.press('Enter');
+  await expect(page.getByText('The local AI is reading your page.')).toBeVisible();
+  await expect(page.getByText(/^Your project: /)).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole('link', { name: /Find collaborators on TinIdeas/ })).toBeVisible();
 });

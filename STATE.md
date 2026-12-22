@@ -4,22 +4,50 @@ Last updated: 2026-12-22, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-22, abends: **Livegang der Kontakt-Reparatur geprobt** (Branch `claude/contact-repair`, `develop` f8e90f7 mit der
+Live-Suche hineingeholt; nicht nach `develop` gemergt, nicht gepusht, nicht live). Ablauf, Belege und Rückweg:
+`docs/25-contact-release-runbook.md`. 192 Unit-Tests, Build, E2E 63 grün / 3 übersprungen (mit Grafik-Argumenten);
+Migration 12 an einer Kopie der Live-Daten verlustfrei; Container lokal gestartet; Testmail über Resend zugestellt;
+`moinsen.dev` dort verifiziert, Tracking aus. **Offen, nur mit Ulis Ja:** Merge, eigener Resend-Schlüssel nur zum
+Senden, Livegang. Die alte Version startet nicht mit Schema 12: zurück nur mit Sicherung.
+
 2026-12-22: **Kontakt führt zum Menschen hinter der Idee** (Branch `claude/contact-repair`, Schema 12, nur lokal: nicht
 gemergt, nicht gepusht, nicht live). Kontakt öffnet nur noch bei verifiziertem persönlichem Claim oder wenn die
 einreichende Person „My own project“ angibt (Pflichtfrage beim Einreichen, änderbar unter „My ideas“, per MCP
 `set_relation`). Fundstücke zeigen „Who made this?“ mit Link zur Quelle und „I made this“. Neue Anfragen: Zähler an
 „My ideas“, Hinweiszeile und Mail über Resend (ohne Absender und Notiz, abschaltbar, höchstens 3 je Tag; aus, solange
-`RESEND_API_KEY` und `CONTACT_MAIL_FROM` leer sind). Datenschutztext, AGB, `docs/09`, `docs/10`, `docs/22`, `AGENTS.md`
+`RESEND_API_KEY` und `CONTACT_MAIL_FROM` leer sind). Datenschutztext, AGB, `docs/09`, `docs/10`, `docs/24`, `AGENTS.md`
 angepasst. Belege: `npm run check` grün (176 Unit-Tests, Build), E2E 58 grün / 2 übersprungen (Desktop und Handy),
 Bilder `output/contact-*`, `compose.production.yaml` syntaktisch geprüft. Der E2E-Lauf brauchte eine Hilfskonfiguration
 mit Chromium-Argumenten `--use-angle=metal --enable-gpu --ignore-gpu-blocklist`: bei Last um 900 blieb die Karte im
 normalen Software-Rendering stehen, auch im unveränderten Karten-Test; `npm run test:e2e` ohne diese Argumente ist
-deshalb nicht grün belegt. **Nicht geprüft:** echter Mail-Versand (kein Schlüssel benutzt), Migration 12 auf einer
-Kopie der Live-Daten, Container.
+deshalb nicht grün belegt. Livegang-Probe: siehe oben.
 **Vor dem Livegang (nur mit Ulis Ja):** Sicherung, Migration 12, neue `V2_PRIVACY_VERSION` und `V2_TERMS_VERSION`,
 Resend-Vertrag ablegen, Absender-Domain verifizieren und Klick-/Öffnungs-Tracking dort aus, Schlüssel aus Secretariat.
 Danach sind alle bisherigen Einreichungen ohne Angabe und damit für Kontakt zu; Uli bestätigt seine eigenen unter
-„My ideas“. `docs/22` liegt im Haupt-Checkout zusätzlich unversioniert: vor dem Merge dort entfernen.
+„My ideas“. `docs/22-tinideas-verknuepfung.md` liegt im Haupt-Checkout noch unversioniert (jetzt `docs/24`): beim Merge
+dort entfernen.
+
+2026-12-22, mittags: **„Gibt es das schon?“ ist live** (`23d6bab`, Image `idea-map-app:develop-23d6bab`, keine Migration), auf
+Ulis Ja vor dem Test mit fünf Fremden. `/` ist die Suche, der Globus liegt unter `/live`. Nur die 16 vorhandenen Projekte;
+die 727 fremden Funde des Prototyps sind **nicht** live (Entscheidung, Rechtsprüfung und Migration offen, `docs/22`).
+Sicherung vorher `idea-map-20261222T105042Z` (Schema 11, SHA-256 `a554db24…`, auf dem Mac nachgerechnet, Integrität ok,
+18 Ideen). `.env.production`: `V2_PRIVACY_VERSION=privacy-2026-12-22-search` (Kopie vorher `.env.production.pre-find`);
+Uli muss die Datenschutz-Version einmal bestätigen. Rückweg: Image `develop-54d2da9` plus diese Kopie.
+AX41 mit `gemma4-e2b-ax41` auf der 746er-Karte: 35 von 40 richtig, kein falsches Ja bei Lücken, im Mittel 31 Sekunden je
+Urteil; höchstens zwei Fragen gleichzeitig. Live geprüft: elf Adressen 200, Suche und Hinweis im Browser, Globus und
+Startseite in Handybreite. Tests: 182 Unit grün; E2E 56 grün, 3 übersprungen, 5 rot auf überlastetem Mac: „Suggest a link“ Desktop
+einzeln grün, Handy am Tageslimit von drei Vorschlägen gescheitert, das der neue Find-Test mitverbraucht (Wiederholung
+ohne Ergebnis abgebrochen); drei Globus-Tests rot, zwei davon auch einzeln, der dritte nicht wiederholt; Globus-Code
+unverändert. **Offen:** diese Tests auf ruhigem Mac wiederholen, Branch `prototype/does-it-exist` nach `develop` holen
+(sonst nimmt das nächste Deployment von `develop` die Suche wieder weg), Push. Ollama auf Nobara ist gestoppt.
+
+2026-12-22: **Prototyp „Gibt es das schon?“** (Branch `prototype/does-it-exist`, Worktree `.worktrees/does-it-exist`; nur
+lokal, nicht gemergt, nicht gepusht, nicht live, keine Migration). Neue Startseite `/` mit Suchfeld, KI-Urteil und
+Themenkarte, Globus unter `/live`; `POST /api/find`, `POST /api/find/check`, `GET /api/landscape`. Lokale Datenbank
+`data/prototype.sqlite` mit 746 echten Projekten; Testleitfaden für fünf Fremde in `docs/23`.
+KI für den Prototyp auf Nobara (Start und Tunnel: `docs/23`), gemessen 35 von 40 Fragen richtig. Ergebnis, Grenzen und offene Entscheidungen: `docs/22`. Fremde Projekte
+dürfen erst nach Ulis Entscheidung, Rechtsprüfung und `docs/09` live gehen.
 
 2026-12-21, abends: **„Submit to ideamap“ als Skill, MCP als npm-Paket vorbereitet** (lokal, nicht auf npm, nicht
 deployt). `mcp/` heißt jetzt `ideamap-mcp` (frei auf npm, kein `@moinsen`-Scope vorhanden), startet mit

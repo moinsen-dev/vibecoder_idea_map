@@ -56,7 +56,10 @@ type FetchPolicy = Pick<
   | 'fetchMaxDecodedBytes'
   | 'fetchMaxRedirects'
   | 'contactEmail'
->;
+> & {
+  /** Overrides the bot identity, for runs that must not carry the operator's contact address. */
+  userAgent?: string;
+};
 
 export type FetchConstraints = {
   assertInitialUrl?: (url: URL) => void;
@@ -119,7 +122,7 @@ export class BoundedPublicFetcher implements SourceAcquirer {
           Accept: this.constraints.acceptHeader
             ?? 'text/html,application/xhtml+xml,text/plain;q=0.8',
           'Accept-Encoding': 'gzip, deflate, br',
-          'User-Agent': `IdeaMapBot/0.1 (+mailto:${this.policy.contactEmail})`,
+          'User-Agent': this.policy.userAgent ?? `IdeaMapBot/0.1 (+mailto:${this.policy.contactEmail})`,
         },
         servername: url.protocol === 'https:' ? url.hostname : undefined,
         lookup: createPinnedLookup(pinned),
