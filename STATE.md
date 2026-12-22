@@ -4,6 +4,20 @@ Last updated: 2026-12-22, Europe/Berlin.
 
 ## Übergabe
 
+2026-12-22, mittags: **„Gibt es das schon?“ ist live** (`23d6bab`, Image `idea-map-app:develop-23d6bab`, keine Migration), auf
+Ulis Ja vor dem Test mit fünf Fremden. `/` ist die Suche, der Globus liegt unter `/live`. Nur die 16 vorhandenen Projekte;
+die 727 fremden Funde des Prototyps sind **nicht** live (Entscheidung, Rechtsprüfung und Migration offen, `docs/22`).
+Sicherung vorher `idea-map-20261222T105042Z` (Schema 11, SHA-256 `a554db24…`, auf dem Mac nachgerechnet, Integrität ok,
+18 Ideen). `.env.production`: `V2_PRIVACY_VERSION=privacy-2026-12-22-search` (Kopie vorher `.env.production.pre-find`);
+Uli muss die Datenschutz-Version einmal bestätigen. Rückweg: Image `develop-54d2da9` plus diese Kopie.
+AX41 mit `gemma4-e2b-ax41` auf der 746er-Karte: 35 von 40 richtig, kein falsches Ja bei Lücken, im Mittel 31 Sekunden je
+Urteil; höchstens zwei Fragen gleichzeitig. Live geprüft: elf Adressen 200, Suche und Hinweis im Browser, Globus und
+Startseite in Handybreite. Tests: 182 Unit grün; E2E 56 grün, 3 übersprungen, 5 rot auf überlastetem Mac: „Suggest a link“ Desktop
+einzeln grün, Handy am Tageslimit von drei Vorschlägen gescheitert, das der neue Find-Test mitverbraucht (Wiederholung
+ohne Ergebnis abgebrochen); drei Globus-Tests rot, zwei davon auch einzeln, der dritte nicht wiederholt; Globus-Code
+unverändert. **Offen:** diese Tests auf ruhigem Mac wiederholen, Branch `prototype/does-it-exist` nach `develop` holen
+(sonst nimmt das nächste Deployment von `develop` die Suche wieder weg), Push. Ollama auf Nobara ist gestoppt.
+
 2026-12-22: **Prototyp „Gibt es das schon?“** (Branch `prototype/does-it-exist`, Worktree `.worktrees/does-it-exist`; nur
 lokal, nicht gemergt, nicht gepusht, nicht live, keine Migration). Neue Startseite `/` mit Suchfeld, KI-Urteil und
 Themenkarte, Globus unter `/live`; `POST /api/find`, `POST /api/find/check`, `GET /api/landscape`. Lokale Datenbank
