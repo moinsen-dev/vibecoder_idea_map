@@ -1,5 +1,5 @@
 import { ChevronRight, CircleUserRound, FolderSearch, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ACCOUNT_SIGN_IN_HREF } from '../account-navigation';
 import { extractAccountSession, messageFrom, readJson } from '../api';
 import type { AccountState, AccountSession, PrivateModerationAppeal } from '../types';
@@ -40,7 +40,8 @@ export function AccountPanel({
   const [message, setMessage] = useState('');
   const [appeals, setAppeals] = useState<PrivateModerationAppeal[]>([]);
 
-  useEffect(() => {
+  // Reset before the browser can deliver a click: a plain effect would undo one that lands right as the session arrives.
+  useLayoutEffect(() => {
     setTerms(session?.policies.terms ?? false);
     setPrivacy(session?.policies.privacy ?? false);
     setAdult(session?.policies.adult ?? false);

@@ -318,6 +318,25 @@ test('deletes private account data through a deliberate two-step action', async 
   })).toBeVisible();
 });
 
+test('keeps a click on "Delete account data" that lands the moment the session arrives', async ({ page }) => {
+  await page.route('**/api/account/session', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const button = [...document.querySelectorAll('button')].find((item) => item.textContent === 'Delete account data');
+      if (!button) return;
+      observer.disconnect();
+      button.click();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await gotoApp(page);
+  await page.locator('.account-button').dispatchEvent('click');
+  await expect(page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Permanently delete' })).toBeVisible();
+});
+
 test('separates private folder names from user-approved publication proposals', async ({ page }, testInfo) => {
   await gotoApp(page);
   await expect(page.locator('.account-button-copy em')).not.toHaveText('Loading', { timeout: 15_000 });
