@@ -7,6 +7,10 @@ process.env.E2E_WEB_PORT = String(webPort);
 process.env.E2E_API_PORT = String(apiPort);
 const origin = `http://127.0.0.1:${webPort}`;
 
+// Headless Chromium draws WebGL on the CPU by default. On a busy Mac the globe then gets too few frames for its motion
+// tests, so use the graphics card there.
+const launchOptions = process.platform === 'darwin' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {};
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -27,7 +31,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1586, height: 992 } }
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1586, height: 992 }, launchOptions }
     },
     {
       name: 'mobile',

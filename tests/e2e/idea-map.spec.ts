@@ -303,7 +303,8 @@ test('lets an active member confirm a changed privacy notice from the profile', 
 
 test('deletes private account data through a deliberate two-step action', async ({ page }) => {
   await gotoApp(page);
-  await expect(page.locator('.account-button')).toContainText('Profile', { timeout: 15_000 });
+  // "Profile" is there from the start; the panel is only ready for clicks once the session has loaded.
+  await expect(page.locator('.account-button-copy em')).not.toHaveText('Loading', { timeout: 15_000 });
   await page.locator('.account-button').dispatchEvent('click');
   const dialog = page.getByRole('dialog', { name: 'Profile' });
   await dialog.getByRole('button', { name: 'Delete account data' }).dispatchEvent('click');
@@ -394,7 +395,11 @@ test('publishes an unlocated idea to the feed without creating a map point', asy
 
   const globe = page.getByTestId('globe');
   await expect(globe).toHaveAttribute('data-ready', 'true');
-  const pointCountBefore = await globe.getAttribute('data-point-count');
+  // The event stream may put a few ideas on the globe before the first list arrives, so count only once all are there.
+  // An idea that only knows its country sits in the middle of it.
+  const listed = await (await page.request.get('/api/ideas?limit=200')).json() as { ideas: Array<{ latitude: number | null; country: string | null }> };
+  const pointCountBefore = String(listed.ideas.filter((idea) => typeof idea.latitude === 'number' || idea.country).length);
+  await expect(globe).toHaveAttribute('data-point-count', pointCountBefore);
 
   await page.getByRole('textbox', { name: 'Public idea URL' }).fill(
     `https://fixture.ideamap.local/no-location?run=${testInfo.project.name}`
@@ -404,7 +409,7 @@ test('publishes an unlocated idea to the feed without creating a map point', asy
   const row = page.getByRole('listitem').filter({ hasText: 'Device-only focus timer' });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row.getByText('Worldwide')).toHaveText('Worldwide');
-  await expect(globe).toHaveAttribute('data-point-count', pointCountBefore ?? '');
+  await expect(globe).toHaveAttribute('data-point-count', pointCountBefore);
   await expect(globe).not.toHaveAttribute('data-pulse-id', /.+/);
 
   const ideasResponse = await page.request.get('/api/ideas?limit=100');
@@ -1097,10 +1102,16 @@ test('a project link the map does not know yet is read first and then gets its n
   await gotoApp(page, '/');
   const field = page.getByLabel('Your idea or a project link');
   await expect(page.getByText('published here, without your name')).toHaveCount(0);
+  // The unreadable page is answered here: a real suggestion would use up the daily limit the other tests share.
+  await page.route('**/api/suggestions**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ suggestion: { id: 'unreadable', status: 'approved', processing: 'unreadable', ideas: [] } }),
+  }));
   await field.fill('https://fixture.ideamap.local/does-not-exist');
   await expect(page.getByText('published here, without your name')).toBeVisible();
   await field.press('Enter');
   await expect(page.getByText('This page could not be read.')).toBeVisible({ timeout: 25_000 });
+  await page.unroute('**/api/suggestions**');
   await field.fill('https://fixture.ideamap.local/no-location?find=new');
   await field.press('Enter');
   await expect(page.getByText('The local AI is reading your page.')).toBeVisible();
