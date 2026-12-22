@@ -114,7 +114,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('Production verified publishing requires PUBLIC_ORIGIN and all V2 policy versions');
   }
   // Compose passes unset variables as empty strings, so both empty means "off"; one alone is a mistake.
-  if (Boolean(parsed.RESEND_API_KEY) !== Boolean(parsed.CONTACT_MAIL_FROM)) {
+  // A shell may carry a general RESEND_API_KEY for other projects; locally that alone just leaves mail off.
+  if (parsed.NODE_ENV === 'production' && Boolean(parsed.RESEND_API_KEY) !== Boolean(parsed.CONTACT_MAIL_FROM)) {
     throw new Error('Contact mail needs both RESEND_API_KEY and CONTACT_MAIL_FROM, or neither');
   }
   if (parsed.CONTACT_MAIL_FROM && !/^(?:[^<>\r\n]{1,80}<[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(parsed.CONTACT_MAIL_FROM)) {

@@ -68,6 +68,8 @@ describe('production configuration', () => {
     // Compose passes unset variables as empty strings.
     expect(loadConfig({ ...production, RESEND_API_KEY: '', CONTACT_MAIL_FROM: '' }).contactMail).toBeNull();
     expect(() => loadConfig({ ...production, RESEND_API_KEY: 'test-key' })).toThrow(/CONTACT_MAIL_FROM/);
+    // Outside production a general key in the shell must not stop local commands.
+    expect(loadConfig({ NODE_ENV: 'development', RESEND_API_KEY: 'test-key' }).contactMail).toBeNull();
     expect(() => loadConfig({ ...production, RESEND_API_KEY: 'test-key', CONTACT_MAIL_FROM: 'nobody' })).toThrow(/CONTACT_MAIL_FROM/);
     expect(loadConfig({ ...production, RESEND_API_KEY: 'test-key', CONTACT_MAIL_FROM: 'Idea Map <ideamap@example.org>' }).contactMail)
       .toEqual({ apiKey: 'test-key', from: 'Idea Map <ideamap@example.org>' });
